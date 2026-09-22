@@ -29,6 +29,9 @@ const BY_CODE = {
   garden_park: T('#4A7A3A', '#24401C', '🌳', 'discovery'),
   cave: T('#5A5148', '#2E2924', '🕳️', 'discovery'),
   cultural_site: T('#8A5A2B', '#4A2E12', '🎭', 'discovery'),
+  island: T('#11796B', '#07453C', '🏝️', 'discovery'),
+  lighthouse: T('#B23A2E', '#5C1C15', '🗼', 'discovery'),
+  museum: T('#6B4E9B', '#33244A', '🏛️', 'discovery'),
   scenic_route: T('#1B8A6B', '#0C4B3A', '🛣️', 'discovery'),
   // Vendors
   restaurant: T('#C1492E', '#6E2415', '🍽️', 'vendor'),
@@ -73,7 +76,10 @@ const BY_GROUP = {
 
 const DEFAULT = T('#1B6B7B', '#0D3D4A', '📍', 'discovery');
 
-const norm = s => String(s || '').toLowerCase().trim();
+const norm = s =>
+  String(s || '')
+    .toLowerCase()
+    .trim();
 
 /**
  * Resolve a theme from a site's `categories` array (each {code, name, ...}).
@@ -93,16 +99,25 @@ export const themeForCategories = categories => {
   // keyword fallback on names (handles unseen child categories)
   const hay = cats.map(c => norm(c?.name) + ' ' + norm(c?.code)).join(' ');
   const kw = [
-    ['temple|mandir', 'temple'], ['fort|killa|durg', 'fort'], ['beach|sea', 'beach'],
-    ['waterfall|falls', 'waterfall'], ['village', 'village'], ['city|town', 'city'],
-    ['hotel|lodge|resort|stay|accomo', 'hotel'], ['restaurant|food|cafe|dhaba', 'restaurant'],
-    ['tour operator|travel agency|tour guide|vehicle rental|taxi', 'tour_operator'],
+    ['temple|mandir', 'temple'],
+    ['fort|killa|durg', 'fort'],
+    ['beach|sea', 'beach'],
+    ['waterfall|falls', 'waterfall'],
+    ['village', 'village'],
+    ['city|town', 'city'],
+    ['hotel|lodge|resort|stay|accomo', 'hotel'],
+    ['restaurant|food|cafe|dhaba', 'restaurant'],
+    [
+      'tour operator|travel agency|tour guide|vehicle rental|taxi',
+      'tour_operator',
+    ],
     ['school|college|vidyalaya|educat', 'school'],
     ['office|govt|government|tahsil|panchayat|revenue', 'city'],
   ];
   for (const [re, key] of kw) {
     if (new RegExp(re).test(hay) && BY_CODE[key]) {
-      return key === 'city' && /office|govt|government|tahsil|panchayat|revenue/.test(hay)
+      return key === 'city' &&
+        /office|govt|government|tahsil|panchayat|revenue/.test(hay)
         ? BY_GROUP.government
         : BY_CODE[key];
     }
@@ -151,8 +166,20 @@ const POLICY = {
     // curated hook, and Trending's filter chips read better once the eye has
     // already parsed one card rail.
     order: [
-      'facts', 'quick', 'about', 'special', 'adMid', 'villages', 'hot',
-      'trending', 'events', 'reach', 'location', 'gallery', 'adFoot', 'reviews',
+      'facts',
+      'quick',
+      'about',
+      'special',
+      'adMid',
+      'villages',
+      'hot',
+      'trending',
+      'events',
+      'reach',
+      'location',
+      'gallery',
+      'adFoot',
+      'reviews',
     ],
   },
   vendor: {
@@ -165,9 +192,22 @@ const POLICY = {
     // bar and its catalog. Everything stays data-gated, so a restaurant with no
     // child sites simply has no Villages block.
     order: [
-      'contact', 'facts', 'quick', 'about', 'special', 'offerings', 'adMid',
-      'villages', 'hot', 'trending', 'events', 'reach', 'location', 'gallery',
-      'adFoot', 'reviews',
+      'contact',
+      'facts',
+      'quick',
+      'about',
+      'special',
+      'offerings',
+      'adMid',
+      'villages',
+      'hot',
+      'trending',
+      'events',
+      'reach',
+      'location',
+      'gallery',
+      'adFoot',
+      'reviews',
     ],
   },
   civic: {
@@ -178,7 +218,15 @@ const POLICY = {
     bottomBar: 'civic',
     // "Utilitarian and trust-first": hours, what to bring, how to get there.
     // Reviews stay last so users keep the ability to rate/comment a civic site.
-    order: ['facts', 'about', 'special', 'reach', 'location', 'gallery', 'reviews'],
+    order: [
+      'facts',
+      'about',
+      'special',
+      'reach',
+      'location',
+      'gallery',
+      'reviews',
+    ],
   },
 };
 
@@ -192,7 +240,14 @@ const BOOKING = {
   date_range: {
     pillKey: 'MARKETPLACE.BT_DATE_RANGE',
     ctaKey: 'MARKETPLACE.CTA_AVAILABILITY',
-    boxKeys: ['check_in', 'check_out', 'checkin', 'checkout', 'min_nights', 'max_guests'],
+    boxKeys: [
+      'check_in',
+      'check_out',
+      'checkin',
+      'checkout',
+      'min_nights',
+      'max_guests',
+    ],
   },
   slot: {
     pillKey: 'MARKETPLACE.BT_SLOT',
