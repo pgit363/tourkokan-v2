@@ -189,10 +189,19 @@ const TripReviewScreen = ({navigation, route}) => {
       />
 
       <ScrollView contentContainerStyle={s.body}>
-        {/* Towns and interests were answered together in step 1. */}
+        {/* Each "Change" names the question it reopens. Without it the form
+            opened at its first card, and changing a town meant walking past
+            group size to reach it. It also says how the places are chosen:
+            the form opens fresh and would default to picking them by hand,
+            so Continue on its last card led to the map instead of back here. */}
         <Block
           label={t('TRIP.WHERE_LABEL')}
-          onChange={() => navigation.navigate(STRING.SCREEN.TRIP_WHERE)}>
+          onChange={() =>
+            navigation.navigate(STRING.SCREEN.TRIP_WHERE, {
+              step: 'where',
+              mode: express ? 'ai' : 'pick',
+            })
+          }>
           <View style={s.tags}>
             {townNames.length ? (
               townNames.map(name => (
@@ -208,7 +217,12 @@ const TripReviewScreen = ({navigation, route}) => {
 
         <Block
           label={t('TRIP.INTERESTS_LABEL')}
-          onChange={() => navigation.navigate(STRING.SCREEN.TRIP_WHERE)}>
+          onChange={() =>
+            navigation.navigate(STRING.SCREEN.TRIP_WHERE, {
+              step: 'interests',
+              mode: express ? 'ai' : 'pick',
+            })
+          }>
           <View style={s.tags}>
             {interestNames.length ? (
               interestNames.map(name => (

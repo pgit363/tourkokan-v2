@@ -93,7 +93,7 @@ const ARRIVAL_ICONS = {
   flight: 'airplane-outline',
 };
 
-const TripWhereScreen = ({navigation}) => {
+const TripWhereScreen = ({navigation, route}) => {
   const {t} = useTranslation();
   const {isTablet} = useResponsive();
   // Two tiles a row on a phone, three on a tablet, so answers fill the width.
@@ -224,6 +224,33 @@ const TripWhereScreen = ({navigation}) => {
   const total = steps.length;
   const current = steps[Math.min(step, total - 1)];
   const isLast = step >= total - 1;
+
+  /**
+   * "Change" on the review screen names the card to reopen — "where" or
+   * "interests" — and how the places were being chosen, whether this screen
+   * is still in the stack or opens fresh. The mode is not saved on the trip,
+   * so without it a fresh form fell back to picking by hand, and Continue
+   * on its last card went to the map instead of back to the review.
+   *
+   * Cleared once used, so a second "Change" for the same card still reads as
+   * a new request rather than as a value already seen.
+   */
+  const wanted = route?.params?.step;
+  const wantedMode = route?.params?.mode;
+  useEffect(() => {
+    if (!wanted && !wantedMode) {
+      return;
+    }
+    if (wantedMode === 'ai' || wantedMode === 'pick') {
+      setMode(wantedMode);
+    }
+    const index = wanted ? steps.indexOf(wanted) : -1;
+    if (index >= 0) {
+      dir.current = -1;
+      setStep(index);
+    }
+    navigation.setParams({step: undefined, mode: undefined});
+  }, [wanted, wantedMode, steps, navigation]);
 
   /**
    * The words for a served age band. The server sends the numbers because they
