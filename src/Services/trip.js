@@ -299,6 +299,14 @@ export const useTripPlanner = () => {
 };
 
 /**
+ * Numbers each quote request, so only the answer to the newest one is kept.
+ *
+ * Module-level rather than a ref: two screens use useTripForm, and the quote
+ * they show lives in one store, so "newest" has to mean newest app-wide.
+ */
+let quoteSeq = 0;
+
+/**
  * The plan form: what it may offer, and what the current filters would give.
  *
  * Both halves come from the server. The options do because an interest with
@@ -332,19 +340,29 @@ export const useTripForm = () => {
 
   /**
    * Ask what the filters would give. Called as the traveller changes their
-   * mind, so it clears the previous answer first — a stale "37 places" beside
-   * a filter set that no longer produces them is worse than a blank.
+   * mind, so several requests can be in flight at once, and they do not come
+   * back in the order they were sent. Only the newest is kept: an older
+   * answer landing last would put "60 places" beside a filter set that gives
+   * 45, and the arrival bus with it. A superseded answer is dropped
+   * unread, and `quoting` stays true until the newest one arrives.
    */
   const ask = useCallback(
     async (filters, navigation) => {
+      const seq = ++quoteSeq;
       dispatch(quoteStarted());
       try {
         const res = await quoteTrip(filters, navigation);
+        if (seq !== quoteSeq) {
+          return false;
+        }
         // A refusal is still an answer here: `can_plan: false` with a reason
         // is exactly what the form needs in order to explain itself.
         dispatch(quoteReceived(res?.data?.data ?? null));
         return res?.data?.data?.can_plan === true;
       } catch (e) {
+        if (seq !== quoteSeq) {
+          return false;
+        }
         log.error('quote failed', {message: e?.message});
         dispatch(quoteReceived(null));
       }
