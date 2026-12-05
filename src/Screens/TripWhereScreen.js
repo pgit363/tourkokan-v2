@@ -36,22 +36,67 @@ import {C} from '../Components/Marketplace/theme';
 import {
   BriefInput,
   CardDivider,
+  clock12,
   ModeTiles,
+  OptionGrid,
+  parseHm,
   PickChip,
   QuestionCard,
   StatRow,
+  StepIntro,
   Tiles,
+  TimeField,
+  TripSummary,
   WizardFooter,
   WizardHeader,
 } from '../Components/Trip/BriefChrome';
 import STRING from '../Services/Constants/STRINGS';
+import {useResponsive} from '../Services/responsive';
 import {useTripCart, useTripForm} from '../Services/trip';
 
 /** How long to wait after a tap before asking the server what it would give. */
 const QUOTE_DELAY = 450;
 
+/**
+ * An icon per interest, matched on the category code. Codes come from the
+ * server and new ones can appear without a release, so anything unmatched
+ * falls back to a compass rather than an empty tile.
+ */
+const INTEREST_ICONS = [
+  [/temple|mandir|church|mosque|religio/, 'flame-outline'],
+  [/fort|castle|heritage|histor/, 'shield-outline'],
+  [/beach|sea|coast/, 'umbrella-outline'],
+  [/water.?fall/, 'water-outline'],
+  [/dam|lake|river/, 'boat-outline'],
+  [/garden|park/, 'leaf-outline'],
+  [/play|sport/, 'football-outline'],
+  [/cave/, 'moon-outline'],
+  [/hill|mountain|trek/, 'trail-sign-outline'],
+  [/food|restaurant|cafe/, 'restaurant-outline'],
+];
+const interestIcon = code =>
+  INTEREST_ICONS.find(([re]) => re.test(String(code).toLowerCase()))?.[1] ||
+  'compass-outline';
+
+const TRIP_TYPE_ICONS = {
+  family: 'people-outline',
+  friends: 'chatbubbles-outline',
+  couple: 'heart-outline',
+  work: 'briefcase-outline',
+};
+
+const ARRIVAL_ICONS = {
+  train: 'train-outline',
+  own_vehicle: 'car-outline',
+  bus: 'bus-outline',
+  flight: 'airplane-outline',
+};
+
 const TripWhereScreen = ({navigation}) => {
   const {t} = useTranslation();
+  const {isTablet} = useResponsive();
+  // Two tiles a row on a phone, three on a tablet, so answers fill the width.
+  const columns = isTablet ? 3 : 2;
   const {options, loading, quote, load, ask} = useTripForm();
   const {cart, refresh, update} = useTripCart();
 
@@ -153,7 +198,9 @@ const TripWhereScreen = ({navigation}) => {
    * card that is drawn but refused on every submission is worse than no card.
    */
   const steps = useMemo(() => {
-    const list = ['where', 'interests', 'trip', 'stay', 'arrival'];
+    // Who is going comes first: it is the easiest question to answer, and it
+    // is the frame every later answer (how many towns, how many places) sits in.
+    const list = ['trip', 'where', 'interests', 'stay', 'arrival'];
     if (options?.note?.available) {
       list.push('note');
     }
@@ -365,6 +412,79 @@ const TripWhereScreen = ({navigation}) => {
       : t('TRIP.STEP1_NEXT')
     : t('TRIP.CONTINUE');
 
+  // "Your trip so far": one line per question already behind them, so the
+  // space under a short question shows their answers instead of nothing.
+  const answered = steps.slice(0, Math.min(step, total));
+  const nameOf = (list, id, key = 'site_id') =>
+    (list || []).find(item => item[key] === id)?.name;
+  const timeText = () => {
+    const at = parseHm(arrivalAt);
+    return at
+      ? `${clock12(at)} ${at.h >= 12 ? t('TRIP.TIME_PM') : t('TRIP.TIME_AM')}`
+      : null;
+  };
+  const summaryRows = [];
+  if (answered.includes('trip')) {
+    const who = [
+      `${days} ${days === 1 ? t('TRIP.ONE_DAY') : t('TRIP.DAYS_WORD')}`,
+      adults === 1 ? t('TRIP.ONE_ADULT') : t('TRIP.N_ADULTS', {count: adults}),
+    ];
+    if (children > 0) {
+      who.push(
+        children === 1
+          ? t('TRIP.ONE_CHILD')
+          : t('TRIP.N_CHILDREN', {count: children}),
+      );
+    }
+    if (tripType) {
+      who.push(t(`TRIP.TYPE_${tripType.toUpperCase()}`, tripType));
+    }
+    summaryRows.push({key: 'trip', icon: 'people-outline', text: who.join(' · ')});
+  }
+  if (answered.includes('where') && towns.length) {
+    summaryRows.push({
+      key: 'where',
+      icon: 'location-outline',
+      text: towns.map(id => nameOf(options?.towns, id)).filter(Boolean).join(', '),
+    });
+  }
+  if (answered.includes('interests') && interests.length) {
+    summaryRows.push({
+      key: 'interests',
+      icon: 'compass-outline',
+      text: interests
+        .map(code => nameOf(options?.interests, code, 'code'))
+        .filter(Boolean)
+        .join(', '),
+    });
+  }
+  if (answered.includes('stay')) {
+    summaryRows.push({
+      key: 'stay',
+      icon: 'bed-outline',
+      text: stay === 'booked' ? t('TRIP.STAY_BOOKED') : t('TRIP.STAY_SUGGEST'),
+    });
+  }
+  if (answered.includes('arrival') && arrivalMode) {
+    const modeOption = (options?.arrival?.modes || []).find(
+      m => m.code === arrivalMode,
+    );
+    const parts = [
+      t(`TRIP.ARRIVAL_MODE_${arrivalMode.toUpperCase()}`, modeOption?.label || arrivalMode),
+      nameOf(options?.arrival?.points, arrivalPoint),
+      timeText(),
+    ].filter(Boolean);
+    summaryRows.push({key: 'arrival', icon: 'navigate-outline', text: parts.join(' · ')});
+  }
+  if (answered.includes('note') && note.trim()) {
+    const text = note.trim();
+    summaryRows.push({
+      key: 'note',
+      icon: 'chatbubble-ellipses-outline',
+      text: text.length > 70 ? `${text.slice(0, 70)}…` : text,
+    });
+  }
+
   if (waitingForOptions) {
     return (
       <View style={[s.screen, s.centered]}>
@@ -384,16 +504,16 @@ const TripWhereScreen = ({navigation}) => {
             icon="location-outline"
             title={t('TRIP.WHERE_LABEL')}
             hint={t('TRIP.WHERE_HINT', {count: maxTowns})}>
-            {chipRow(
-              (options?.towns || []).map(town => (
-                <PickChip
-                  key={town.site_id}
-                  label={town.name}
-                  on={towns.includes(town.site_id)}
-                  onPress={() => toggleTown(town.site_id)}
-                />
-              )),
-            )}
+            <OptionGrid
+              columns={columns}
+              items={(options?.towns || []).map(town => ({
+                key: String(town.site_id),
+                icon: 'location-outline',
+                label: town.name,
+                on: towns.includes(town.site_id),
+                onPress: () => toggleTown(town.site_id),
+              }))}
+            />
             {(options?.towns || []).length === 0 && (
               <GlobalText text={t('TRIP.NO_TOWNS')} style={s.hint} />
             )}
@@ -407,17 +527,17 @@ const TripWhereScreen = ({navigation}) => {
             title={t('TRIP.INTERESTS_LABEL')}
             hint={t('TRIP.STEP1_INTERESTS_HINT')}
             optional={t('TRIP.OPTIONAL')}>
-            {chipRow(
-              (options?.interests || []).map(interest => (
-                <PickChip
-                  key={interest.code}
-                  label={interest.name}
-                  meta={String(interest.places)}
-                  on={interests.includes(interest.code)}
-                  onPress={() => toggleInterest(interest.code)}
-                />
-              )),
-            )}
+            <OptionGrid
+              columns={columns}
+              items={(options?.interests || []).map(interest => ({
+                key: interest.code,
+                icon: interestIcon(interest.code),
+                label: interest.name,
+                meta: t('TRIP.STEP1_MATCH_PILL', {count: interest.places}),
+                on: interests.includes(interest.code),
+                onPress: () => toggleInterest(interest.code),
+              }))}
+            />
           </QuestionCard>
         );
 
@@ -427,6 +547,7 @@ const TripWhereScreen = ({navigation}) => {
             icon="calendar-outline"
             title={t('TRIP.TRIP_CARD')}
             hint={t('TRIP.WHO_HINT')}>
+            <View style={s.panel}>
             <StatRow
               first
               icon="calendar-outline"
@@ -460,6 +581,7 @@ const TripWhereScreen = ({navigation}) => {
               onDec={() => setChildren(c => Math.max(0, c - 1))}
               onInc={() => setChildren(c => Math.min(20, c + 1))}
             />
+            </View>
 
             {children > 0 && !!(options?.group?.ages || []).length && (
               <>
@@ -486,18 +608,17 @@ const TripWhereScreen = ({navigation}) => {
             {!!(options?.group?.types || []).length && (
               <>
                 <CardDivider label={t('TRIP.TRIP_TYPE_LABEL')} />
-                {chipRow(
-                  options.group.types.map(ty => (
-                    <PickChip
-                      key={ty.code}
-                      label={t(`TRIP.TYPE_${ty.code.toUpperCase()}`, ty.name)}
-                      on={tripType === ty.code}
-                      onPress={() =>
-                        setTripType(tripType === ty.code ? null : ty.code)
-                      }
-                    />
-                  )),
-                )}
+                <OptionGrid
+                  columns={isTablet ? 4 : 2}
+                  items={options.group.types.map(ty => ({
+                    key: ty.code,
+                    icon: TRIP_TYPE_ICONS[ty.code] || 'person-outline',
+                    label: t(`TRIP.TYPE_${ty.code.toUpperCase()}`, ty.name),
+                    on: tripType === ty.code,
+                    onPress: () =>
+                      setTripType(tripType === ty.code ? null : ty.code),
+                  }))}
+                />
               </>
             )}
           </QuestionCard>
@@ -544,21 +665,21 @@ const TripWhereScreen = ({navigation}) => {
             title={t('TRIP.ARRIVAL_LABEL')}
             hint={t('TRIP.ARRIVAL_HINT')}
             optional={t('TRIP.OPTIONAL')}>
-            {chipRow(
-              (options?.arrival?.modes || []).map(m => (
-                <PickChip
-                  key={m.code}
-                  label={m.label}
-                  on={arrivalMode === m.code}
-                  onPress={() => {
-                    // Changing mode invalidates the point: a railway station
-                    // is not somewhere a flight lands.
-                    setArrivalMode(cur => (cur === m.code ? null : m.code));
-                    setArrivalPoint(null);
-                  }}
-                />
-              )),
-            )}
+            <OptionGrid
+              columns={isTablet ? 4 : 2}
+              items={(options?.arrival?.modes || []).map(m => ({
+                key: m.code,
+                icon: ARRIVAL_ICONS[m.code] || 'navigate-outline',
+                label: t(`TRIP.ARRIVAL_MODE_${m.code.toUpperCase()}`, m.label),
+                on: arrivalMode === m.code,
+                onPress: () => {
+                  // Changing mode invalidates the point: a railway station
+                  // is not somewhere a flight lands.
+                  setArrivalMode(cur => (cur === m.code ? null : m.code));
+                  setArrivalPoint(null);
+                },
+              }))}
+            />
 
             {arrivalMode && arrivalMode !== 'own_vehicle' ? (
               pointsForMode.length === 0 ? (
@@ -582,17 +703,22 @@ const TripWhereScreen = ({navigation}) => {
             ) : null}
 
             {arrivalMode ? (
-              <View style={s.timeRow}>
-                <GlobalText text={t('TRIP.ARRIVAL_AT')} style={s.timeLabel} />
-                <BriefInput
-                  style={s.timeInput}
+              <>
+                <CardDivider label={t('TRIP.ARRIVAL_AT')} />
+                <TimeField
                   value={arrivalAt}
-                  onChangeText={setArrivalAt}
-                  placeholder="13:40"
-                  keyboardType="numbers-and-punctuation"
-                  maxLength={5}
+                  onChange={setArrivalAt}
+                  labels={{
+                    pick: t('TRIP.PICK_TIME'),
+                    am: t('TRIP.TIME_AM'),
+                    pm: t('TRIP.TIME_PM'),
+                    clear: t('TRIP.CLEAR_TIME'),
+                    hour: t('TRIP.TIME_HOUR'),
+                    minute: t('TRIP.TIME_MINUTE'),
+                    done: t('TRIP.TIME_DONE'),
+                  }}
                 />
-              </View>
+              </>
             ) : null}
 
             {quote?.arrival?.onward ? (
@@ -699,6 +825,12 @@ const TripWhereScreen = ({navigation}) => {
           contentContainerStyle={s.stage}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}>
+          {step === 0 && (
+            <StepIntro
+              title={t('TRIP.INTRO_TITLE')}
+              body={t('TRIP.INTRO_BODY', {count: total})}
+            />
+          )}
           <Animated.View
             style={{
               opacity: anim,
@@ -713,6 +845,11 @@ const TripWhereScreen = ({navigation}) => {
             }}>
             {renderStep()}
           </Animated.View>
+          {/* Pushes the summary to the bottom of a short question. */}
+          <View style={s.flex} />
+          {summaryRows.length > 0 && (
+            <TripSummary title={t('TRIP.SUMMARY_TITLE')} rows={summaryRows} />
+          )}
         </ScrollView>
 
         <WizardFooter
@@ -732,7 +869,16 @@ const s = StyleSheet.create({
   screen: {flex: 1, backgroundColor: C.cream},
   flex: {flex: 1},
   centered: {alignItems: 'center', justifyContent: 'center'},
-  stage: {padding: 20, paddingBottom: 28},
+  // flexGrow lets the spacer push the summary down when the question is short,
+  // and still scroll when it is long.
+  stage: {flexGrow: 1, padding: 20, paddingBottom: 28},
+  panel: {
+    paddingHorizontal: 16,
+    borderRadius: 18,
+    borderWidth: 1.5,
+    borderColor: C.line,
+    backgroundColor: C.white,
+  },
 
   chips: {flexDirection: 'row', flexWrap: 'wrap', gap: 9},
   chipsSpaced: {marginTop: 10},
@@ -765,9 +911,6 @@ const s = StyleSheet.create({
   },
   connTxt: {flex: 1, fontSize: 12.5, color: C.textMid, textAlign: 'left'},
 
-  timeRow: {flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 16},
-  timeLabel: {fontSize: 13, color: C.textMid, textAlign: 'left'},
-  timeInput: {minWidth: 92},
 
   noteCount: {
     marginTop: 8,

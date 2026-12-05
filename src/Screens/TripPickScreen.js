@@ -20,7 +20,7 @@
  * it is stated as progress — "1 of 3 minimum, add 2 more" — rather than left
  * for the traveller to discover as a refusal when they try to continue.
  */
-import React, {useCallback, useEffect, useMemo, useState} from 'react';
+import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {
   ActivityIndicator,
   FlatList,
@@ -125,8 +125,12 @@ const TripPickScreen = ({navigation}) => {
   const {places, towns, loading, truncated, minimum, fetch} = useTripPlaces();
 
   const [search, setSearch] = useState('');
-  const [onMap, setOnMap] = useState(false);
+  // The map is the default view: choosing places in a district is a question
+  // of where they are, and a list of names hides that. The list stays one tap
+  // away for searching by name.
+  const [onMap, setOnMap] = useState(true);
   const [selected, setSelected] = useState(null);
+  const mapRef = useRef(null);
 
   const filters = cart.filters || {};
 
@@ -185,6 +189,37 @@ const TripPickScreen = ({navigation}) => {
       : FALLBACK_REGION;
   }, [places]);
 
+  /**
+   * Frame every pin rather than centring on the first place. The first place
+   * alone left most of a three-town trip off screen.
+   */
+  const fitMap = useCallback(() => {
+    const coords = visible
+      .filter(p => p.latitude && p.longitude)
+      .map(p => ({latitude: Number(p.latitude), longitude: Number(p.longitude)}));
+
+    if (coords.length > 1) {
+      mapRef.current?.fitToCoordinates(coords, {
+        edgePadding: {top: 80, right: 40, bottom: 140, left: 40},
+        animated: false,
+      });
+    }
+  }, [visible]);
+
+  useEffect(() => {
+    if (onMap) {
+      fitMap();
+    }
+  }, [onMap, fitMap]);
+
+  const showMap = value => {
+    setOnMap(value);
+    setSelected(null);
+  };
+
+  const addOwnPlace = () =>
+    navigateTo(navigation, t('SCREEN.ADD_FROM_LINK'), {tripId: cart.tripId});
+
   /** Progress, not a refusal. Always says where they are against the minimum. */
   const verdict = () => {
     if (loading) {
@@ -231,21 +266,28 @@ const TripPickScreen = ({navigation}) => {
             </TouchableOpacity>
           )}
         </View>
-        <TouchableOpacity
-          style={[s.toggle, onMap && s.toggleOn]}
-          onPress={() => {
-            setOnMap(v => !v);
-            setSelected(null);
-          }}
-          accessibilityRole="button"
-          accessibilityState={{selected: onMap}}
-          accessibilityLabel={t(onMap ? 'TRIP.STEP2_LIST' : 'TRIP.STEP2_MAP')}>
-          <Ionicons
-            name={onMap ? 'list' : 'map-outline'}
-            size={19}
-            color={onMap ? C.white : C.oceanMid}
-          />
-        </TouchableOpacity>
+        {/* Labelled both ways, so it reads as a choice and not a hidden icon. */}
+        <View style={s.seg}>
+          {[
+            {map: true, icon: 'map-outline', label: t('TRIP.STEP2_TAB_MAP'), a11y: t('TRIP.STEP2_MAP')},
+            {map: false, icon: 'list', label: t('TRIP.STEP2_TAB_LIST'), a11y: t('TRIP.STEP2_LIST')},
+          ].map(opt => {
+            const on = onMap === opt.map;
+
+            return (
+              <TouchableOpacity
+                key={opt.label}
+                style={[s.segBtn, on && s.segOn]}
+                onPress={() => showMap(opt.map)}
+                accessibilityRole="tab"
+                accessibilityState={{selected: on}}
+                accessibilityLabel={opt.a11y}>
+                <Ionicons name={opt.icon} size={16} color={on ? C.white : C.oceanMid} />
+                <GlobalText text={opt.label} style={[s.segTxt, on && s.segTxtOn]} />
+              </TouchableOpacity>
+            );
+          })}
+        </View>
       </View>
 
       {loading && places.length === 0 ? (
@@ -255,8 +297,10 @@ const TripPickScreen = ({navigation}) => {
       ) : onMap ? (
         <View style={s.mapWrap}>
           <MapView
+            ref={mapRef}
             style={s.map}
             initialRegion={region}
+            onMapReady={fitMap}
             // Pinch is on by default; the +/- buttons (Android) are not, and a
             // dense beach cluster is easier to pull apart with a tap than a
             // pinch on a phone held one-handed.
@@ -275,6 +319,23 @@ const TripPickScreen = ({navigation}) => {
               />
             ))}
           </MapView>
+          {!selected && (
+            <>
+              <View style={s.mapHint} pointerEvents="none">
+                <Ionicons name="hand-left-outline" size={15} color={C.oceanMid} />
+                <GlobalText text={t('TRIP.STEP2_MAP_HINT')} style={s.mapHintTxt} />
+              </View>
+              {/* The list's "add your own place" control, kept reachable now
+                  that the map is where people start. */}
+              <TouchableOpacity
+                style={s.mapAddOwn}
+                accessibilityRole="button"
+                onPress={addOwnPlace}>
+                <Ionicons name="link-outline" size={16} color={C.oceanMid} />
+                <GlobalText text={t('TRIP.ADD_OWN_TITLE')} style={s.mapAddOwnTxt} />
+              </TouchableOpacity>
+            </>
+          )}
           <MarkerCard
             place={selected}
             navigation={navigation}
@@ -305,11 +366,7 @@ const TripPickScreen = ({navigation}) => {
               <TouchableOpacity
                 style={s.addOwn}
                 accessibilityRole="button"
-                onPress={() =>
-                  navigateTo(navigation, t('SCREEN.ADD_FROM_LINK'), {
-                    tripId: cart.tripId,
-                  })
-                }>
+                onPress={addOwnPlace}>
                 <Ionicons name="link-outline" size={17} color={C.oceanMid} />
                 <GlobalText
                   text={t('TRIP.ADD_OWN_TITLE')}
@@ -355,17 +412,25 @@ const s = StyleSheet.create({
     backgroundColor: C.white,
   },
   searchInput: {flex: 1, fontSize: 14.5, color: C.textDark, padding: 0},
-  toggle: {
-    width: 42,
-    height: 42,
+  seg: {
+    flexDirection: 'row',
+    padding: 3,
     borderRadius: 999,
     borderWidth: 1,
     borderColor: C.line,
     backgroundColor: C.white,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
-  toggleOn: {backgroundColor: C.oceanMid, borderColor: C.oceanMid},
+  segBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    height: 36,
+    paddingHorizontal: 13,
+    borderRadius: 999,
+  },
+  segOn: {backgroundColor: C.oceanMid},
+  segTxt: {fontSize: 13, fontWeight: '700', color: C.oceanMid},
+  segTxtOn: {color: C.white},
 
   list: {paddingHorizontal: 16, paddingBottom: 8, gap: 8},
   row: {
@@ -407,6 +472,45 @@ const s = StyleSheet.create({
 
   mapWrap: {flex: 1},
   map: {flex: 1},
+  mapHint: {
+    position: 'absolute',
+    top: 12,
+    left: 16,
+    right: 16,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: 999,
+    backgroundColor: 'rgba(255,255,255,0.95)',
+    elevation: 3,
+    shadowColor: '#000',
+    shadowOpacity: 0.1,
+    shadowRadius: 8,
+    shadowOffset: {width: 0, height: 2},
+  },
+  mapHintTxt: {flex: 1, fontSize: 12.5, fontWeight: '600', color: C.textMid, textAlign: 'left'},
+  mapAddOwn: {
+    position: 'absolute',
+    bottom: 16,
+    alignSelf: 'center',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: 18,
+    paddingVertical: 12,
+    borderRadius: 999,
+    backgroundColor: C.white,
+    borderWidth: 1,
+    borderColor: 'rgba(27,107,123,0.3)',
+    elevation: 4,
+    shadowColor: '#000',
+    shadowOpacity: 0.12,
+    shadowRadius: 10,
+    shadowOffset: {width: 0, height: 3},
+  },
+  mapAddOwnTxt: {fontSize: 14, fontWeight: '700', color: C.oceanMid},
   card: {
     position: 'absolute',
     left: 16,
