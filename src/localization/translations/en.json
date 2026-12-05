@@ -1459,7 +1459,10 @@
     "BUS_LEG_TOMORROW": "Next ST bus tomorrow, {{depart}} · {{route}}",
     "ARRIVAL_TOO_LATE": "That is after {{end}}, when each day's plan ends, so there is nothing to plan on day 1. Pick an earlier time, or clear it.",
     "SHORT_WALK": "A short walk",
-    "SHORT_WALK_BODY": "These two are close enough to walk between."
+    "SHORT_WALK_BODY": "These two are close enough to walk between.",
+    "STAY_CHIP": "STAY",
+    "STAY_NOTE": "Where you sleep tonight.",
+    "NOTICE_NO_STAY": "You asked us to suggest a stay, but we have none listed near your towns yet. Book one yourself, or add one to your trip from its page."
   },
   "EVENT_FORM": {
     "SELECT_TALUKA_TITLE": "Select Taluka",

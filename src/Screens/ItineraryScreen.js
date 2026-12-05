@@ -102,6 +102,14 @@ const Stop = ({stop, picked, onOpen}) => {
       <View style={s.stopBody}>
         <View style={s.stopTitleRow}>
           <GlobalText text={site.name} style={s.stopName} />
+          {/* Where they sleep that night — the server closes each night with
+              one when they asked for a stay. */}
+          {!!stop.stay && (
+            <View style={[s.yours, s.stayChip]}>
+              <Ionicons name="bed-outline" size={11} color={C.oceanMid} />
+              <GlobalText text={t('TRIP.STAY_CHIP')} style={s.yoursTxt} />
+            </View>
+          )}
           {picked && (
             <View style={s.yours}>
               <GlobalText text={t('TRIP.YOURS')} style={s.yoursTxt} />
@@ -111,7 +119,13 @@ const Stop = ({stop, picked, onOpen}) => {
             <Ionicons name="shield-checkmark" size={13} color={C.oceanMid} />
           )}
         </View>
-        {!!stop.note && <GlobalText text={stop.note} style={s.stopNote} />}
+        {/* A stay the server added has no note of the model's to show. */}
+        {stop.note || stop.stay ? (
+          <GlobalText
+            text={stop.note || t('TRIP.STAY_NOTE')}
+            style={s.stopNote}
+          />
+        ) : null}
       </View>
 
       {/* The live number from the row, so a traveller can ring ahead. */}
@@ -581,6 +595,15 @@ const ItineraryScreen = ({navigation, route}) => {
           </View>
         ))}
 
+        {/* Codes from the server, so they are said in the reader's language;
+            the model's own warnings below arrive as English prose. */}
+        {(shown.notices || []).includes('no_stay_nearby') && (
+          <View style={s.warning}>
+            <Ionicons name="bed-outline" size={17} color="#8A6A12" />
+            <GlobalText text={t('TRIP.NOTICE_NO_STAY')} style={s.warningTxt} />
+          </View>
+        )}
+
         {(shown.warnings || []).map(w => (
           <View key={w} style={s.warning}>
             <Ionicons
@@ -737,6 +760,7 @@ const s = StyleSheet.create({
     borderRadius: 999,
   },
   yoursTxt: {fontSize: 10, fontWeight: '800', color: C.oceanMid},
+  stayChip: {flexDirection: 'row', alignItems: 'center', gap: 3},
   stopNote: {
     fontSize: 12,
     color: C.textLight,
