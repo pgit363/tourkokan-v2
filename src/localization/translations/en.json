@@ -1142,6 +1142,7 @@
     "CONTEXT_HINT": "These details are sent with your message, so you don't need to type them."
   },
   "TRIP": {
+    "WHERE_HINT_MORE": "Your {{days}}-day trip can be based in up to {{count}} towns",
     "TIME_HOUR": "Hour",
     "TIME_MINUTE": "Minutes",
     "TIME_DONE": "Done",

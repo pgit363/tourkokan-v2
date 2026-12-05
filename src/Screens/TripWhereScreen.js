@@ -177,12 +177,24 @@ const TripWhereScreen = ({navigation}) => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [restored]);
 
-  const maxTowns = options?.max_towns ?? 3;
+  // Longer trips may be based in more towns: the server sends the limit for
+  // every trip length, and this step follows the days chosen on step 1. Older
+  // servers send only the single number, which stays the fallback.
+  const baseTowns = options?.max_towns ?? 3;
+  const maxTowns = options?.towns_by_days?.[days] ?? baseTowns;
   // The backend caps the quote and the plan at ai_configs max_days, so a
   // stepper that let someone pick 14 was offering a trip the server would
   // trim without saying so.
   const maxDays = options?.days?.max ?? 7;
   const noteMax = options?.note?.max ?? 500;
+
+  // Shortening the trip can leave more towns ticked than the new limit allows,
+  // and the save would then be refused. Keep the most recent picks.
+  useEffect(() => {
+    setTowns(current =>
+      current.length > maxTowns ? current.slice(-maxTowns) : current,
+    );
+  }, [maxTowns]);
 
   const pointsForMode = useMemo(
     () =>
@@ -503,7 +515,11 @@ const TripWhereScreen = ({navigation}) => {
           <QuestionCard
             icon="location-outline"
             title={t('TRIP.WHERE_LABEL')}
-            hint={t('TRIP.WHERE_HINT', {count: maxTowns})}>
+            hint={
+              maxTowns > baseTowns
+                ? t('TRIP.WHERE_HINT_MORE', {count: maxTowns, days})
+                : t('TRIP.WHERE_HINT', {count: maxTowns})
+            }>
             <OptionGrid
               columns={columns}
               items={(options?.towns || []).map(town => ({
