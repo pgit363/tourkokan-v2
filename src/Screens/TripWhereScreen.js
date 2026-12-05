@@ -151,10 +151,20 @@ const TripWhereScreen = ({navigation, route}) => {
   }, []);
 
   // Walking back into step 1 should find the answers still ticked.
+  //
+  // Once per screen, held by a ref and not only by `restored`. This copies
+  // the SAVED draft over the answers on screen, and those are saved only when
+  // the form is finished — so running it a second time throws away whatever
+  // was changed since. A live reload does exactly that: React re-runs a
+  // screen's effects, whatever their dependencies, and an arrival switched to
+  // PM came back as AM the moment the bundler pushed an update. The ref
+  // survives the reload, so the answers do too.
+  const didRestore = useRef(false);
   useEffect(() => {
-    if (!restored) {
+    if (!restored || didRestore.current) {
       return;
     }
+    didRestore.current = true;
 
     const saved = cart.filters || {};
     setTowns(current => (current.length ? current : saved.town_site_ids || []));
