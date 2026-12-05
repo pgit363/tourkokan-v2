@@ -33,7 +33,7 @@ import CachedImage from '../../Components/Customs/CachedImage';
 
 import {comnPost, getFromStorage} from '../../Services/Api/CommonServices';
 import {useConnectivityGate} from '../../Components/Common/useConnectivityGate';
-import {navigateTo} from '../../Services/CommonMethods';
+import {formatClock, navigateTo} from '../../Services/CommonMethods';
 import {useFavourite, seedFavourites, FAV} from '../../Services/favourites';
 import {
   themeForCategories, tint, detailPolicy, categoryLabels,
@@ -55,6 +55,12 @@ import BottomSheet from '../../Components/Customs/BottomSheet';
 import CommentsSheet from '../../Components/Common/CommentsSheet';
 import DIMENSIONS from '../../Services/Constants/DIMENSIONS';
 import {createLogger} from '../../Services/Logger';
+
+// meta_data keys shown as facts on a place page — see renderFacts.
+const FACT_KEYS = [
+  'deity', 'built', 'builder', 'festival', 'season', 'river', 'height',
+  'length', 'features', 'feature', 'activities', 'purpose', 'recognition', 'note',
+];
 
 const log = createLogger('SiteDetailPage');
 
@@ -87,6 +93,7 @@ const useShimmer = () => {
 
 // ─── Ad Banner (matches HomeScreen AdBanner component) ────────────────────────
 const AdBanner = ({bannerImages, label, width, minHeight}) => {
+  const {t} = useTranslation();
   const {width: winW} = useWindowDimensions();
   // Caller passes the live content width; fall back to the old 16dp gutters.
   const bannerW = width || winW - 32;
@@ -105,7 +112,7 @@ const AdBanner = ({bannerImages, label, width, minHeight}) => {
       ) : (
         <View style={st.adPlaceholder}>
           <Text style={st.adIcon}>📢</Text>
-          <Text style={st.adText}>Ad Space Available</Text>
+          <Text style={st.adText}>{t('HOME.AD_SPACE')}</Text>
         </View>
       )}
     </View>
@@ -522,9 +529,14 @@ const SiteDetailPage = ({navigation, route}) => {
             <View style={st.heroRateRow}>
               <Ionicons name="star" size={m.ms(13)} color="#FFC94D" />
               <Text style={[st.heroRateNum, {fontSize: m.ms(13)}]}>{rating.toFixed(1)}</Text>
-              <Text style={[st.heroRateSub, {fontSize: m.ms(12)}]}>
-                · {t('SITE_DETAIL.REVIEWS_COUNT', {count: city.comment_count || 0})}
-              </Text>
+              {/* Star ratings and written reviews are counted separately, so a
+                  rated place can have no reviews — "3.5 · 0 reviews" read as
+                  a contradiction. The count shows only when there is one. */}
+              {city.comment_count > 0 && (
+                <Text style={[st.heroRateSub, {fontSize: m.ms(12)}]}>
+                  · {t('SITE_DETAIL.REVIEWS_COUNT', {count: city.comment_count})}
+                </Text>
+              )}
             </View>
           )}
         </View>
@@ -566,11 +578,14 @@ const SiteDetailPage = ({navigation, route}) => {
       try { md = JSON.parse(md); } catch (e) { md = null; }
     }
     if (!md || typeof md !== 'object' || Array.isArray(md)) return null;
-    const prettyKey = k => String(k).replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
-    const items = Object.entries(md)
-      .filter(([k, v]) => v != null && v !== '' && typeof v !== 'object' && k !== 'coord' && k !== 'how_to_reach')
+    // An allow-list, in this order. meta_data also carries the importer's own
+    // bookkeeping — type, source, level, ref, verification, gmaps_name — which
+    // a traveller was being shown as "REF: konkankatta / MTDC". Only facts
+    // about the place itself are shown, under labels that translate.
+    const items = FACT_KEYS
+      .filter(k => md[k] != null && md[k] !== '' && typeof md[k] !== 'object')
       .slice(0, 6)
-      .map(([k, v]) => ({k: prettyKey(k), v: String(v)}));
+      .map(k => ({k: t(`SITE_DETAIL.FACT_${k.toUpperCase()}`), v: String(md[k])}));
     if (items.length === 0) return null;
     return <View style={st.gap14}><FactsGrid m={m} theme={theme} items={items} /></View>;
   };
@@ -840,7 +855,7 @@ const SiteDetailPage = ({navigation, route}) => {
             key={r.id || i} m={m} theme={theme}
             tag={(r.bus_type?.type || r.type || 'BUS').toString().toUpperCase().slice(0, 6)}
             path={r.name || [r.source_place?.name, r.destination_place?.name].filter(Boolean).join(' → ')}
-            sub={[r.bus_type?.type, r.start_time].filter(Boolean).join(' · ')}
+            sub={[r.bus_type?.type, formatClock(r.start_time, t)].filter(Boolean).join(' · ')}
             time={r.total_time || null}
             onPress={r.id ? () => navigateTo(navigation, t('SCREEN.ROUTES_LIST'), {item: r}) : undefined}
           />
@@ -1130,21 +1145,19 @@ const SiteDetailPage = ({navigation, route}) => {
             <View style={guestSt.iconWrap}>
               <Text style={guestSt.iconText}>🔒</Text>
             </View>
-            <Text style={guestSt.title}>Members Only</Text>
-            <Text style={guestSt.message}>
-              Please register or login to like, rate, and comment on places.
-            </Text>
+            <Text style={guestSt.title}>{t('SITE_DETAIL.MEMBERS_ONLY')}</Text>
+            <Text style={guestSt.message}>{t('SITE_DETAIL.MEMBERS_ONLY_MSG')}</Text>
             <TouchableOpacity
               style={guestSt.loginBtn}
               onPress={handleGuestLogin}
               activeOpacity={0.85}>
-              <Text style={guestSt.loginBtnText}>Login / Register</Text>
+              <Text style={guestSt.loginBtnText}>{t('SITE_DETAIL.LOGIN_REGISTER')}</Text>
             </TouchableOpacity>
             <TouchableOpacity
               style={guestSt.cancelBtn}
               onPress={() => setIsGuestPopup(false)}
               activeOpacity={0.7}>
-              <Text style={guestSt.cancelBtnText}>Continue as Guest</Text>
+              <Text style={guestSt.cancelBtnText}>{t('SITE_DETAIL.CONTINUE_GUEST')}</Text>
             </TouchableOpacity>
           </View>
         </View>

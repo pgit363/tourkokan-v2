@@ -48,10 +48,17 @@ export const s = StyleSheet.create(scaleFontSizes({
   },
 
   // Dropdown
+  // The shadow (and the layering — on Android `elevation` is what lifts this
+  // over the results) stays here; the foam-coloured edge is dropdownEdge.
   dropdown: {
     position: 'absolute', left: 16, right: 16,
     zIndex: 999, elevation: 12,
     backgroundColor: '#fff',
+    overflow: 'hidden',
+    borderBottomLeftRadius: RADIUS, borderBottomRightRadius: RADIUS,
+  },
+  dropdownEdge: {
+    ...StyleSheet.absoluteFillObject,
     borderWidth: 2, borderTopWidth: 0,
     borderColor: C.oceanFoam,
     borderBottomLeftRadius: RADIUS, borderBottomRightRadius: RADIUS,

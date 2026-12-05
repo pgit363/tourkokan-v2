@@ -414,7 +414,7 @@ const CityPlaceSearch = ({navigation, route}) => {
   };
 
   const getCityName = item => item?.site?.name || '';
-  const getCategoryName = item => item?.categories?.[0]?.name || 'Place';
+  const getCategoryName = item => item?.categories?.[0]?.name || t('SEARCH_PLACE.PLACE_FALLBACK');
 
 
   // Open Google Maps Street View at the place (50 m search radius hint via cbp)
@@ -446,40 +446,45 @@ const CityPlaceSearch = ({navigation, route}) => {
           onPress={() => { Keyboard.dismiss(); setIsFocused(false); }}
           activeOpacity={0}
         />
-        <ScrollView
-          style={[s.dropdown, {top: HEADER_H, maxHeight: DROPDOWN_MAX_H}]}
-          keyboardShouldPersistTaps="always"
-          nestedScrollEnabled
-          showsVerticalScrollIndicator={false}
-          bounces={false}
-          // Pause auto-hide while the user is scrolling the category list,
-          // then give a longer window once they stop.
-          onScrollBeginDrag={cancelHideTimer}
-          onScrollEndDrag={() => armHideTimer(8000)}
-          onMomentumScrollEnd={() => armHideTimer(8000)}>
-          {storedCats.map(item => {
-            const label =
-              query.length > 0
-                ? t('SEARCH_SCREEN.SEARCH_QUERY_IN_CAT', {query, cat: item.name})
-                : t('SEARCH_SCREEN.SEARCH_IN_CAT', {cat: item.name});
-            return (
-              <TouchableOpacity
-                key={String(item.id)}
-                style={s.suggestionRow}
-                onPress={() => performSearch(query.length > 0 ? query : '', item.code, false, item.name)}
-                activeOpacity={0.75}>
-                <Text style={s.suggestionRowIcon}>{getCatEmoji(item.code)}</Text>
-                <View style={{flex: 1}}>
-                  <Text style={s.suggestionRowText} numberOfLines={1}>{label}</Text>
-                  {item.parentName ? (
-                    <Text style={s.suggestionRowSub} numberOfLines={1}>{item.parentName}</Text>
-                  ) : null}
-                </View>
-                <Ionicons name="search" size={14} color={C.textLight} />
-              </TouchableOpacity>
-            );
-          })}
-        </ScrollView>
+        <View style={[s.dropdown, {top: HEADER_H}]}>
+          <ScrollView
+            style={{maxHeight: DROPDOWN_MAX_H}}
+            keyboardShouldPersistTaps="always"
+            nestedScrollEnabled
+            showsVerticalScrollIndicator={false}
+            bounces={false}
+            // Pause auto-hide while the user is scrolling the category list,
+            // then give a longer window once they stop.
+            onScrollBeginDrag={cancelHideTimer}
+            onScrollEndDrag={() => armHideTimer(8000)}
+            onMomentumScrollEnd={() => armHideTimer(8000)}>
+            {storedCats.map(item => {
+              const label =
+                query.length > 0
+                  ? t('SEARCH_SCREEN.SEARCH_QUERY_IN_CAT', {query, cat: item.name})
+                  : t('SEARCH_SCREEN.SEARCH_IN_CAT', {cat: item.name});
+              return (
+                <TouchableOpacity
+                  key={String(item.id)}
+                  style={s.suggestionRow}
+                  onPress={() => performSearch(query.length > 0 ? query : '', item.code, false, item.name)}
+                  activeOpacity={0.75}>
+                  <Text style={s.suggestionRowIcon}>{getCatEmoji(item.code)}</Text>
+                  <View style={{flex: 1}}>
+                    <Text style={s.suggestionRowText} numberOfLines={1}>{label}</Text>
+                    {item.parentName ? (
+                      <Text style={s.suggestionRowSub} numberOfLines={1}>{item.parentName}</Text>
+                    ) : null}
+                  </View>
+                  <Ionicons name="search" size={14} color={C.textLight} />
+                </TouchableOpacity>
+              );
+            })}
+          </ScrollView>
+          {/* The edge, on its own view: a border on the view that carries
+              `elevation` draws a squared-off shadow on Android. */}
+          <View pointerEvents="none" style={s.dropdownEdge} />
+        </View>
       </>
     );
   };
@@ -508,12 +513,15 @@ const CityPlaceSearch = ({navigation, route}) => {
           <Text style={[s.resultName, isTablet && {fontSize: ms(16)}]} numberOfLines={1}>{item.name}</Text>
           <Text style={[s.resultLocation, isTablet && {fontSize: ms(12)}]} numberOfLines={1}>📍 {getCityName(item)}</Text>
           <View style={s.resultMeta}>
-            <Text style={s.resultMetaText}>
-              ⭐ {item.rating_avg_rate ? Number(item.rating_avg_rate).toFixed(1) : '—'}
-            </Text>
+            {/* Only a real rating — "⭐ —" on every unrated row was noise. */}
+            {Number(item.rating_avg_rate) > 0 && (
+              <Text style={s.resultMetaText}>
+                ⭐ {Number(item.rating_avg_rate).toFixed(1)}
+              </Text>
+            )}
             {item.distance ? (
               <>
-                <Text style={s.resultMetaDot}>•</Text>
+                {Number(item.rating_avg_rate) > 0 && <Text style={s.resultMetaDot}>•</Text>}
                 <Text style={s.resultMetaText}>{item.distance} km</Text>
               </>
             ) : null}
@@ -541,8 +549,10 @@ const CityPlaceSearch = ({navigation, route}) => {
         <View style={s.resultContent}>
           <Text style={[s.resultCompactName, isTablet && {fontSize: ms(15)}]} numberOfLines={1}>{item.name}</Text>
           <Text style={[s.resultCompactMeta, isTablet && {fontSize: ms(11)}]} numberOfLines={1}>
-            📍 {getCityName(item)}{'  '}⭐{' '}
-            {item.rating_avg_rate ? Number(item.rating_avg_rate).toFixed(1) : '—'}
+            📍 {getCityName(item)}
+            {Number(item.rating_avg_rate) > 0
+              ? `  ⭐ ${Number(item.rating_avg_rate).toFixed(1)}`
+              : ''}
           </Text>
         </View>
         <Ionicons name="chevron-forward" size={16} color={C.textLight} />
@@ -657,8 +667,10 @@ const CityPlaceSearch = ({navigation, route}) => {
                       📍 {getCityName(item)}
                     </Text>
                     <Text style={s.mapHCardCat}>
-                      {getCategoryName(item)}{'  '}⭐{' '}
-                      {item.rating_avg_rate ? Number(item.rating_avg_rate).toFixed(1) : '—'}
+                      {getCategoryName(item)}
+                      {Number(item.rating_avg_rate) > 0
+                        ? `  ⭐ ${Number(item.rating_avg_rate).toFixed(1)}`
+                        : ''}
                     </Text>
                   </View>
                   <TouchableOpacity

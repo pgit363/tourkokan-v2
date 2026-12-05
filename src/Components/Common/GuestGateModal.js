@@ -10,6 +10,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import STRING from '../../Services/Constants/STRINGS';
 import {createLogger} from '../../Services/Logger';
 import {scaleFontSizes} from '../../Services/responsive';
+import {useTranslation} from 'react-i18next';
 
 const log = createLogger('GuestGateModal');
 
@@ -59,32 +60,35 @@ export const incrementGuestCount = async key => {
 
 // ─── Component ────────────────────────────────────────────────────────────────
 
-const GuestGateModal = ({visible, onClose, onLogin, message}) => (
-  <Modal
-    visible={visible}
-    transparent
-    animationType="fade"
-    statusBarTranslucent
-    onRequestClose={onClose}>
-    <View style={s.backdrop}>
-      <View style={s.card}>
-        <View style={s.iconWrap}>
-          <Text style={s.iconText}>🔒</Text>
+const GuestGateModal = ({visible, onClose, onLogin, message}) => {
+  const {t} = useTranslation();
+  return (
+    <Modal
+      visible={visible}
+      transparent
+      animationType="fade"
+      statusBarTranslucent
+      onRequestClose={onClose}>
+      <View style={s.backdrop}>
+        <View style={s.card}>
+          <View style={s.iconWrap}>
+            <Text style={s.iconText}>🔒</Text>
+          </View>
+          <Text style={s.title}>{t('SITE_DETAIL.MEMBERS_ONLY')}</Text>
+          <Text style={s.message}>
+            {message || t('GUEST_GATE.CONTINUE_MSG')}
+          </Text>
+          <TouchableOpacity style={s.loginBtn} onPress={onLogin} activeOpacity={0.85}>
+            <Text style={s.loginBtnText}>{t('SITE_DETAIL.LOGIN_REGISTER')}</Text>
+          </TouchableOpacity>
+          <TouchableOpacity style={s.cancelBtn} onPress={onClose} activeOpacity={0.7}>
+            <Text style={s.cancelBtnText}>{t('SITE_DETAIL.CONTINUE_GUEST')}</Text>
+          </TouchableOpacity>
         </View>
-        <Text style={s.title}>Members Only</Text>
-        <Text style={s.message}>
-          {message || 'Please register or login to continue.'}
-        </Text>
-        <TouchableOpacity style={s.loginBtn} onPress={onLogin} activeOpacity={0.85}>
-          <Text style={s.loginBtnText}>Login / Register</Text>
-        </TouchableOpacity>
-        <TouchableOpacity style={s.cancelBtn} onPress={onClose} activeOpacity={0.7}>
-          <Text style={s.cancelBtnText}>Continue as Guest</Text>
-        </TouchableOpacity>
       </View>
-    </View>
-  </Modal>
-);
+    </Modal>
+  );
+};
 
 export const useGuestGate = navigation => {
   const [visible, setVisible] = React.useState(false);

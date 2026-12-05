@@ -461,7 +461,7 @@ const SubmitPlaceScreen = ({navigation, route}) => {
         ) : (
           <View style={s.photoPlaceholder}>
             <Ionicons name={fallbackIcon} size={28} color={C.textLight} />
-            <Text style={s.photoPlaceholderText}>Tap to choose</Text>
+            <Text style={s.photoPlaceholderText}>{t('SUBMIT_PLACE.TAP_TO_CHOOSE')}</Text>
           </View>
         )}
       </TouchableOpacity>
@@ -474,7 +474,7 @@ const SubmitPlaceScreen = ({navigation, route}) => {
         return (
           <>
             <View style={s.field}>
-              <Text style={s.label}>Place Name<Text style={s.required}> *</Text></Text>
+              <Text style={s.label}>{t('SUBMIT_PLACE.PLACE_NAME')}<Text style={s.required}> *</Text></Text>
               <TextInput
                 style={s.input}
                 value={name}
@@ -494,7 +494,7 @@ const SubmitPlaceScreen = ({navigation, route}) => {
                 style={[s.input, s.textArea]}
                 value={description}
                 onChangeText={setDescription}
-                placeholder="Describe the place in detail…"
+                placeholder={t('SUBMIT_PLACE.DESC_PLACEHOLDER')}
                 placeholderTextColor={C.textLight}
                 multiline
                 maxLength={1000}
@@ -503,7 +503,7 @@ const SubmitPlaceScreen = ({navigation, route}) => {
             </View>
 
             <View style={s.field}>
-              <Text style={s.label}>Tagline</Text>
+              <Text style={s.label}>{t('SUBMIT_PLACE.TAGLINE')}</Text>
               <TextInput
                 style={s.input}
                 value={tagLine}
@@ -515,7 +515,7 @@ const SubmitPlaceScreen = ({navigation, route}) => {
             </View>
 
             <View style={s.field}>
-              <Text style={s.label}>Categories<Text style={s.required}> *</Text></Text>
+              <Text style={s.label}>{t('CATEGORIES_SCREEN.TITLE')}<Text style={s.required}> *</Text></Text>
 
               {/* Selected sub-categories grouped by parent */}
               {selectedChips.length > 0 && (
@@ -623,7 +623,7 @@ const SubmitPlaceScreen = ({navigation, route}) => {
               ) : (
                 <View style={s.mapPlaceholder}>
                   <Ionicons name="location-outline" size={30} color="rgba(255,255,255,0.6)" />
-                  <Text style={s.mapPlaceholderText}>Tap map after setting location</Text>
+                  <Text style={s.mapPlaceholderText}>{t('SUBMIT_PLACE.MAP_HINT')}</Text>
                 </View>
               )}
               {hasCoords && (
@@ -665,13 +665,13 @@ const SubmitPlaceScreen = ({navigation, route}) => {
                 onPress={() => setShowManualInput(v => !v)}
                 activeOpacity={0.8}>
                 <Ionicons name="create-outline" size={16} color={C.oceanMid} />
-                <Text style={s.locActionText}>Enter manually</Text>
+                <Text style={s.locActionText}>{t('SUBMIT_PLACE.ENTER_MANUALLY')}</Text>
               </TouchableOpacity>
             </View>
 
             {/* Google Maps URL extract */}
             <View style={s.field}>
-              <Text style={s.label}>Paste Google Maps link</Text>
+              <Text style={s.label}>{t('SUBMIT_PLACE.PASTE_MAPS_LINK')}</Text>
               <View style={s.rowInput}>
                 <TextInput
                   style={[s.input, {flex: 1}]}
@@ -689,7 +689,7 @@ const SubmitPlaceScreen = ({navigation, route}) => {
                   {parsingUrl ? (
                     <ActivityIndicator size="small" color={C.white} />
                   ) : (
-                    <Text style={s.extractBtnText}>Extract</Text>
+                    <Text style={s.extractBtnText}>{t('SUBMIT_PLACE.EXTRACT')}</Text>
                   )}
                 </TouchableOpacity>
               </View>
@@ -699,7 +699,7 @@ const SubmitPlaceScreen = ({navigation, route}) => {
             {showManualInput && (
               <View style={s.rowFields}>
                 <View style={[s.field, {flex: 1}]}>
-                  <Text style={s.label}>Latitude<Text style={s.required}> *</Text></Text>
+                  <Text style={s.label}>{t('SUBMIT_PLACE.LATITUDE')}<Text style={s.required}> *</Text></Text>
                   <TextInput
                     style={s.input}
                     value={latitude}
@@ -710,7 +710,7 @@ const SubmitPlaceScreen = ({navigation, route}) => {
                   />
                 </View>
                 <View style={[s.field, {flex: 1}]}>
-                  <Text style={s.label}>Longitude<Text style={s.required}> *</Text></Text>
+                  <Text style={s.label}>{t('SUBMIT_PLACE.LONGITUDE')}<Text style={s.required}> *</Text></Text>
                   <TextInput
                     style={s.input}
                     value={longitude}
@@ -734,13 +734,13 @@ const SubmitPlaceScreen = ({navigation, route}) => {
               <Text style={s.infoText}>Optional. JPEG/PNG — max 2MB for main image, 1MB for logo.</Text>
             </View>
             <PhotoPicker
-              label="Main Image"
+              label={t('SUBMIT_PLACE.MAIN_IMAGE')}
               value={image}
               onPick={() => pickImage('image')}
               fallbackIcon="image-outline"
             />
             <PhotoPicker
-              label="Logo"
+              label={t('SUBMIT_PLACE.LOGO')}
               value={logo}
               onPick={() => pickImage('logo')}
               fallbackIcon="business-outline"
@@ -753,10 +753,10 @@ const SubmitPlaceScreen = ({navigation, route}) => {
           <>
             <View style={s.infoCard}>
               <Ionicons name="information-circle-outline" size={16} color={C.oceanMid} />
-              <Text style={s.infoText}>All fields optional. You can update these later.</Text>
+              <Text style={s.infoText}>{t('SUBMIT_PLACE.OPTIONAL_INFO')}</Text>
             </View>
             <View style={s.field}>
-              <Text style={s.label}>Website URL</Text>
+              <Text style={s.label}>{t('SUBMIT_PLACE.WEBSITE')}</Text>
               <TextInput
                 style={s.input}
                 value={website}
@@ -768,7 +768,7 @@ const SubmitPlaceScreen = ({navigation, route}) => {
               />
             </View>
             <View style={s.field}>
-              <Text style={s.label}>Pin Code</Text>
+              <Text style={s.label}>{t('SUBMIT_PLACE.PIN_CODE')}</Text>
               <TextInput
                 style={s.input}
                 value={pinCode}
@@ -780,7 +780,7 @@ const SubmitPlaceScreen = ({navigation, route}) => {
               />
             </View>
             <View style={s.field}>
-              <Text style={s.label}>City</Text>
+              <Text style={s.label}>{t('SUBMIT_PLACE.CITY')}</Text>
               <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{marginTop: 4}} keyboardShouldPersistTaps="handled">
                 {cities.map(c => {
                   const on = cityId === c.id;
@@ -797,7 +797,7 @@ const SubmitPlaceScreen = ({navigation, route}) => {
               </ScrollView>
             </View>
             <View style={s.field}>
-              <Text style={s.label}>Phone (shown to buyers)</Text>
+              <Text style={s.label}>{t('SUBMIT_PLACE.PHONE')}</Text>
               <TextInput
                 style={s.input}
                 value={phone}
@@ -808,12 +808,12 @@ const SubmitPlaceScreen = ({navigation, route}) => {
               />
             </View>
             <View style={s.field}>
-              <Text style={s.label}>WhatsApp number</Text>
+              <Text style={s.label}>{t('SUBMIT_PLACE.WHATSAPP')}</Text>
               <TextInput
                 style={s.input}
                 value={whatsapp}
                 onChangeText={setWhatsapp}
-                placeholder="Same as phone, or a different number"
+                placeholder={t('SUBMIT_PLACE.WHATSAPP_PLACEHOLDER')}
                 placeholderTextColor={C.textLight}
                 keyboardType="phone-pad"
               />
@@ -965,7 +965,7 @@ const SubmitPlaceScreen = ({navigation, route}) => {
           <TouchableOpacity
             onPress={() => navigation.replace(STRING.SCREEN.MY_SUBMISSIONS)}
             hitSlop={{top: 8, bottom: 8, left: 8, right: 8}}>
-            <Text style={s.headerLink}>My List</Text>
+            <Text style={s.headerLink}>{t('SUBMIT_PLACE.MY_LIST')}</Text>
           </TouchableOpacity>
         </View>
 

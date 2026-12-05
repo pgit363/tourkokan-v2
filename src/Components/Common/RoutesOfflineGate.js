@@ -91,7 +91,7 @@ const RoutesOfflineGate = ({
           </View>
 
           {/* Title */}
-          <Text style={s.title}>{title || 'Internet Required'}</Text>
+          <Text style={s.title}>{title || t('BUS_ROUTE_SCREEN.INFO_TITLE')}</Text>
 
           {/* Message */}
           <Text style={s.message}>

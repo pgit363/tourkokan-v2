@@ -443,7 +443,7 @@ const Profile = ({navigation, ...props}) => {
           </View>
           <View style={s.photoNote}>
             <Ionicons name="logo-google" size={12} color={C.textLight} />
-            <Text style={s.photoNoteText}>Synced from Google</Text>
+            <Text style={s.photoNoteText}>{t('PROFILE_SCREEN.SYNCED_GOOGLE')}</Text>
           </View>
         </View>
 

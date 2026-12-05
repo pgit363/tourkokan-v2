@@ -28,6 +28,7 @@ import DIMENSIONS from '../Services/Constants/DIMENSIONS';
 import STRING from '../Services/Constants/STRINGS';
 import styles from './Styles';
 import {createLogger} from '../Services/Logger';
+import {useTranslation} from 'react-i18next';
 
 const log = createLogger('OnboardingScreen');
 
@@ -68,6 +69,7 @@ const languagesList = [
 ];
 
 const OnboardingScreen = ({onComplete}) => {
+  const {t} = useTranslation();
   const insets = useSafeAreaInsets();
   // One shared control width for every intro slide (dropdown, referral field,
   // location button, terms card) — live and capped on tablets.
@@ -256,7 +258,7 @@ const OnboardingScreen = ({onComplete}) => {
               data={languagesList}
               labelField="label"
               valueField="value"
-              placeholder="Select Language"
+              placeholder={t('CHIPS.SELECT_LANGUAGE')}
               value={language}
               onChange={i => setLanguage(i.value)}
             />
@@ -392,7 +394,7 @@ const OnboardingScreen = ({onComplete}) => {
           <View key="input" style={keyboardOpen ? kb.fieldWrapOpen : {width: fieldW}}>
             <TextInput
               style={keyboardOpen ? kb.composeInput : kb.closedInput}
-              placeholder="Enter Referral Code"
+              placeholder={t('ALERT.ENTER_REFERRAL')}
               placeholderTextColor="#9A9A9A"
               value={referral}
               onChangeText={setReferral}

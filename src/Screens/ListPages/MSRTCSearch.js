@@ -90,13 +90,14 @@ const sk = StyleSheet.create(scaleFontSizes({
 // ─── Ad Banner (same style as HomeScreen middle) ──────────────────────────────
 
 const AdBanner = ({bannerImages, footer}) => {
+  const {t} = useTranslation();
   const {width: winW} = useWindowDimensions();
   // adBannerWrap has marginHorizontal:20 → inner width = winW - 40
   const bannerW = winW - 40;
   return (
     <View style={s.adBannerWrap}>
       <View style={s.adLabelBadge}>
-        <Text style={s.adLabelText}>Premium Ad</Text>
+        <Text style={s.adLabelText}>{t('HOME.AD_LABEL')}</Text>
       </View>
       {bannerImages?.length > 0 ? (
         <Banner
@@ -108,8 +109,8 @@ const AdBanner = ({bannerImages, footer}) => {
       ) : (
         <View style={s.adPlaceholder}>
           <Text style={s.adIcon}>📢</Text>
-          <Text style={s.adText}>Ad Space Available</Text>
-          <Text style={s.adSize}>Tap to advertise here</Text>
+          <Text style={s.adText}>{t('HOME.AD_SPACE')}</Text>
+          <Text style={s.adSize}>{t('HOME.AD_TAP')}</Text>
         </View>
       )}
     </View>

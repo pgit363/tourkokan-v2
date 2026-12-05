@@ -53,6 +53,7 @@ const firstDay = (y, m) => new Date(y, m, 1).getDay();
 // ─── Calendar picker ──────────────────────────────────────────────────────────
 
 const CalendarPicker = ({visible, title, value, minValue, onConfirm, onClose}) => {
+  const {t} = useTranslation();
   const init = value ?? todayObj();
   const [year, setYear] = useState(init.year);
   const [month, setMonth] = useState(init.month);
@@ -84,10 +85,10 @@ const CalendarPicker = ({visible, title, value, minValue, onConfirm, onClose}) =
       <TouchableOpacity style={cp.overlay} activeOpacity={1} onPress={onClose} />
       <View style={cp.sheet}>
         <View style={cp.header}>
-          <TouchableOpacity onPress={onClose}><Text style={cp.cancel}>Cancel</Text></TouchableOpacity>
+          <TouchableOpacity onPress={onClose}><Text style={cp.cancel}>{t('BUTTON.CANCEL')}</Text></TouchableOpacity>
           <Text style={cp.title}>{title}</Text>
           <TouchableOpacity onPress={() => onConfirm({year, month, day: Math.min(day, totalDays)})}>
-            <Text style={cp.done}>Done</Text>
+            <Text style={cp.done}>{t('EVENTS_LIST.DONE')}</Text>
           </TouchableOpacity>
         </View>
         <View style={cp.nav}>
@@ -121,27 +122,30 @@ const CalendarPicker = ({visible, title, value, minValue, onConfirm, onClose}) =
 
 // ─── Taluka dropdown ──────────────────────────────────────────────────────────
 
-const TalukaDropdown = ({visible, onSelect, onClose}) => (
-  <Modal transparent animationType="slide" statusBarTranslucent visible={visible} onRequestClose={onClose}>
-    <TouchableOpacity style={cp.overlay} activeOpacity={1} onPress={onClose} />
-    <View style={cp.sheet}>
-      <View style={cp.header}>
-        <View style={{width: 60}} />
-        <Text style={cp.title}>Select Taluka</Text>
-        <TouchableOpacity onPress={onClose}><Text style={cp.cancel}>Close</Text></TouchableOpacity>
+const TalukaDropdown = ({visible, onSelect, onClose}) => {
+  const {t} = useTranslation();
+  return (
+    <Modal transparent animationType="slide" statusBarTranslucent visible={visible} onRequestClose={onClose}>
+      <TouchableOpacity style={cp.overlay} activeOpacity={1} onPress={onClose} />
+      <View style={cp.sheet}>
+        <View style={cp.header}>
+          <View style={{width: 60}} />
+          <Text style={cp.title}>{t('EVENT_FORM.SELECT_TALUKA_TITLE')}</Text>
+          <TouchableOpacity onPress={onClose}><Text style={cp.cancel}>{t('EVENT_FORM.CLOSE')}</Text></TouchableOpacity>
+        </View>
+        <ScrollView>
+          {TALUKAS.map(name => (
+            <TouchableOpacity key={name} style={td.item} onPress={() => onSelect(name)} activeOpacity={0.7}>
+              <Text style={td.itemText}>{name}</Text>
+              <Ionicons name="chevron-forward" size={16} color={C.textLight} />
+            </TouchableOpacity>
+          ))}
+          <View style={{height: 24}} />
+        </ScrollView>
       </View>
-      <ScrollView>
-        {TALUKAS.map(t => (
-          <TouchableOpacity key={t} style={td.item} onPress={() => onSelect(t)} activeOpacity={0.7}>
-            <Text style={td.itemText}>{t}</Text>
-            <Ionicons name="chevron-forward" size={16} color={C.textLight} />
-          </TouchableOpacity>
-        ))}
-        <View style={{height: 24}} />
-      </ScrollView>
-    </View>
-  </Modal>
-);
+    </Modal>
+  );
+};
 
 // ─── Field wrapper ────────────────────────────────────────────────────────────
 
@@ -315,51 +319,51 @@ const CreateEvent = ({navigation, route}) => {
         keyboardOpeningTime={0}>
 
         {/* Banner image picker */}
-        <Field label="Banner Image">
+        <Field label={t('EVENT_FORM.BANNER_IMAGE')}>
           <TouchableOpacity style={s.bannerPicker} onPress={pickBanner} activeOpacity={0.8}>
             {bannerImage ? (
               <>
                 <Image source={{uri: bannerImage.uri}} style={s.bannerPreview} />
                 <View style={s.bannerOverlay}>
                   <Ionicons name="camera-outline" size={20} color={C.white} />
-                  <Text style={s.bannerOverlayText}>Change</Text>
+                  <Text style={s.bannerOverlayText}>{t('EVENT_FORM.CHANGE')}</Text>
                 </View>
               </>
             ) : (
               <View style={s.bannerPlaceholder}>
                 <Ionicons name="image-outline" size={28} color={C.textLight} />
-                <Text style={s.bannerPlaceholderText}>Tap to add banner image</Text>
+                <Text style={s.bannerPlaceholderText}>{t('EVENT_FORM.TAP_ADD_BANNER')}</Text>
               </View>
             )}
           </TouchableOpacity>
         </Field>
 
-        <Field label="Event Title" required>
+        <Field label={t('EVENT_FORM.EVENT_TITLE')} required>
           <TextInput style={s.input} value={title} onChangeText={setTitle}
             placeholder="e.g. Malvan Seafood Festival" placeholderTextColor={C.textLight} maxLength={255} />
         </Field>
 
-        <Field label="Description" required>
+        <Field label={t('LABEL.DESCRIPTION')} required>
           <TextInput style={[s.input, s.textArea]} value={description} onChangeText={setDescription}
-            placeholder="Describe your event…" placeholderTextColor={C.textLight}
+            placeholder={t('EVENT_FORM.DESC_PLACEHOLDER')} placeholderTextColor={C.textLight}
             multiline maxLength={5000} textAlignVertical="top" />
         </Field>
 
-        <Field label="Address" required>
+        <Field label={t('EVENT_FORM.ADDRESS')} required>
           <TextInput style={s.input} value={address} onChangeText={setAddress}
             placeholder="e.g. Near Sindhudurg Fort, Malvan" placeholderTextColor={C.textLight} />
         </Field>
 
-        <Field label="Venue Name">
+        <Field label={t('EVENT_FORM.VENUE')}>
           <TextInput style={s.input} value={venueName} onChangeText={setVenueName}
             placeholder="e.g. Malvan Beach Ground" placeholderTextColor={C.textLight} maxLength={255} />
         </Field>
 
-        <Field label="Taluka" required>
+        <Field label={t('EVENTS_LIST.TALUKA')} required>
           <TouchableOpacity style={s.selectPill} onPress={() => setShowTaluka(true)} activeOpacity={0.75}>
             <Ionicons name="location-outline" size={15} color={taluka ? C.oceanMid : C.textLight} />
             <Text style={[s.selectPillText, !taluka && s.selectPillPlaceholder]}>
-              {taluka || 'Select taluka'}
+              {taluka || t('EVENT_FORM.SELECT_TALUKA')}
             </Text>
             <Ionicons name="chevron-down" size={14} color={C.textLight} />
           </TouchableOpacity>
@@ -368,7 +372,7 @@ const CreateEvent = ({navigation, route}) => {
         {/* Dates */}
         <View style={s.dateRow}>
           <View style={[s.field, {flex: 1}]}>
-            <Text style={s.label}>Start Date<Text style={s.required}> *</Text></Text>
+            <Text style={s.label}>{t('EVENT_FORM.START_DATE')}<Text style={s.required}> *</Text></Text>
             <TouchableOpacity style={s.datePill} onPress={() => setActivePicker('start')} activeOpacity={0.75}>
               <Ionicons name="calendar-outline" size={15} color={startDate ? C.oceanMid : C.textLight} />
               <Text style={[s.datePillText, !startDate && s.datePillPlaceholder]}>
@@ -377,7 +381,7 @@ const CreateEvent = ({navigation, route}) => {
             </TouchableOpacity>
           </View>
           <View style={[s.field, {flex: 1}]}>
-            <Text style={s.label}>End Date<Text style={s.required}> *</Text></Text>
+            <Text style={s.label}>{t('EVENT_FORM.END_DATE')}<Text style={s.required}> *</Text></Text>
             <TouchableOpacity style={s.datePill} onPress={() => setActivePicker('end')} activeOpacity={0.75}>
               <Ionicons name="calendar-outline" size={15} color={endDate ? C.oceanMid : C.textLight} />
               <Text style={[s.datePillText, !endDate && s.datePillPlaceholder]}>
@@ -388,17 +392,17 @@ const CreateEvent = ({navigation, route}) => {
         </View>
 
         {/* Free / Paid toggle */}
-        <Field label="Entry">
+        <Field label={t('EVENT_FORM.ENTRY')}>
           <View style={s.toggleRow}>
             <TouchableOpacity
               style={[s.toggleBtn, isFree && s.toggleBtnActive]}
               onPress={() => setIsFree(true)} activeOpacity={0.8}>
-              <Text style={[s.toggleText, isFree && s.toggleTextActive]}>Free</Text>
+              <Text style={[s.toggleText, isFree && s.toggleTextActive]}>{t('EVENTS_LIST.FREE')}</Text>
             </TouchableOpacity>
             <TouchableOpacity
               style={[s.toggleBtn, !isFree && s.toggleBtnActive]}
               onPress={() => setIsFree(false)} activeOpacity={0.8}>
-              <Text style={[s.toggleText, !isFree && s.toggleTextActive]}>Paid</Text>
+              <Text style={[s.toggleText, !isFree && s.toggleTextActive]}>{t('EVENT_FORM.PAID')}</Text>
             </TouchableOpacity>
           </View>
           {!isFree && (
@@ -406,7 +410,7 @@ const CreateEvent = ({navigation, route}) => {
               style={[s.input, {marginTop: 10}]}
               value={entryFee}
               onChangeText={setEntryFee}
-              placeholder="Entry fee (₹)"
+              placeholder={t('EVENT_FORM.ENTRY_FEE')}
               placeholderTextColor={C.textLight}
               keyboardType="numeric"
             />
@@ -414,7 +418,7 @@ const CreateEvent = ({navigation, route}) => {
         </Field>
 
         {/* Video URL */}
-        <Field label="Video URL">
+        <Field label={t('EVENT_FORM.VIDEO_URL')}>
           <TextInput
             style={s.input}
             value={videoUrl}
@@ -437,7 +441,7 @@ const CreateEvent = ({navigation, route}) => {
           ) : (
             <>
               <Ionicons name="calendar-outline" size={18} color={C.white} />
-              <Text style={s.submitBtnText}>Submit Event</Text>
+              <Text style={s.submitBtnText}>{t('EVENT_FORM.SUBMIT')}</Text>
             </>
           )}
         </TouchableOpacity>
@@ -445,14 +449,14 @@ const CreateEvent = ({navigation, route}) => {
 
       <CalendarPicker
         visible={activePicker === 'start'}
-        title="Start Date"
+        title={t('EVENT_FORM.START_DATE')}
         value={startDate}
         onConfirm={d => { setStartDate(d); setActivePicker(null); }}
         onClose={() => setActivePicker(null)}
       />
       <CalendarPicker
         visible={activePicker === 'end'}
-        title="End Date"
+        title={t('EVENT_FORM.END_DATE')}
         value={endDate}
         minValue={startDate ?? undefined}
         onConfirm={d => { setEndDate(d); setActivePicker(null); }}

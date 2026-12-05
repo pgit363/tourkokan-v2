@@ -58,7 +58,8 @@
     "CONTACT": "Contact",
     "UPDATE_NOW": "Update Now",
     "LATER": "Later",
-    "CLOSE_APP": "Close App"
+    "CLOSE_APP": "Close App",
+    "RETRY": "Retry"
   },
   "TAB": {
     "HOME": "Home",
@@ -302,7 +303,8 @@
     "MESSAGE": "Message",
     "COMMENT": "Comment",
     "TITLE": "Title",
-    "DESCRIPTION": "Description"
+    "DESCRIPTION": "Description",
+    "NO_IMAGE": "No image available"
   },
   "EVENT": {
     "HARDWARE_BACK_PRESS": "hardwareBackPress",
@@ -412,7 +414,8 @@
     "VERSION_PREFIX": "Version",
     "COMING_SOON_TITLE": "Coming Soon!",
     "COMING_SOON_MESSAGE": "This feature is under development and will be available in the next update.",
-    "GOT_IT": "Got it"
+    "GOT_IT": "Got it",
+    "NOTIFICATIONS_MANAGE": "Manage in your phone's settings"
   },
   "PRIVACY_POLICY_SCREEN": {
     "TITLE": "Privacy Policy"
@@ -462,8 +465,8 @@
     "ERR_MESSAGE_SHORT": "Message must be at least 10 characters"
   },
   "QUERIES_SCREEN": {
-    "TITLE": "💬 Contact Queries",
-    "SUBTITLE": "Manage all user queries",
+    "TITLE": "💬 Contact us",
+    "SUBTITLE": "Ask us anything. We reply right here.",
     "ADD_QUERY": "Add Query",
     "TOTAL": "TOTAL",
     "UNREAD_LABEL": "UNREAD",
@@ -479,7 +482,9 @@
     "NO_QUERIES_YET": "You have no queries yet. Tap \"Add Query\" to get started.",
     "ADMIN_REPLY": "Admin Reply",
     "SUPPORT": "TourKokan Support",
-    "LOADING_MORE": "Loading more..."
+    "LOADING_MORE": "Loading more...",
+    "DIRECT_WHATSAPP": "WhatsApp",
+    "DIRECT_EMAIL": "Email"
   },
   "DRAWER": {
     "HOME": "Home",
@@ -495,7 +500,8 @@
     "MARKETPLACE": "Marketplace",
     "SELL": "Sell your business",
     "PLAN_TRIP": "Plan a trip",
-    "MY_TRIP": "My trip"
+    "MY_TRIP": "My trip",
+    "MY_TRIPS": "My Trips"
   },
   "HELP_CENTER": {
     "TITLE": "Help Center",
@@ -574,7 +580,10 @@
     "MY_EVENTS_DESC": "View and manage your events",
     "EDIT_PROFILE_DESC": "Update your personal info",
     "MY_ENQUIRIES": "My enquiries",
-    "MY_ENQUIRIES_DESC": "Listings you've contacted"
+    "MY_ENQUIRIES_DESC": "Listings you've contacted",
+    "SYNCED_GOOGLE": "Synced from Google",
+    "VENDOR_BADGE": "Vendor",
+    "ACCOUNT_ACCESS": "Account Access"
   },
   "EVENTS_LIST": {
     "TITLE": "Events",
@@ -586,7 +595,7 @@
     "FREE": "Free",
     "OFFLINE": "No internet connection",
     "EMPTY_TITLE": "No events found",
-    "EMPTY_DEFAULT": "Be the first to create one!",
+    "EMPTY_DEFAULT": "Festivals and events across Konkan will show up here.",
     "EMPTY_FILTER": "Try adjusting your filters.",
     "CLEAR_FILTERS": "Clear filters",
     "FILTERS": "Filters",
@@ -604,7 +613,8 @@
     "CLEAR_ALL": "Clear All",
     "APPLY": "Apply",
     "CANCEL": "Cancel",
-    "DONE": "Done"
+    "DONE": "Done",
+    "EMPTY_NONE_TITLE": "No upcoming events"
   },
   "HOME": {
     "SEARCH_PLACEHOLDER": "Search beaches, forts, food...",
@@ -634,7 +644,9 @@
     "ONLINE_TITLE": "Online Mode",
     "ONLINE_DESC": "Full experience with live data",
     "OFFLINE_TITLE": "Offline Mode",
-    "OFFLINE_DESC": "Browse cached content offline"
+    "OFFLINE_DESC": "Browse cached content offline",
+    "AD_TAP": "Tap to advertise here",
+    "VIEW_SPOT": "View"
   },
   "SEARCH_SCREEN": {
     "PLACEHOLDER": "Search places, beaches, forts...",
@@ -767,7 +779,9 @@
     "OFFLINE_MSG": "You are offline. Showing cached photos.",
     "PHOTO_COUNT": "photos",
     "EMPTY_TITLE": "No photos found",
-    "EMPTY_SUB": "Try a different search term"
+    "EMPTY_SUB": "Try a different search term",
+    "EMPTY_NONE_TITLE": "No photos yet",
+    "EMPTY_NONE_SUB": "Photos from across Konkan will appear here."
   },
   "CREATE_EVENT": {
     "TITLE": "Create Event",
@@ -794,7 +808,8 @@
     "DELETE_BTN": "Delete",
     "DELETE_ERROR": "Could not delete. Please try again.",
     "EDIT_RESUBMIT": "Edit & Resubmit",
-    "EDIT": "Edit"
+    "EDIT": "Edit",
+    "VIEW_DETAILS": "View Details"
   },
   "UPDATE_EVENT": {
     "TITLE": "Edit Event",
@@ -876,7 +891,21 @@
     "PHOTOS_LABEL": "photos",
     "REVIEWS_LABEL": "reviews",
     "VILLAGES_LABEL": "villages",
-    "PLACE_LABEL": "place"
+    "PLACE_LABEL": "place",
+    "FACT_DEITY": "Deity",
+    "FACT_BUILT": "Built",
+    "FACT_BUILDER": "Built by",
+    "FACT_FESTIVAL": "Festival",
+    "FACT_SEASON": "Best season",
+    "FACT_RIVER": "River",
+    "FACT_HEIGHT": "Height",
+    "FACT_LENGTH": "Length",
+    "FACT_FEATURES": "Highlights",
+    "FACT_FEATURE": "Highlight",
+    "FACT_ACTIVITIES": "Things to do",
+    "FACT_PURPOSE": "Purpose",
+    "FACT_RECOGNITION": "Recognition",
+    "FACT_NOTE": "Good to know"
   },
   "VENDOR": {
     "NOT_VENDOR_TITLE": "Vendor Access Required",
@@ -952,7 +981,8 @@
     "ATTENTION_FIX": "View & fix",
     "OWN_STRIP_TITLE": "Own a business here?",
     "OWN_STRIP_DESC": "List it free on Tourkokan — customers message you on WhatsApp.",
-    "OWN_STRIP_CTA": "List your business"
+    "OWN_STRIP_CTA": "List your business",
+    "PLAN_FREE_LEFT_one": "{{count}} day left of your free period"
   },
   "ORIENTATION_NOTICE": {
     "TITLE": "Please Rotate Your Device",
@@ -1119,7 +1149,8 @@
     "CTA_ENQUIRE": "Enquire on WhatsApp",
     "SOLD_BY": "Sold by",
     "STOCK": "Stock",
-    "MORE_FROM": "More from this business"
+    "MORE_FROM": "More from this business",
+    "IN_STOCK": "In stock"
   },
   "REPORT_CONTEXT": {
     "ROUTE": "Route",
@@ -1422,6 +1453,96 @@
     "STEP4_ANY_INTEREST": "Anything we have",
     "STEP4_FREE_TITLE": "This plan is free",
     "STEP4_FREE_BODY": "Nothing is charged, now or later. If the plan fails you keep your free plans.",
-    "STEP4_NEXT": "Make my plan"
+    "STEP4_NEXT": "Make my plan",
+    "PLANS_LEFT_one": "{{count}} free plan left"
+  },
+  "EVENT_FORM": {
+    "SELECT_TALUKA_TITLE": "Select Taluka",
+    "CLOSE": "Close",
+    "BANNER_IMAGE": "Banner Image",
+    "CHANGE": "Change",
+    "TAP_ADD_BANNER": "Tap to add banner image",
+    "EVENT_TITLE": "Event Title",
+    "DESC_PLACEHOLDER": "Describe your event…",
+    "ADDRESS": "Address",
+    "VENUE": "Venue Name",
+    "SELECT_TALUKA": "Select taluka",
+    "START_DATE": "Start Date",
+    "END_DATE": "End Date",
+    "ENTRY": "Entry",
+    "PAID": "Paid",
+    "ENTRY_FEE": "Entry fee (₹)",
+    "VIDEO_URL": "Video URL",
+    "SUBMIT": "Submit Event",
+    "REVERT_BANNER": "Revert to original"
+  },
+  "INBOX": {
+    "TITLE": "Inbox",
+    "FROM_ADMIN": "Message from Admin",
+    "EMPTY_TITLE": "No messages yet",
+    "EMPTY_SUB": "Admin messages will appear here."
+  },
+  "MY_EVENTS": {
+    "EMPTY_TITLE": "No events yet"
+  },
+  "GUEST_GATE": {
+    "EDIT_PROFILE_MSG": "Please register or login to edit your profile.",
+    "RAISE_QUERY_MSG": "Please register or login to raise a query.",
+    "CONTINUE_MSG": "Please register or login to continue."
+  },
+  "SEARCH_PLACE": {
+    "TRY_DIFFERENT": "Try a different search term",
+    "PLACE_FALLBACK": "Place"
+  },
+  "SUBMIT_PLACE": {
+    "TAP_TO_CHOOSE": "Tap to choose",
+    "PLACE_NAME": "Place Name",
+    "DESC_PLACEHOLDER": "Describe the place in detail…",
+    "TAGLINE": "Tagline",
+    "MAP_HINT": "Tap map after setting location",
+    "ENTER_MANUALLY": "Enter manually",
+    "PASTE_MAPS_LINK": "Paste Google Maps link",
+    "EXTRACT": "Extract",
+    "LATITUDE": "Latitude",
+    "LONGITUDE": "Longitude",
+    "MAIN_IMAGE": "Main Image",
+    "LOGO": "Logo",
+    "OPTIONAL_INFO": "All fields optional. You can update these later.",
+    "WEBSITE": "Website URL",
+    "PIN_CODE": "Pin Code",
+    "CITY": "City",
+    "PHONE": "Phone (shown to buyers)",
+    "WHATSAPP": "WhatsApp number",
+    "WHATSAPP_PLACEHOLDER": "Same as phone, or a different number",
+    "MY_LIST": "My List"
+  },
+  "LOGIN_SCREEN": {
+    "WELCOME": "Welcome to Kokan",
+    "CONTINUE_GOOGLE": "Continue with Google",
+    "FEATURE_MAPS": "Offline Maps",
+    "FEATURE_BUSES": "MSRTC Buses",
+    "FEATURE_PLACES": "Kokan Places"
+  },
+  "EVENT_DETAIL": {
+    "TITLE": "Event",
+    "FREE_ENTRY": "Free entry",
+    "ABOUT": "ABOUT THIS EVENT",
+    "VIDEO": "Video",
+    "WATCH_VIDEO": "Watch Video",
+    "GALLERY": "Gallery",
+    "ADD_PHOTOS": "Add Photos",
+    "TAP_ADD_PHOTOS": "Tap to add photos from this event",
+    "JOIN": "Join this event",
+    "LIKE": "Like",
+    "GOING": "Going",
+    "INTERESTED": "Interested",
+    "LOGIN_TO_INTERACT": "Please login to interact with this event."
+  },
+  "COMMENTS": {
+    "LOGIN_TO_POST": "Please login to post a comment."
+  },
+  "ERROR_BOUNDARY": {
+    "TITLE": "Something went wrong",
+    "MESSAGE": "An unexpected error occurred. Please try again."
   }
 }

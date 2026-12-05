@@ -33,7 +33,7 @@ const Rating = ({value, light}) =>
   ) : null;
 
 const ProductCard = ({product, onPress}) => {
-  const {i18n} = useTranslation();
+  const {t, i18n} = useTranslation();
   const lang = i18n.language;
 
   const style = cardStyleFor(product);
@@ -103,7 +103,7 @@ const ProductCard = ({product, onPress}) => {
 
         {style === 'produce' && (
           <View style={s.stock}>
-            <Text style={s.stockTxt}>In stock</Text>
+            <Text style={s.stockTxt}>{t('MARKETPLACE.IN_STOCK')}</Text>
           </View>
         )}
 

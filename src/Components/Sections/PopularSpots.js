@@ -15,6 +15,7 @@ import CachedImage from '../Customs/CachedImage';
 import CategoryArt from '../Common/CategoryArt';
 import {useResponsive} from '../../Services/responsive';
 import {useFavourite, FAV} from '../../Services/favourites';
+import {useTranslation} from 'react-i18next';
 
 const {width: SW} = Dimensions.get('window');
 const RADIUS = 16;
@@ -33,6 +34,7 @@ const C = {
 };
 
 const TrendingCard = ({item, onPress, cardWidth, imgHeight}) => {
+  const {t} = useTranslation();
   // Tablet: moderate bump for the card's fixed-px text and icons.
   const {isTablet, ms} = useResponsive();
   const uri = item.image
@@ -95,7 +97,7 @@ const TrendingCard = ({item, onPress, cardWidth, imgHeight}) => {
             </Text>
           </View>
           <View style={ts.trendViewBtn}>
-            <Text style={[ts.trendViewBtnText, isTablet && {fontSize: ms(11)}]}>View</Text>
+            <Text style={[ts.trendViewBtnText, isTablet && {fontSize: ms(11)}]}>{t('HOME.VIEW_SPOT')}</Text>
             <Ionicons name="arrow-forward" size={isTablet ? ms(10) : 10} color={C.oceanMid} />
           </View>
         </View>

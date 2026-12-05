@@ -419,7 +419,7 @@ const Email = ({navigation, route, ...props}) => {
             style={styles.loginLogo}
             resizeMode="contain"
           />
-          <AnimatedTagline text="Sun, Sand & Serenity" />
+          <AnimatedTagline text={t('DRAWER.TAGLINE')} />
         </View>
       </View>
 
@@ -439,7 +439,7 @@ const Email = ({navigation, route, ...props}) => {
         <View style={{width: 44, height: 5, borderRadius: 3, backgroundColor: '#C4972A', alignSelf: 'center', marginTop: 12, marginBottom: 20}} />
 
         <View style={styles.loginSection}>
-          <GlobalText text="Welcome to Kokan" style={styles.loginTitle} />
+          <GlobalText text={t('LOGIN_SCREEN.WELCOME')} style={styles.loginTitle} />
 
           {/* Google Button */}
           <TouchableOpacity
@@ -453,7 +453,7 @@ const Email = ({navigation, route, ...props}) => {
               />
             </View>
             <GlobalText
-              text="Continue with Google"
+              text={t('LOGIN_SCREEN.CONTINUE_GOOGLE')}
               style={styles.googleBtnText}
             />
           </TouchableOpacity>
@@ -472,7 +472,7 @@ const Email = ({navigation, route, ...props}) => {
             activeOpacity={0.8}>
             <Ionicons name="person-outline" size={20} color={COLOR.themeBlue} />
             <GlobalText
-              text="Continue as Guest"
+              text={t('SITE_DETAIL.CONTINUE_GUEST')}
               style={styles.guestBtnText}
             />
           </TouchableOpacity>
@@ -496,15 +496,15 @@ const Email = ({navigation, route, ...props}) => {
           <View style={styles.featuresContainer}>
             <View style={styles.featureBadge}>
               <Ionicons name="map-outline" size={14} color={COLOR.themeBlue} />
-              <GlobalText text="Offline Maps" style={styles.featureText} />
+              <GlobalText text={t('LOGIN_SCREEN.FEATURE_MAPS')} style={styles.featureText} />
             </View>
             <View style={styles.featureBadge}>
               <Ionicons name="bus-outline" size={14} color={COLOR.themeBlue} />
-              <GlobalText text="MSRTC Buses" style={styles.featureText} />
+              <GlobalText text={t('LOGIN_SCREEN.FEATURE_BUSES')} style={styles.featureText} />
             </View>
             <View style={styles.featureBadge}>
               <Ionicons name="image-outline" size={14} color={COLOR.themeBlue} />
-              <GlobalText text="Kokan Places" style={styles.featureText} />
+              <GlobalText text={t('LOGIN_SCREEN.FEATURE_PLACES')} style={styles.featureText} />
             </View>
           </View>
         </View>

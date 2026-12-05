@@ -16,7 +16,7 @@ import LinearGradient from 'react-native-linear-gradient';
 import NetInfo from '@react-native-community/netinfo';
 import Ionicons from 'react-native-vector-icons/Ionicons';
 import {useTranslation} from 'react-i18next';
-import {backPage, checkLogin, goBackHandler, navigateTo} from '../../Services/CommonMethods';
+import {backPage, checkLogin, formatClock, goBackHandler, navigateTo} from '../../Services/CommonMethods';
 import {comnPost, getFromStorage} from '../../Services/Api/CommonServices';
 import Banner, {footerBannerHeight} from '../../Components/Customs/Banner';
 import {useRoutesOfflineGate} from '../../Components/Common/RoutesOfflineGate';
@@ -269,7 +269,7 @@ const RouteDetailCard = ({data, t}) => {
   const routeName = `${data?.source_place?.name || ''} → ${data?.destination_place?.name || ''}`;
   const stopsCount = data?.route_stops_count ?? data?.route_stops?.length ?? 0;
   const distance = data?.distance != null ? `${parseFloat(data.distance).toFixed(1)} km` : '—';
-  const departure = data?.start_time || '—';
+  const departure = formatClock(data?.start_time, t) || '—';
   const busType = data?.bus_type?.type || '';
 
   return (
@@ -324,7 +324,8 @@ const rc = StyleSheet.create(scaleFontSizes({
       },
     }),
   },
-  typeBar: {paddingHorizontal: 16, paddingVertical: 6},
+  // Rounded to the border's inner edge — see BusRouteList's cardTypeBar.
+  typeBar: {paddingHorizontal: 16, paddingVertical: 6, borderTopLeftRadius: 16.5, borderTopRightRadius: 16.5},
   typeBarText: {fontSize: 11, fontWeight: '700', color: C.white, textTransform: 'uppercase', letterSpacing: 0.6},
   body: {padding: 12},
   header: {flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 8},

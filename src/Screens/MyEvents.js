@@ -286,7 +286,7 @@ const MyEvents = ({navigation}) => {
         <TouchableOpacity style={styles.backBtn} onPress={() => backPage(navigation)} activeOpacity={0.8}>
           <Ionicons name="chevron-back" size={22} color={C.primary} />
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>My Events</Text>
+        <Text style={styles.headerTitle}>{t('PROFILE_SCREEN.MY_EVENTS')}</Text>
         <TouchableOpacity
           style={styles.newBtn}
           onPress={() =>
@@ -352,7 +352,7 @@ const MyEvents = ({navigation}) => {
           ListEmptyComponent={
             <View style={styles.empty}>
               <Text style={styles.emptyIcon}>🎪</Text>
-              <Text style={styles.emptyTitle}>No events yet</Text>
+              <Text style={styles.emptyTitle}>{t('MY_EVENTS.EMPTY_TITLE')}</Text>
               <Text style={styles.emptyDesc}>Tap "New" to create your first event.</Text>
             </View>
           }

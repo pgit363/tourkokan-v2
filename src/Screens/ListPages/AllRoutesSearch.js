@@ -30,6 +30,7 @@ import {useGuestGate, isGuestUser} from '../../Components/Common/GuestGateModal'
 import {
   backPage,
   checkLogin,
+  formatClock,
   goBackHandler,
   navigateTo,
 } from '../../Services/CommonMethods';
@@ -185,7 +186,7 @@ const RouteCard = ({item, onPress, t}) => {
   const routeName = `${item?.source_place?.name || ''} → ${item?.destination_place?.name || ''}`;
   const stopsCount = item?.route_stops_count ?? item?.route_stops?.length ?? 0;
   const distance = item?.distance != null ? `${parseFloat(item.distance).toFixed(1)} km` : '—';
-  const departure = item?.start_time || '—';
+  const departure = formatClock(item?.start_time, t) || '—';
   const busType = item?.bus_type?.type || '';
 
   return (
@@ -252,6 +253,8 @@ const AllRoutesSearch = ({navigation, route, ...props}) => {
   const destination = route?.params?.destination;
 
   const [list, setList] = useState([]);
+  // The server's count of matching routes — see BusRouteList.
+  const [total, setTotal] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
   const {show: showGuestPopup, modal: guestModal} = useGuestGate(navigation);
   const [isLoadingMore, setIsLoadingMore] = useState(false);
@@ -289,6 +292,7 @@ const AllRoutesSearch = ({navigation, route, ...props}) => {
             const cachedLast = paginatedData?.last_page ?? null;
             listRef.current = pageData;
             setList(pageData);
+            setTotal(paginatedData?.total ?? null);
             setCurrentPage(cachedCurrent);
             setLastPage(cachedLast);
             currentPageRef.current = cachedCurrent;
@@ -365,6 +369,7 @@ const AllRoutesSearch = ({navigation, route, ...props}) => {
         const pageData = res.data.data?.data || [];
         const last = res.data.data?.last_page ?? 1;
         const current = res.data.data?.current_page ?? 1;
+        setTotal(res.data.data?.total ?? null);
 
         if (loadMore) {
           const existingIds = new Set(listRef.current.map(r => r.id));
@@ -415,6 +420,7 @@ const AllRoutesSearch = ({navigation, route, ...props}) => {
             const pageData = parsed?.data?.data?.data;
             if (Array.isArray(pageData)) {
               setList(pageData);
+              setTotal(parsed?.data?.data?.total ?? null);
               setIsOffline(true);
             }
           }
@@ -494,7 +500,7 @@ const AllRoutesSearch = ({navigation, route, ...props}) => {
       {hasBannerFooter && (
         <View style={s.adBannerOuter}>
           <View style={s.adLabelBadge}>
-            <Text style={s.adLabelText}>Premium Ad</Text>
+            <Text style={s.adLabelText}>{t('HOME.AD_LABEL')}</Text>
           </View>
           <View style={s.bannerWrap}>
             <Banner
@@ -527,7 +533,7 @@ const AllRoutesSearch = ({navigation, route, ...props}) => {
         {index === 4 && hasBannerMiddle && (
           <View style={s.adBannerOuter}>
             <View style={s.adLabelBadge}>
-              <Text style={s.adLabelText}>Premium Ad</Text>
+              <Text style={s.adLabelText}>{t('HOME.AD_LABEL')}</Text>
             </View>
             <View style={s.bannerWrap}>
               <Banner
@@ -566,7 +572,7 @@ const AllRoutesSearch = ({navigation, route, ...props}) => {
         <Text style={s.headerTitle} numberOfLines={2}>{headerTitle}</Text>
         {!isLoading && (
           <Text style={s.headerSubtitle}>
-            {list.length} {t('ALL_ROUTES_SCREEN.ROUTES_AVAILABLE')}
+            {total ?? list.length} {t('ALL_ROUTES_SCREEN.ROUTES_AVAILABLE')}
           </Text>
         )}
 
@@ -699,9 +705,12 @@ const s = StyleSheet.create(scaleFontSizes({
       },
     }),
   },
+  // Rounded to the border's inner edge — see BusRouteList's cardTypeBar.
   cardTypeBar: {
     paddingHorizontal: 16,
     paddingVertical: 6,
+    borderTopLeftRadius: 16.5,
+    borderTopRightRadius: 16.5,
   },
   cardTypeBarText: {
     fontSize: 11,

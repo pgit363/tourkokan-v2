@@ -209,8 +209,8 @@ const SearchPlace = ({navigation, route, ...props}) => {
     return (
       <View style={s.emptyWrap}>
         <Text style={s.emptyIcon}>🚌</Text>
-        <Text style={s.emptyTitle}>No stops found</Text>
-        <Text style={s.emptySub}>Try a different search term</Text>
+        <Text style={s.emptyTitle}>{t('ROUTES_LIST_SCREEN.NO_STOPS')}</Text>
+        <Text style={s.emptySub}>{t('SEARCH_PLACE.TRY_DIFFERENT')}</Text>
       </View>
     );
   };

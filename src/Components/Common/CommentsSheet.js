@@ -177,18 +177,18 @@ const CommentsSheet = ({
         <View style={cs.commentBubble}>
           <View style={cs.commentTop}>
             <View style={cs.commentNameRow}>
-              <Text style={cs.commentName}>{user?.name || 'Traveler'}</Text>
+              <Text style={cs.commentName}>{user?.name || t('SITE_DETAIL.TRAVELER')}</Text>
               {!isReply && (
                 <View style={cs.verifiedBadge}>
                   <Ionicons name="checkmark-circle" size={11} color={C.oceanMid} />
-                  <Text style={cs.verifiedText}>Verified</Text>
+                  <Text style={cs.verifiedText}>{t('SITE_DETAIL.VERIFIED')}</Text>
                 </View>
               )}
             </View>
             <View style={cs.commentActions}>
               <TouchableOpacity
                 onPress={() => {
-                  setReplyTo({id: item.id, name: user?.name || 'Traveler'});
+                  setReplyTo({id: item.id, name: user?.name || t('SITE_DETAIL.TRAVELER')});
                   setEditMode(null);
                 }}
                 hitSlop={{top: 8, bottom: 8, left: 8, right: 8}}
@@ -338,7 +338,7 @@ const CommentsSheet = ({
       {/* Guest gate modal */}
       <GuestGateModal
         visible={guestModalVisible}
-        message="Please login to post a comment."
+        message={t('COMMENTS.LOGIN_TO_POST')}
         onClose={() => setGuestModalVisible(false)}
         onLogin={handleGuestLogin}
       />

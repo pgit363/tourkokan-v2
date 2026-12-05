@@ -453,7 +453,9 @@ const EventsList = ({navigation, route}) => {
   const renderEmpty = () => (
     <View style={s.emptyWrap}>
       <Text style={s.emptyIcon}>🎉</Text>
-      <Text style={s.emptyTitle}>{t('EVENTS_LIST.EMPTY_TITLE')}</Text>
+      <Text style={s.emptyTitle}>
+        {filterCount > 0 || search ? t('EVENTS_LIST.EMPTY_TITLE') : t('EVENTS_LIST.EMPTY_NONE_TITLE')}
+      </Text>
       <Text style={s.emptyText}>
         {filterCount > 0 || search ? t('EVENTS_LIST.EMPTY_FILTER') : t('EVENTS_LIST.EMPTY_DEFAULT')}
       </Text>
@@ -475,10 +477,13 @@ const EventsList = ({navigation, route}) => {
         start={{x: 0, y: 0}} end={{x: 1, y: 1}}
         style={[s.header, {paddingTop: insets.top + 10}]}>
         <View style={s.headerRow}>
-          <TouchableOpacity style={s.iconBtn} onPress={() => backPage(navigation)} activeOpacity={0.8}
-            hitSlop={{top: 8, bottom: 8, left: 8, right: 8}}>
-            <Ionicons name="arrow-back" size={20} color={C.white} />
-          </TouchableOpacity>
+          {/* No back arrow on the Events tab — it is a top-level page. */}
+          {!isTab && (
+            <TouchableOpacity style={s.iconBtn} onPress={() => backPage(navigation)} activeOpacity={0.8}
+              hitSlop={{top: 8, bottom: 8, left: 8, right: 8}}>
+              <Ionicons name="arrow-back" size={20} color={C.white} />
+            </TouchableOpacity>
+          )}
           <View style={s.headerText}>
             <Text style={s.headerTitle}>{t('EVENTS_LIST.TITLE')}</Text>
             {!loading && events.length > 0 && (

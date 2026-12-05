@@ -22,6 +22,7 @@ import {comnPost, getFromStorage} from '../Services/Api/CommonServices';
 import STRING from '../Services/Constants/STRINGS';
 import {createLogger} from '../Services/Logger';
 import {scaleFontSizes} from '../Services/responsive';
+import {useTranslation} from 'react-i18next';
 
 const log = createLogger('InboxScreen');
 
@@ -98,6 +99,7 @@ const sk = StyleSheet.create(scaleFontSizes({
 // ─── InboxScreen ──────────────────────────────────────────────────────────────
 
 const InboxScreen = ({navigation}) => {
+  const {t} = useTranslation();
   // Hardware back — consume it so the press can never fall through to the OS
   // (which would close the app instead of returning to the previous screen).
   useFocusEffect(
@@ -187,7 +189,7 @@ const InboxScreen = ({navigation}) => {
             <Text
               style={[s.subject, isUnread && s.subjectUnread]}
               numberOfLines={isExpanded ? undefined : 1}>
-              {item.subject || 'Message from Admin'}
+              {item.subject || t('INBOX.FROM_ADMIN')}
             </Text>
             <Text style={s.date}>{formatDate(item.created_at)}</Text>
           </View>
@@ -211,8 +213,8 @@ const InboxScreen = ({navigation}) => {
   const renderEmpty = () => (
     <View style={s.emptyWrap}>
       <Text style={s.emptyIcon}>📭</Text>
-      <Text style={s.emptyTitle}>No messages yet</Text>
-      <Text style={s.emptyText}>Admin messages will appear here.</Text>
+      <Text style={s.emptyTitle}>{t('INBOX.EMPTY_TITLE')}</Text>
+      <Text style={s.emptyText}>{t('INBOX.EMPTY_SUB')}</Text>
     </View>
   );
 
@@ -234,7 +236,7 @@ const InboxScreen = ({navigation}) => {
             hitSlop={{top: 8, bottom: 8, left: 8, right: 8}}>
             <Ionicons name="arrow-back" size={20} color={C.white} />
           </TouchableOpacity>
-          <Text style={s.headerTitle}>Inbox</Text>
+          <Text style={s.headerTitle}>{t('INBOX.TITLE')}</Text>
           <TouchableOpacity
             style={s.refreshBtn}
             onPress={fetchMessages}

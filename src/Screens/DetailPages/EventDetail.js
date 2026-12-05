@@ -30,6 +30,7 @@ import ImagePlaceholder from '../../Components/Common/ImagePlaceholder';
 import STRING from '../../Services/Constants/STRINGS';
 import {createLogger} from '../../Services/Logger';
 import {scaleFontSizes, useResponsive} from '../../Services/responsive';
+import {useTranslation} from 'react-i18next';
 
 const log = createLogger('EventDetail');
 
@@ -77,6 +78,7 @@ const ENDPOINT = {
 };
 
 const EventDetail = ({navigation, route}) => {
+  const {t} = useTranslation();
   const insets = useSafeAreaInsets();
   const {isTablet} = useResponsive();
   const {show: showDialog, dialog} = useAppDialog();
@@ -279,7 +281,7 @@ const EventDetail = ({navigation, route}) => {
             hitSlop={{top: 8, bottom: 8, left: 8, right: 8}}>
             <Ionicons name="arrow-back" size={20} color={C.white} />
           </TouchableOpacity>
-          <Text style={s.headerTitle} numberOfLines={1}>Event</Text>
+          <Text style={s.headerTitle} numberOfLines={1}>{t('EVENT_DETAIL.TITLE')}</Text>
           {canEditEvent && (
             <TouchableOpacity
               style={s.iconBtn}
@@ -366,14 +368,14 @@ const EventDetail = ({navigation, route}) => {
               <View style={s.metaIconWrap}>
                 <Ionicons name="ticket-outline" size={16} color={C.oceanMid} />
               </View>
-              <Text style={s.metaText}>Free entry</Text>
+              <Text style={s.metaText}>{t('EVENT_DETAIL.FREE_ENTRY')}</Text>
             </View>
           ) : null}
 
           {/* Description */}
           {event.description ? (
             <View style={s.descCard}>
-              <Text style={s.descTitle}>ABOUT THIS EVENT</Text>
+              <Text style={s.descTitle}>{t('EVENT_DETAIL.ABOUT')}</Text>
               <Text style={s.descText}>{event.description}</Text>
             </View>
           ) : null}
@@ -383,7 +385,7 @@ const EventDetail = ({navigation, route}) => {
             <View style={s.section}>
               <View style={s.sectionHeader}>
                 <View style={s.sectionDot} />
-                <Text style={s.sectionTitleText}>Video</Text>
+                <Text style={s.sectionTitleText}>{t('EVENT_DETAIL.VIDEO')}</Text>
               </View>
               <TouchableOpacity
                 style={s.videoCard}
@@ -402,7 +404,7 @@ const EventDetail = ({navigation, route}) => {
                 ) : (
                   <View style={s.videoGeneric}>
                     <Ionicons name="videocam-outline" size={28} color={C.oceanMid} />
-                    <Text style={s.videoGenericText}>Watch Video</Text>
+                    <Text style={s.videoGenericText}>{t('EVENT_DETAIL.WATCH_VIDEO')}</Text>
                     <Ionicons name="open-outline" size={16} color={C.textLight} />
                   </View>
                 )}
@@ -415,7 +417,7 @@ const EventDetail = ({navigation, route}) => {
             <View style={s.section}>
               <View style={s.sectionHeader}>
                 <View style={s.sectionDot} />
-                <Text style={s.sectionTitleText}>Gallery</Text>
+                <Text style={s.sectionTitleText}>{t('EVENT_DETAIL.GALLERY')}</Text>
                 {showGalleryManager && (
                   <TouchableOpacity
                     style={s.addPhotoBtn}
@@ -427,7 +429,7 @@ const EventDetail = ({navigation, route}) => {
                     ) : (
                       <>
                         <Ionicons name="add" size={14} color={C.white} />
-                        <Text style={s.addPhotoBtnText}>Add Photos</Text>
+                        <Text style={s.addPhotoBtnText}>{t('EVENT_DETAIL.ADD_PHOTOS')}</Text>
                       </>
                     )}
                   </TouchableOpacity>
@@ -437,7 +439,7 @@ const EventDetail = ({navigation, route}) => {
               {gallery.length === 0 && showGalleryManager ? (
                 <TouchableOpacity style={s.galleryEmpty} onPress={pickAndUpload} activeOpacity={0.8}>
                   <Ionicons name="images-outline" size={32} color={C.textLight} />
-                  <Text style={s.galleryEmptyText}>Tap to add photos from this event</Text>
+                  <Text style={s.galleryEmptyText}>{t('EVENT_DETAIL.TAP_ADD_PHOTOS')}</Text>
                 </TouchableOpacity>
               ) : (
                 <View style={s.galleryGrid}>
@@ -467,16 +469,16 @@ const EventDetail = ({navigation, route}) => {
           {/* ── Interact ── */}
           <View style={s.sectionHeader}>
             <View style={s.sectionDot} />
-            <Text style={s.sectionTitleText}>Join this event</Text>
+            <Text style={s.sectionTitleText}>{t('EVENT_DETAIL.JOIN')}</Text>
           </View>
           <View style={s.interactRow}>
-            <InteractButton type="like" icon="heart-outline" label="Like" />
-            <InteractButton type="going" icon="checkmark-circle-outline" label="Going" />
-            <InteractButton type="interested" icon="star-outline" label="Interested" />
+            <InteractButton type="like" icon="heart-outline" label={t('EVENT_DETAIL.LIKE')} />
+            <InteractButton type="going" icon="checkmark-circle-outline" label={t('EVENT_DETAIL.GOING')} />
+            <InteractButton type="interested" icon="star-outline" label={t('EVENT_DETAIL.INTERESTED')} />
             <TouchableOpacity style={s.interactBtn} onPress={handleShare} activeOpacity={0.85}>
               <Ionicons name="share-social-outline" size={22} color={C.oceanMid} />
               <Text style={s.interactCount}>{event.share_count ?? 0}</Text>
-              <Text style={s.interactLabel}>Share</Text>
+              <Text style={s.interactLabel}>{t('SITE_DETAIL.SHARE')}</Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -484,7 +486,7 @@ const EventDetail = ({navigation, route}) => {
 
       <GuestGateModal
         visible={guestVisible}
-        message="Please login to interact with this event."
+        message={t('EVENT_DETAIL.LOGIN_TO_INTERACT')}
         onClose={() => setGuestVisible(false)}
         onLogin={handleGuestLogin}
       />

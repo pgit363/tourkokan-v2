@@ -592,7 +592,7 @@ const ProfileView = ({navigation, ...props}) => {
               {isVendor && (
                 <View style={s.vendorBadge}>
                   <Ionicons name="storefront-outline" size={10} color={C.white} />
-                  <Text style={s.vendorBadgeText}>Vendor</Text>
+                  <Text style={s.vendorBadgeText}>{t('PROFILE_SCREEN.VENDOR_BADGE')}</Text>
                 </View>
               )}
             </View>
@@ -715,7 +715,7 @@ const ProfileView = ({navigation, ...props}) => {
               {!!(profile.mobile || profile.phone) && (
                 <View style={[s.detailRow, {marginTop: 10}]}>
                   <View style={s.detailItem}>
-                    <Text style={s.detailLabel}>Mobile</Text>
+                    <Text style={s.detailLabel}>{t('LABEL.MOBILE')}</Text>
                     <Text style={s.detailValue}>
                       {profile.mobile || profile.phone}
                     </Text>
@@ -733,7 +733,7 @@ const ProfileView = ({navigation, ...props}) => {
             <View style={s.accountCard}>
               <View style={s.accountCardHeader}>
                 <Ionicons name="shield-outline" size={15} color={C.oceanMid} />
-                <Text style={s.accountCardTitle}>Account Access</Text>
+                <Text style={s.accountCardTitle}>{t('PROFILE_SCREEN.ACCOUNT_ACCESS')}</Text>
               </View>
 
               <TouchableOpacity
@@ -1002,21 +1002,19 @@ const ProfileView = ({navigation, ...props}) => {
             <View style={guestSt.iconWrap}>
               <Text style={guestSt.iconText}>🔒</Text>
             </View>
-            <Text style={guestSt.title}>Members Only</Text>
-            <Text style={guestSt.message}>
-              Please register or login to edit your profile.
-            </Text>
+            <Text style={guestSt.title}>{t('SITE_DETAIL.MEMBERS_ONLY')}</Text>
+            <Text style={guestSt.message}>{t('GUEST_GATE.EDIT_PROFILE_MSG')}</Text>
             <TouchableOpacity
               style={guestSt.loginBtn}
               onPress={handleGuestLogin}
               activeOpacity={0.85}>
-              <Text style={guestSt.loginBtnText}>Login / Register</Text>
+              <Text style={guestSt.loginBtnText}>{t('SITE_DETAIL.LOGIN_REGISTER')}</Text>
             </TouchableOpacity>
             <TouchableOpacity
               style={guestSt.cancelBtn}
               onPress={() => setIsGuestPopup(false)}
               activeOpacity={0.7}>
-              <Text style={guestSt.cancelBtnText}>Continue as Guest</Text>
+              <Text style={guestSt.cancelBtnText}>{t('SITE_DETAIL.CONTINUE_GUEST')}</Text>
             </TouchableOpacity>
           </View>
         </View>

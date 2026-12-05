@@ -7,9 +7,8 @@ import {
   StyleSheet,
   Switch,
   Image,
-  Modal,
-  Pressable,
   ActivityIndicator,
+  Platform,
   BackHandler,
 } from 'react-native';
 import Ionicons from 'react-native-vector-icons/Ionicons';
@@ -44,72 +43,6 @@ const C = {
   sand: '#C4972A',
 };
 
-// ─── Coming Soon Popup ─────────────────────────────────────────────────────────
-
-const ComingSoonPopup = ({visible, onClose, title, message, btnLabel}) => (
-  <Modal
-    visible={visible}
-    transparent
-    animationType="fade"
-    statusBarTranslucent
-    onRequestClose={onClose}>
-    <Pressable style={popStyles.backdrop} onPress={onClose}>
-      <Pressable style={popStyles.card} onPress={() => {}}>
-        <Text style={popStyles.icon}>🚀</Text>
-        <Text style={popStyles.title}>{title}</Text>
-        <Text style={popStyles.message}>{message}</Text>
-        <TouchableOpacity
-          style={popStyles.btn}
-          activeOpacity={0.85}
-          onPress={onClose}>
-          <Text style={popStyles.btnText}>{btnLabel}</Text>
-        </TouchableOpacity>
-      </Pressable>
-    </Pressable>
-  </Modal>
-);
-
-const popStyles = StyleSheet.create(scaleFontSizes({
-  backdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.55)',
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: 28,
-  },
-  card: {
-    width: '100%',
-    backgroundColor: C.white,
-    borderRadius: 24,
-    paddingHorizontal: 24,
-    paddingVertical: 32,
-    alignItems: 'center',
-  },
-  icon: {fontSize: 48, marginBottom: 12},
-  title: {
-    fontSize: 20,
-    fontWeight: '700',
-    color: C.textDark,
-    marginBottom: 8,
-    textAlign: 'center',
-  },
-  message: {
-    fontSize: 14,
-    color: C.textLight,
-    textAlign: 'center',
-    lineHeight: 22,
-    marginBottom: 24,
-  },
-  btn: {
-    width: '100%',
-    paddingVertical: 14,
-    borderRadius: 14,
-    backgroundColor: C.sand,
-    alignItems: 'center',
-  },
-  btnText: {fontSize: 15, fontWeight: '600', color: C.white},
-}));
-
 // ─── Settings Screen ───────────────────────────────────────────────────────────
 
 const Settings = ({navigation, mode, setMode: reduxSetMode}) => {
@@ -121,7 +54,6 @@ const Settings = ({navigation, mode, setMode: reduxSetMode}) => {
 
   const currentLang = i18n.language === 'mr' ? 'mr' : 'en';
   const [onlineMode, setOnlineMode] = useState(mode);
-  const [comingSoonVisible, setComingSoonVisible] = useState(false);
   const [modePopupVisible, setModePopupVisible] = useState(false);
   const [langLoading, setLangLoading] = useState(false);
   const [updatePopup, setUpdatePopup] = useState({
@@ -197,6 +129,21 @@ const Settings = ({navigation, mode, setMode: reduxSetMode}) => {
     reduxSetMode(newMode);
     await saveToStorage(STRING.STORAGE.MODE, JSON.stringify(newMode));
     setModePopupVisible(false);
+  };
+
+  // ─── Notifications ───────────────────────────────────────────────────────────
+
+  // Straight to this app's notification page on Android (8+); the app's own
+  // settings page otherwise. The package name is read at runtime because the
+  // local flavour installs as com.tourkokan.local.
+  const openNotificationSettings = () => {
+    if (Platform.OS === 'android') {
+      Linking.sendIntent('android.settings.APP_NOTIFICATION_SETTINGS', [
+        {key: 'android.provider.extra.APP_PACKAGE', value: VersionCheck.getPackageName()},
+      ]).catch(() => Linking.openSettings().catch(() => {}));
+    } else {
+      Linking.openSettings().catch(() => {});
+    }
   };
 
   // ─── Check for Updates ───────────────────────────────────────────────────────
@@ -305,18 +252,19 @@ const Settings = ({navigation, mode, setMode: reduxSetMode}) => {
           <View style={styles.divider} />
 
           {/* Notifications */}
+          {/* Push notifications already work, so this is not "Coming Soon":
+              it opens the phone's own notification settings for this app,
+              which is where they are switched on and off. */}
           <TouchableOpacity
             style={styles.item}
             activeOpacity={0.75}
-            onPress={() => setComingSoonVisible(true)}>
+            onPress={openNotificationSettings}>
             <Text style={styles.itemIcon}>🔔</Text>
             <View style={styles.itemContent}>
               <Text style={styles.itemLabel}>{t('SETTINGS.NOTIFICATIONS')}</Text>
-              <Text style={styles.itemDesc}>{t('SETTINGS.NOTIFICATIONS_DESC')}</Text>
+              <Text style={styles.itemDesc}>{t('SETTINGS.NOTIFICATIONS_MANAGE')}</Text>
             </View>
-            <View style={styles.badge}>
-              <Text style={styles.badgeText}>{t('SETTINGS.COMING_SOON_BADGE')}</Text>
-            </View>
+            <Ionicons name="chevron-forward" size={20} color={C.textLight} />
           </TouchableOpacity>
         </View>
 
@@ -376,15 +324,6 @@ const Settings = ({navigation, mode, setMode: reduxSetMode}) => {
       </ScrollView>
 
       {/* ── Popups ── */}
-
-      {/* Coming Soon */}
-      <ComingSoonPopup
-        visible={comingSoonVisible}
-        onClose={() => setComingSoonVisible(false)}
-        title={t('SETTINGS.COMING_SOON_TITLE')}
-        message={t('SETTINGS.COMING_SOON_MESSAGE')}
-        btnLabel={t('SETTINGS.GOT_IT')}
-      />
 
       {/* Online/Offline mode popup — shown when language change attempted offline */}
       <ModePopup

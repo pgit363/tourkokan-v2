@@ -206,6 +206,9 @@ const CategoryItem = ({item, isExpanded, onToggle, onSubCatPress}) => {
 
 // ---- Main Component ----
 const Categories = ({route, navigation, ...props}) => {
+  // On its tab this is a top-level page: no back arrow. Opened on its own
+  // from elsewhere in the app, it keeps one.
+  const isTabRoot = navigation.getState?.()?.type === 'tab';
   const {t, i18n} = useTranslation();
 
   const [categories, setCategories] = useState([]);
@@ -394,13 +397,17 @@ const Categories = ({route, navigation, ...props}) => {
       {/* Header — ocean-deep base with forest-deep overlay for teal-to-green blend */}
       <View style={styles.header}>
         <View style={styles.headerForestOverlay} />
-        <TouchableOpacity
-          style={styles.backButton}
-          onPress={() => backPage(navigation)}
-          activeOpacity={0.8}>
-          <Ionicons name="chevron-back-outline" size={20} color={C.white} />
-        </TouchableOpacity>
-        <Text style={styles.headerTitle}>{t('CATEGORIES_SCREEN.TITLE')}</Text>
+        <View style={styles.headerRow}>
+          {!isTabRoot && (
+            <TouchableOpacity
+              style={styles.backButton}
+              onPress={() => backPage(navigation)}
+              activeOpacity={0.8}>
+              <Ionicons name="chevron-back-outline" size={20} color={C.white} />
+            </TouchableOpacity>
+          )}
+          <Text style={styles.headerTitle}>{t('CATEGORIES_SCREEN.TITLE')}</Text>
+        </View>
       </View>
 
       {/* Content wrapper — cream with large rounded top creates the curve effect */}
@@ -492,13 +499,18 @@ const styles = StyleSheet.create(scaleFontSizes({
     backgroundColor: 'rgba(255,255,255,0.18)',
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 16,
+  },
+  // Same header row as Events and Gallery: title left, 20pt.
+  headerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
   },
   headerTitle: {
-    fontSize: 28,
+    fontSize: 20,
     fontWeight: '700',
     color: C.white,
-    letterSpacing: 0.3,
+    letterSpacing: 0.2,
   },
 
   // Content with rounded top — creates the curve against the header background

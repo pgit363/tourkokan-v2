@@ -10,6 +10,7 @@ import MaterialIcons from 'react-native-vector-icons/MaterialIcons';
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
 import {useTranslation} from 'react-i18next';
 import {useResponsive} from '../../Services/responsive';
+import {formatClock} from '../../Services/CommonMethods';
 
 const RouteHeadCard = ({data, cardClick, style, showDetails = true}) => {
   const {width: winW, isTablet, ms} = useResponsive();
@@ -76,7 +77,7 @@ const RouteHeadCard = ({data, cardClick, style, showDetails = true}) => {
                     size={isTablet ? ms(DIMENSIONS.smallIcon) : DIMENSIONS.smallIcon}
                     style={styles.routeCardIcons}
                   />
-                  <GlobalText text={`${data.start_time}`} />
+                  <GlobalText text={`${formatClock(data.start_time, t)}`} />
                 </View>
                 <View style={styles.flexRow}>
                   <Fontisto
@@ -93,7 +94,7 @@ const RouteHeadCard = ({data, cardClick, style, showDetails = true}) => {
         </View>
       ) : (
         <View style={{flex: 1, justifyContent: 'center', alignItems: 'center'}}>
-          <GlobalText text="No Route Available" style={styles.noRouteMessage} />
+          <GlobalText text={t('BUS_ROUTE_SCREEN.NO_ROUTES')} style={styles.noRouteMessage} />
         </View>
       )}
       {showDetails && (

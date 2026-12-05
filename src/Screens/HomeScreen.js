@@ -168,14 +168,16 @@ const TalukaCard = ({item, onPress, cardWidth, imgHeight}) => {
         ) : item.places_count != null ? (
           <Text style={ts.talukaDesc}>{item.places_count} places to explore</Text>
         ) : null}
-        <View style={ts.talukaRating}>
-          <Ionicons name="star" size={isTablet ? ms(12) : 12} color={C.sandMid} />
-          <Text style={[ts.talukaRatingText, isTablet && {fontSize: ms(11)}]}>
-            {Number(item.rating_avg_rate) > 0
-              ? Number(item.rating_avg_rate).toFixed(1)
-              : '0.0'}
-          </Text>
-        </View>
+        {/* Only a real rating. "★ 0.0" read as a bad score, not as "nobody
+            has rated this yet" — every place shows its stars the same way. */}
+        {Number(item.rating_avg_rate) > 0 && (
+          <View style={ts.talukaRating}>
+            <Ionicons name="star" size={isTablet ? ms(12) : 12} color={C.sandMid} />
+            <Text style={[ts.talukaRatingText, isTablet && {fontSize: ms(11)}]}>
+              {Number(item.rating_avg_rate).toFixed(1)}
+            </Text>
+          </View>
+        )}
       </View>
     </TouchableOpacity>
   );
@@ -204,13 +206,14 @@ const SpotCard = ({item}) => (
 
 // Ad banner — always shows dashed outline; dynamic banner inside or static placeholder
 const AdBanner = ({bannerImages, label, size, bannerHeight, minHeight}) => {
+  const {t} = useTranslation();
   const {width: winW} = useWindowDimensions();
   // inner width = screen minus sectionPad horizontal padding (20 × 2)
   const adBannerW = winW - 40;
   return (
     <View style={ts.adBannerWrap}>
       <View style={ts.adLabelBadge}>
-        <Text style={ts.adLabelText}>{label || 'Premium Ad'}</Text>
+        <Text style={ts.adLabelText}>{label || t('HOME.AD_LABEL')}</Text>
       </View>
       {bannerImages?.length > 0 ? (
         <Banner
@@ -222,8 +225,8 @@ const AdBanner = ({bannerImages, label, size, bannerHeight, minHeight}) => {
       ) : (
         <View style={[ts.adPlaceholder, {height: bannerHeight}]}>
           <Text style={ts.adIcon}>📢</Text>
-          <Text style={ts.adText}>Ad Space Available</Text>
-          <Text style={ts.adSize}>{size || 'Tap to advertise here'}</Text>
+          <Text style={ts.adText}>{t('HOME.AD_SPACE')}</Text>
+          <Text style={ts.adSize}>{size || t('HOME.AD_TAP')}</Text>
         </View>
       )}
     </View>
@@ -795,11 +798,11 @@ const HomeScreen = ({navigation, route, ...props}) => {
         ) : (
           <View style={[s.heroPlaceholder, {height: heroHeight}]}>
             <View style={ts.adLabelBadge}>
-              <Text style={ts.adLabelText}>Premium Ad</Text>
+              <Text style={ts.adLabelText}>{t('HOME.AD_LABEL')}</Text>
             </View>
             <Text style={ts.adIcon}>📢</Text>
-            <Text style={ts.adText}>Ad Space Available</Text>
-            <Text style={ts.adSize}>Tap to advertise here</Text>
+            <Text style={ts.adText}>{t('HOME.AD_SPACE')}</Text>
+            <Text style={ts.adSize}>{t('HOME.AD_TAP')}</Text>
           </View>
         )}
       </View>
@@ -1097,8 +1100,9 @@ const s = StyleSheet.create({
     backgroundColor: '#1A5F70',
     borderRadius: 12,
     overflow: 'hidden',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.18)',
+    // No border here: on Android a border on the view that carries
+    // `elevation` squares off the shadow's corners. The elevation stays —
+    // it is also what lifts the list above the page.
     shadowColor: '#000',
     shadowOffset: {width: 0, height: 6},
     shadowOpacity: 0.25,

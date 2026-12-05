@@ -326,7 +326,9 @@ const s = StyleSheet.create({
   // spacer can push the action to the bottom; it still scrolls when content is tall.
   body: {padding: 16, paddingBottom: 40, flexGrow: 1},
   spacer: {flex: 1, minHeight: 24},
-  freeBand: {flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: C.white, borderRadius: 14, padding: 12, marginTop: -14, borderWidth: 1, borderColor: C.line, shadowColor: '#0D3D4A', shadowOpacity: 0.08, shadowRadius: 12, shadowOffset: {width: 0, height: 6}, elevation: 3},
+  // The shadow is iOS only: on Android a border plus `elevation` on one view
+  // draws a squared-off shadow, a second edge at the card's corners.
+  freeBand: {flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: C.white, borderRadius: 14, padding: 12, marginTop: -14, borderWidth: 1, borderColor: C.line, ...Platform.select({ios: {shadowColor: '#0D3D4A', shadowOpacity: 0.08, shadowRadius: 12, shadowOffset: {width: 0, height: 6}}})},
   freeBadge: {backgroundColor: C.okBg, borderRadius: 9, paddingHorizontal: 10, paddingVertical: 6},
   freeBadgeText: {fontSize: 10, fontWeight: '800', color: C.ok, textTransform: 'uppercase', textAlign: 'center'},
   freeTitle: {fontSize: 13.5, fontWeight: '700', color: C.ink},

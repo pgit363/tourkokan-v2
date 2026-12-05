@@ -111,6 +111,27 @@ export const isPlaceholderLocation = (lat, lng) =>
   Math.abs(Number(lat) - 17.985222) < 0.001 &&
   Math.abs(Number(lng) - 48.6658998) < 0.001;
 
+/**
+ * A clock time from the server ("00:10:00", "13:40") as a traveller reads
+ * it: "12:10 AM", "1:40 PM". Bus times are stored 24-hour with seconds; the
+ * trip planner already shows AM/PM, so every bus screen now does too.
+ *
+ * Pass `t` so AM/PM go through i18next with the planner's own strings.
+ * Anything that is not a time comes back unchanged rather than as "NaN".
+ */
+export const formatClock = (value, t) => {
+  const m = /^(\d{1,2}):(\d{2})/.exec(String(value ?? '').trim());
+  if (!m) {
+    return value;
+  }
+  const h = Number(m[1]);
+  if (h > 23) {
+    return value;
+  }
+  const suffix = t ? t(h < 12 ? 'TRIP.TIME_AM' : 'TRIP.TIME_PM') : h < 12 ? 'AM' : 'PM';
+  return `${((h + 11) % 12) + 1}:${m[2]} ${suffix}`;
+};
+
 export const showAlert = (title, message, type = 'info', buttons = null) => {
   showThemedAlert(title, message, type, buttons);
 };

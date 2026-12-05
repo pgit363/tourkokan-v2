@@ -198,7 +198,12 @@ const Banner = ({style, bannerImages, width, resizeMode, placement, minHeight}) 
         height={carouselHeight}
         autoPlay={bannerImages.length > 1}
         data={bannerImages}
-        scrollAnimationDuration={3000}
+        // A short slide and a long hold. It was a 3-second slide with the
+        // library's default 1-second pause, so a banner was in motion three
+        // quarters of the time — hard to read, and usually showing the seam
+        // between two creatives.
+        autoPlayInterval={5000}
+        scrollAnimationDuration={600}
         onSnapToItem={fireImpression}
         renderItem={({index}) => {
           const item = bannerImages[index];

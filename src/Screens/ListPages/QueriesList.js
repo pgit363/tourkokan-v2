@@ -21,6 +21,7 @@ import {
   Platform,
   UIManager,
   Modal,
+  Linking,
 } from 'react-native';
 import {SafeAreaView, useSafeAreaInsets} from 'react-native-safe-area-context';
 import Ionicons from 'react-native-vector-icons/Ionicons';
@@ -45,6 +46,10 @@ import {setMode} from '../../Reducers/CommonActions';
 import {createLogger} from '../../Services/Logger';
 import {scaleFontSizes} from '../../Services/responsive';
 import {shadow} from '../../Services/shadow';
+
+// The same support channels the website and the About screen offer.
+const SUPPORT_EMAIL = 'support@tourkokan.com';
+const SUPPORT_WHATSAPP = '918454029747';
 
 const log = createLogger('QueriesList');
 
@@ -608,7 +613,7 @@ const QueriesList = ({navigation, route, ...props}) => {
             onPress={() =>
               fetchQueries({page: 1, status: getTabStatus(activeTab), reset: true})
             }>
-            <Text style={styles.retryText}>Retry</Text>
+            <Text style={styles.retryText}>{t('BUTTON.RETRY')}</Text>
           </TouchableOpacity>
         </View>
       )}
@@ -669,6 +674,24 @@ const QueriesList = ({navigation, route, ...props}) => {
           </View>
           <Text style={styles.headerTitle}>{t('QUERIES_SCREEN.TITLE')}</Text>
           <Text style={styles.headerSubtitle}>{t('QUERIES_SCREEN.SUBTITLE')}</Text>
+          {/* A traveller with a question often just wants a person — so the
+              screen offers WhatsApp and email next to the query form. */}
+          <View style={styles.directRow}>
+            <TouchableOpacity
+              style={styles.directBtn}
+              onPress={() => Linking.openURL(`https://wa.me/${SUPPORT_WHATSAPP}`).catch(() => {})}
+              activeOpacity={0.85}>
+              <Ionicons name="logo-whatsapp" size={15} color={COLORS.white} />
+              <Text style={styles.directBtnText}>{t('QUERIES_SCREEN.DIRECT_WHATSAPP')}</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={styles.directBtn}
+              onPress={() => Linking.openURL(`mailto:${SUPPORT_EMAIL}`).catch(() => {})}
+              activeOpacity={0.85}>
+              <Ionicons name="mail-outline" size={15} color={COLORS.white} />
+              <Text style={styles.directBtnText}>{t('QUERIES_SCREEN.DIRECT_EMAIL')}</Text>
+            </TouchableOpacity>
+          </View>
         </SafeAreaView>
       </View>
       {/* Curved bottom edge — outside header so it isn't clipped */}
@@ -759,21 +782,19 @@ const QueriesList = ({navigation, route, ...props}) => {
             <View style={guestSt.iconWrap}>
               <Text style={guestSt.iconText}>🔒</Text>
             </View>
-            <Text style={guestSt.title}>Members Only</Text>
-            <Text style={guestSt.message}>
-              Please register or login to raise a query.
-            </Text>
+            <Text style={guestSt.title}>{t('SITE_DETAIL.MEMBERS_ONLY')}</Text>
+            <Text style={guestSt.message}>{t('GUEST_GATE.RAISE_QUERY_MSG')}</Text>
             <TouchableOpacity
               style={guestSt.loginBtn}
               onPress={handleGuestLogin}
               activeOpacity={0.85}>
-              <Text style={guestSt.loginBtnText}>Login / Register</Text>
+              <Text style={guestSt.loginBtnText}>{t('SITE_DETAIL.LOGIN_REGISTER')}</Text>
             </TouchableOpacity>
             <TouchableOpacity
               style={guestSt.cancelBtn}
               onPress={() => setShowGuestPopup(false)}
               activeOpacity={0.7}>
-              <Text style={guestSt.cancelBtnText}>Continue as Guest</Text>
+              <Text style={guestSt.cancelBtnText}>{t('SITE_DETAIL.CONTINUE_GUEST')}</Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -795,7 +816,8 @@ const styles = StyleSheet.create(scaleFontSizes({
     backgroundColor: COLORS.oceanDeep,
     paddingHorizontal: 20,
     paddingTop: 0,
-    paddingBottom: 40,
+    // Room for the WhatsApp / Email row above the curved edge.
+    paddingBottom: 54,
   },
   headerTop: {
     flexDirection: 'row',
@@ -836,6 +858,25 @@ const styles = StyleSheet.create(scaleFontSizes({
     fontSize: 13,
     color: 'rgba(255,255,255,0.9)',
     marginBottom: 4,
+  },
+  directRow: {
+    flexDirection: 'row',
+    gap: 10,
+    marginTop: 12,
+  },
+  directBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 50,
+    backgroundColor: 'rgba(255,255,255,0.16)',
+  },
+  directBtnText: {
+    color: COLORS.white,
+    fontSize: 13,
+    fontWeight: '600',
   },
   headerCurve: {
     height: 40,

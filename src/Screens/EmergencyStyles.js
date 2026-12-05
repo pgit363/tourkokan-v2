@@ -47,10 +47,11 @@ const styles = StyleSheet.create(scaleFontSizes({
       gap: 10,
       marginTop: 20,
     },
+    // No border: it was white on a white card, so it only ever showed as a
+    // pink rim on the red header — and on Android, a border on the view that
+    // carries `elevation` squares the shadow off at the corners.
     quickBtn: {
       backgroundColor: '#fff',
-      borderWidth: 2,
-      borderColor: 'rgba(255,255,255,0.6)',
       borderRadius: 18,
       paddingVertical: 15,
       paddingHorizontal: 10,

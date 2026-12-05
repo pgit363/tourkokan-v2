@@ -58,7 +58,8 @@
     "CONTACT": "संपर्क करा",
     "UPDATE_NOW": "आता अपडेट करा",
     "LATER": "नंतर",
-    "CLOSE_APP": "ॲप बंद करा"
+    "CLOSE_APP": "ॲप बंद करा",
+    "RETRY": "पुन्हा प्रयत्न करा"
   },
   "TAB": {
     "HOME": "मुखपृष्ठ",
@@ -302,7 +303,8 @@
     "MESSAGE": "संदेश",
     "COMMENT": "टिप्पणी",
     "TITLE": "शीर्षक",
-    "DESCRIPTION": "वर्णन"
+    "DESCRIPTION": "वर्णन",
+    "NO_IMAGE": "प्रतिमा उपलब्ध नाही"
   },
   "EVENT": {
     "HARDWARE_BACK_PRESS": "hardwareBackPress",
@@ -412,7 +414,8 @@
     "VERSION_PREFIX": "आवृत्ती",
     "COMING_SOON_TITLE": "लवकरच येत आहे!",
     "COMING_SOON_MESSAGE": "हे वैशिष्ट्य विकासाधीन आहे आणि पुढील अपडेटमध्ये उपलब्ध होईल.",
-    "GOT_IT": "समजले"
+    "GOT_IT": "समजले",
+    "NOTIFICATIONS_MANAGE": "फोनच्या सेटिंग्जमध्ये बदला"
   },
   "PRIVACY_POLICY_SCREEN": {
     "TITLE": "गोपनीयता धोरण"
@@ -462,8 +465,8 @@
     "ERR_MESSAGE_SHORT": "संदेश किमान 10 अक्षरांचा असणे आवश्यक आहे"
   },
   "QUERIES_SCREEN": {
-    "TITLE": "💬 संपर्क प्रश्न",
-    "SUBTITLE": "सर्व वापरकर्त्यांचे प्रश्न व्यवस्थापित करा",
+    "TITLE": "💬 संपर्क साधा",
+    "SUBTITLE": "काहीही विचारा. आम्ही इथेच उत्तर देतो.",
     "ADD_QUERY": "प्रश्न जोडा",
     "TOTAL": "एकूण",
     "UNREAD_LABEL": "न वाचलेले",
@@ -479,7 +482,9 @@
     "NO_QUERIES_YET": "तुमच्याकडे अद्याप कोणतेही प्रश्न नाहीत. सुरुवात करण्यासाठी \"प्रश्न जोडा\" टॅप करा.",
     "ADMIN_REPLY": "प्रशासक उत्तर",
     "SUPPORT": "टूरकोकण सपोर्ट",
-    "LOADING_MORE": "अधिक लोड करत आहे..."
+    "LOADING_MORE": "अधिक लोड करत आहे...",
+    "DIRECT_WHATSAPP": "WhatsApp",
+    "DIRECT_EMAIL": "ईमेल"
   },
   "DRAWER": {
     "HOME": "मुखपृष्ठ",
@@ -495,7 +500,8 @@
     "MARKETPLACE": "मार्केटप्लेस",
     "SELL": "तुमचा व्यवसाय विका",
     "PLAN_TRIP": "सहलीची आखणी करा",
-    "MY_TRIP": "माझी सहल"
+    "MY_TRIP": "माझी सहल",
+    "MY_TRIPS": "माझ्या सहली"
   },
   "HELP_CENTER": {
     "TITLE": "मदत केंद्र",
@@ -574,7 +580,10 @@
     "MY_EVENTS_DESC": "आपले कार्यक्रम पाहा आणि व्यवस्थापित करा",
     "EDIT_PROFILE_DESC": "आपली वैयक्तिक माहिती अपडेट करा",
     "MY_ENQUIRIES": "माझ्या चौकशी",
-    "MY_ENQUIRIES_DESC": "तुम्ही संपर्क साधलेल्या नोंदी"
+    "MY_ENQUIRIES_DESC": "तुम्ही संपर्क साधलेल्या नोंदी",
+    "SYNCED_GOOGLE": "Google वरून घेतले",
+    "VENDOR_BADGE": "विक्रेता",
+    "ACCOUNT_ACCESS": "खाते प्रवेश"
   },
   "EVENTS_LIST": {
     "TITLE": "कार्यक्रम",
@@ -586,7 +595,7 @@
     "FREE": "मोफत",
     "OFFLINE": "इंटरनेट कनेक्शन नाही",
     "EMPTY_TITLE": "कोणतेही कार्यक्रम सापडले नाही",
-    "EMPTY_DEFAULT": "पहिला कार्यक्रम तयार करा!",
+    "EMPTY_DEFAULT": "कोकणातील उत्सव आणि कार्यक्रम इथे दिसतील.",
     "EMPTY_FILTER": "आपले फिल्टर बदलण्याचा प्रयत्न करा.",
     "CLEAR_FILTERS": "फिल्टर साफ करा",
     "FILTERS": "फिल्टर",
@@ -604,7 +613,8 @@
     "CLEAR_ALL": "सर्व साफ करा",
     "APPLY": "लागू करा",
     "CANCEL": "रद्द करा",
-    "DONE": "पूर्ण"
+    "DONE": "पूर्ण",
+    "EMPTY_NONE_TITLE": "आगामी कार्यक्रम नाहीत"
   },
   "HOME": {
     "SEARCH_PLACEHOLDER": "समुद्र किनारे, किल्ले, खाद्य शोधा...",
@@ -634,7 +644,9 @@
     "ONLINE_TITLE": "ऑनलाइन मोड",
     "ONLINE_DESC": "थेट डेटासह पूर्ण अनुभव",
     "OFFLINE_TITLE": "ऑफलाइन मोड",
-    "OFFLINE_DESC": "इंटरनेटशिवाय कॅश केलेली सामग्री पहा"
+    "OFFLINE_DESC": "इंटरनेटशिवाय कॅश केलेली सामग्री पहा",
+    "AD_TAP": "जाहिरात देण्यासाठी टॅप करा",
+    "VIEW_SPOT": "पहा"
   },
   "SEARCH_SCREEN": {
     "PLACEHOLDER": "ठिकाणे, किनारे, किल्ले शोधा...",
@@ -767,7 +779,9 @@
     "OFFLINE_MSG": "तुम्ही ऑफलाइन आहात. कॅश केलेले फोटो दाखवत आहे.",
     "PHOTO_COUNT": "फोटो",
     "EMPTY_TITLE": "कोणतेही फोटो सापडले नाहीत",
-    "EMPTY_SUB": "वेगळ्या शब्दाने शोधा"
+    "EMPTY_SUB": "वेगळ्या शब्दाने शोधा",
+    "EMPTY_NONE_TITLE": "अजून फोटो नाहीत",
+    "EMPTY_NONE_SUB": "कोकणातील फोटो इथे दिसतील."
   },
   "CREATE_EVENT": {
     "TITLE": "Create Event",
@@ -794,7 +808,8 @@
     "DELETE_BTN": "हटवा",
     "DELETE_ERROR": "हटवता आले नाही. कृपया पुन्हा प्रयत्न करा.",
     "EDIT_RESUBMIT": "संपादित करा आणि पुन्हा सबमिट करा",
-    "EDIT": "संपादित करा"
+    "EDIT": "संपादित करा",
+    "VIEW_DETAILS": "तपशील पहा"
   },
   "UPDATE_EVENT": {
     "TITLE": "Edit Event",
@@ -876,7 +891,21 @@
     "PHOTOS_LABEL": "फोटो",
     "REVIEWS_LABEL": "परीक्षणे",
     "VILLAGES_LABEL": "गावे",
-    "PLACE_LABEL": "ठिकाण"
+    "PLACE_LABEL": "ठिकाण",
+    "FACT_DEITY": "देवता",
+    "FACT_BUILT": "बांधकाम",
+    "FACT_BUILDER": "बांधणारे",
+    "FACT_FESTIVAL": "उत्सव",
+    "FACT_SEASON": "योग्य हंगाम",
+    "FACT_RIVER": "नदी",
+    "FACT_HEIGHT": "उंची",
+    "FACT_LENGTH": "लांबी",
+    "FACT_FEATURES": "वैशिष्ट्ये",
+    "FACT_FEATURE": "वैशिष्ट्य",
+    "FACT_ACTIVITIES": "करण्यासारखे",
+    "FACT_PURPOSE": "उद्देश",
+    "FACT_RECOGNITION": "मान्यता",
+    "FACT_NOTE": "उपयुक्त माहिती"
   },
   "VENDOR": {
     "NOT_VENDOR_TITLE": "विक्रेता प्रवेश आवश्यक",
@@ -952,7 +981,8 @@
     "ATTENTION_FIX": "पहा आणि दुरुस्त करा",
     "OWN_STRIP_TITLE": "इथे तुमचा व्यवसाय आहे?",
     "OWN_STRIP_DESC": "Tourkokan वर मोफत लिस्ट करा — ग्राहक तुम्हाला व्हॉट्सॲपवर संदेश पाठवतात.",
-    "OWN_STRIP_CTA": "तुमचा व्यवसाय लिस्ट करा"
+    "OWN_STRIP_CTA": "तुमचा व्यवसाय लिस्ट करा",
+    "PLAN_FREE_LEFT_one": "तुमच्या मोफत कालावधीचा {{count}} दिवस शिल्लक"
   },
   "ORIENTATION_NOTICE": {
     "TITLE": "कृपया तुमचे डिव्हाइस फिरवा",
@@ -1119,7 +1149,8 @@
     "CTA_ENQUIRE": "व्हॉट्सॲपवर चौकशी",
     "SOLD_BY": "विक्रेता",
     "STOCK": "स्टॉक",
-    "MORE_FROM": "या व्यवसायाकडून आणखी"
+    "MORE_FROM": "या व्यवसायाकडून आणखी",
+    "IN_STOCK": "उपलब्ध"
   },
   "REPORT_CONTEXT": {
     "ROUTE": "मार्ग",
@@ -1422,6 +1453,96 @@
     "STEP4_ANY_INTEREST": "आमच्याकडे असलेले सर्व काही",
     "STEP4_FREE_TITLE": "ही आखणी मोफत आहे",
     "STEP4_FREE_BODY": "आता किंवा नंतर कधीही पैसे लागणार नाहीत. आखणी झाली नाही तर तुमच्या मोफत संधी तशाच राहतात.",
-    "STEP4_NEXT": "माझी आखणी करा"
+    "STEP4_NEXT": "माझी आखणी करा",
+    "PLANS_LEFT_one": "{{count}} मोफत संधी शिल्लक"
+  },
+  "EVENT_FORM": {
+    "SELECT_TALUKA_TITLE": "तालुका निवडा",
+    "CLOSE": "बंद करा",
+    "BANNER_IMAGE": "बॅनर प्रतिमा",
+    "CHANGE": "बदला",
+    "TAP_ADD_BANNER": "बॅनर प्रतिमा जोडण्यासाठी टॅप करा",
+    "EVENT_TITLE": "कार्यक्रमाचे नाव",
+    "DESC_PLACEHOLDER": "तुमच्या कार्यक्रमाचे वर्णन करा…",
+    "ADDRESS": "पत्ता",
+    "VENUE": "स्थळाचे नाव",
+    "SELECT_TALUKA": "तालुका निवडा",
+    "START_DATE": "सुरुवातीची तारीख",
+    "END_DATE": "शेवटची तारीख",
+    "ENTRY": "प्रवेश",
+    "PAID": "सशुल्क",
+    "ENTRY_FEE": "प्रवेश शुल्क (₹)",
+    "VIDEO_URL": "व्हिडिओ लिंक",
+    "SUBMIT": "कार्यक्रम सबमिट करा",
+    "REVERT_BANNER": "मूळ प्रतिमा परत आणा"
+  },
+  "INBOX": {
+    "TITLE": "इनबॉक्स",
+    "FROM_ADMIN": "प्रशासकाकडून संदेश",
+    "EMPTY_TITLE": "अजून संदेश नाहीत",
+    "EMPTY_SUB": "प्रशासकाचे संदेश इथे दिसतील."
+  },
+  "MY_EVENTS": {
+    "EMPTY_TITLE": "अजून कार्यक्रम नाहीत"
+  },
+  "GUEST_GATE": {
+    "EDIT_PROFILE_MSG": "प्रोफाइल बदलण्यासाठी कृपया नोंदणी किंवा लॉगिन करा.",
+    "RAISE_QUERY_MSG": "प्रश्न विचारण्यासाठी कृपया नोंदणी किंवा लॉगिन करा.",
+    "CONTINUE_MSG": "पुढे जाण्यासाठी कृपया नोंदणी किंवा लॉगिन करा."
+  },
+  "SEARCH_PLACE": {
+    "TRY_DIFFERENT": "वेगळ्या शब्दाने शोधा",
+    "PLACE_FALLBACK": "ठिकाण"
+  },
+  "SUBMIT_PLACE": {
+    "TAP_TO_CHOOSE": "निवडण्यासाठी टॅप करा",
+    "PLACE_NAME": "ठिकाणाचे नाव",
+    "DESC_PLACEHOLDER": "ठिकाणाचे सविस्तर वर्णन करा…",
+    "TAGLINE": "टॅगलाइन",
+    "MAP_HINT": "स्थान सेट केल्यानंतर नकाशावर टॅप करा",
+    "ENTER_MANUALLY": "हाताने भरा",
+    "PASTE_MAPS_LINK": "Google Maps लिंक पेस्ट करा",
+    "EXTRACT": "काढा",
+    "LATITUDE": "अक्षांश",
+    "LONGITUDE": "रेखांश",
+    "MAIN_IMAGE": "मुख्य प्रतिमा",
+    "LOGO": "लोगो",
+    "OPTIONAL_INFO": "सर्व माहिती ऐच्छिक आहे. तुम्ही ती नंतर बदलू शकता.",
+    "WEBSITE": "वेबसाइट लिंक",
+    "PIN_CODE": "पिन कोड",
+    "CITY": "शहर",
+    "PHONE": "फोन (ग्राहकांना दिसेल)",
+    "WHATSAPP": "WhatsApp नंबर",
+    "WHATSAPP_PLACEHOLDER": "फोनसारखाच, किंवा वेगळा नंबर",
+    "MY_LIST": "माझी यादी"
+  },
+  "LOGIN_SCREEN": {
+    "WELCOME": "कोकणात आपले स्वागत",
+    "CONTINUE_GOOGLE": "Google सह पुढे जा",
+    "FEATURE_MAPS": "ऑफलाइन नकाशे",
+    "FEATURE_BUSES": "एसटी बसेस",
+    "FEATURE_PLACES": "कोकणातील ठिकाणे"
+  },
+  "EVENT_DETAIL": {
+    "TITLE": "कार्यक्रम",
+    "FREE_ENTRY": "मोफत प्रवेश",
+    "ABOUT": "या कार्यक्रमाबद्दल",
+    "VIDEO": "व्हिडिओ",
+    "WATCH_VIDEO": "व्हिडिओ पहा",
+    "GALLERY": "गॅलरी",
+    "ADD_PHOTOS": "फोटो जोडा",
+    "TAP_ADD_PHOTOS": "या कार्यक्रमाचे फोटो जोडण्यासाठी टॅप करा",
+    "JOIN": "या कार्यक्रमात सहभागी व्हा",
+    "LIKE": "आवडले",
+    "GOING": "जाणार",
+    "INTERESTED": "इच्छुक",
+    "LOGIN_TO_INTERACT": "या कार्यक्रमात सहभागी होण्यासाठी कृपया लॉगिन करा."
+  },
+  "COMMENTS": {
+    "LOGIN_TO_POST": "प्रतिक्रिया देण्यासाठी कृपया लॉगिन करा."
+  },
+  "ERROR_BOUNDARY": {
+    "TITLE": "काहीतरी चूक झाली",
+    "MESSAGE": "अनपेक्षित त्रुटी आली. कृपया पुन्हा प्रयत्न करा."
   }
 }

@@ -2,6 +2,7 @@ import React from 'react';
 import {Text, StyleSheet} from 'react-native';
 import LinearGradient from 'react-native-linear-gradient';
 import Ionicons from 'react-native-vector-icons/Ionicons';
+import {useTranslation} from 'react-i18next';
 
 /**
  * Fallback shown when a record has no image. Brand ocean gradient + a centered
@@ -12,16 +13,19 @@ import Ionicons from 'react-native-vector-icons/Ionicons';
  *   <ImagePlaceholder style={s.cardImg} icon="image-outline" iconSize={40} />
  *   <ImagePlaceholder style={s.heroImage} icon="calendar-outline" iconSize={64} showLabel />
  */
-const ImagePlaceholder = ({style, icon = 'image-outline', iconSize = 44, showLabel = false}) => (
-  <LinearGradient
-    colors={['#1B6B7B', '#0D3D4A']}
-    start={{x: 0, y: 0}}
-    end={{x: 1, y: 1}}
-    style={[styles.base, style]}>
-    <Ionicons name={icon} size={iconSize} color="rgba(255,255,255,0.55)" />
-    {showLabel ? <Text style={styles.label}>No image available</Text> : null}
-  </LinearGradient>
-);
+const ImagePlaceholder = ({style, icon = 'image-outline', iconSize = 44, showLabel = false}) => {
+  const {t} = useTranslation();
+  return (
+    <LinearGradient
+      colors={['#1B6B7B', '#0D3D4A']}
+      start={{x: 0, y: 0}}
+      end={{x: 1, y: 1}}
+      style={[styles.base, style]}>
+      <Ionicons name={icon} size={iconSize} color="rgba(255,255,255,0.55)" />
+      {showLabel ? <Text style={styles.label}>{t('LABEL.NO_IMAGE')}</Text> : null}
+    </LinearGradient>
+  );
+};
 
 const styles = StyleSheet.create({
   base: {alignItems: 'center', justifyContent: 'center', gap: 8},

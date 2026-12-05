@@ -18,6 +18,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useTranslation } from 'react-i18next';
+// mapSiteToContact is a plain mapper, not a component, so it reads the shared instance.
+import i18n from '../localization/i18n';
 import { comnPost, dataSync, getFromStorage, saveToStorage } from '../Services/Api/CommonServices';
 import STRING from '../Services/Constants/STRINGS';
 import styles from './EmergencyStyles';
@@ -57,7 +59,7 @@ const PER_PAGE = 10;
 const mapSiteToContact = (item, icon) => ({
   id: item.id,
   name: item.name,
-  meta: `${item.site?.name || 'Sindhudurg'} · ${item.categories?.[0]?.name || ''}`,
+  meta: `${item.site?.name || i18n.t('CITY.SINDHUDURG')} · ${item.categories?.[0]?.name || ''}`,
   number: item.address?.length > 0 ? item.address[item.address.length - 1].phone : '',
   icon,
   latitude: item.latitude,

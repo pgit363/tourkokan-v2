@@ -116,6 +116,9 @@ const sk = StyleSheet.create({
 const ExploreGrid = ({route, navigation, ...props}) => {
   const {t} = useTranslation();
   const insets = useSafeAreaInsets();
+  // On its tab this is a top-level page: no back arrow. Opened on its own
+  // from elsewhere in the app, it keeps one.
+  const isTabRoot = navigation.getState?.()?.type === 'tab';
   const {show: showGuestPopup, modal: guestModal} = useGuestGate(navigation);
   const {modal: connectivityModal, ensureOnline} = useConnectivityGate();
   // Live grid sizing — reacts to rotation/split-screen; more columns on tablets.
@@ -307,21 +310,24 @@ const ExploreGrid = ({route, navigation, ...props}) => {
         end={{x: 1, y: 1}}
         style={[s.header, {paddingTop: insets.top + 12}]}>
 
-        <TouchableOpacity
-          style={s.backBtn}
-          onPress={() => navigation.goBack()}
-          activeOpacity={0.8}>
-          <Ionicons name="arrow-back" size={20} color={C.white} />
-        </TouchableOpacity>
-
-        <View style={s.headerContent}>
-          <Text style={s.headerTitle}>{t('GALLERY_SCREEN.TITLE')}</Text>
-          <Text style={s.headerSubtitle}>{t('GALLERY_SCREEN.SUBTITLE')}</Text>
-          {gallery.length > 0 && (
-            <Text style={s.headerCount}>
-              {gallery.length} {t('GALLERY_SCREEN.PHOTO_COUNT')}
-            </Text>
+        <View style={s.headerRow}>
+          {!isTabRoot && (
+            <TouchableOpacity
+              style={s.backBtn}
+              onPress={() => navigation.goBack()}
+              activeOpacity={0.8}>
+              <Ionicons name="arrow-back" size={20} color={C.white} />
+            </TouchableOpacity>
           )}
+          <View style={s.headerContent}>
+            <Text style={s.headerTitle}>{t('GALLERY_SCREEN.TITLE')}</Text>
+            <Text style={s.headerSubtitle}>{t('GALLERY_SCREEN.SUBTITLE')}</Text>
+            {gallery.length > 0 && (
+              <Text style={s.headerCount}>
+                {gallery.length} {t('GALLERY_SCREEN.PHOTO_COUNT')}
+              </Text>
+            )}
+          </View>
         </View>
 
         {/* Curved bottom */}
@@ -362,8 +368,13 @@ const ExploreGrid = ({route, navigation, ...props}) => {
       ) : gallery.length === 0 ? (
         <View style={s.emptyState}>
           <Text style={s.emptyIcon}>🏞</Text>
-          <Text style={s.emptyText}>{t('GALLERY_SCREEN.EMPTY_TITLE')}</Text>
-          <Text style={s.emptySubText}>{t('GALLERY_SCREEN.EMPTY_SUB')}</Text>
+          {/* "Try a different search term" only makes sense after a search. */}
+          <Text style={s.emptyText}>
+            {searchValue ? t('GALLERY_SCREEN.EMPTY_TITLE') : t('GALLERY_SCREEN.EMPTY_NONE_TITLE')}
+          </Text>
+          <Text style={s.emptySubText}>
+            {searchValue ? t('GALLERY_SCREEN.EMPTY_SUB') : t('GALLERY_SCREEN.EMPTY_NONE_SUB')}
+          </Text>
         </View>
       ) : (
         <FlatList
@@ -431,23 +442,26 @@ const s = StyleSheet.create({
     backgroundColor: 'rgba(255,255,255,0.18)',
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 14,
+  },
+  // Same header row as Events and Categories: title left, 20pt.
+  headerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
   },
   headerContent: {
-    alignItems: 'center',
+    flex: 1,
   },
   headerTitle: {
-    fontSize: 26,
+    fontSize: 20,
     fontWeight: '700',
     color: C.white,
-    marginBottom: 4,
-    letterSpacing: 0.3,
+    letterSpacing: 0.2,
   },
   headerSubtitle: {
-    fontSize: 13,
+    fontSize: 12,
     color: C.oceanFoam,
-    opacity: 0.9,
-    marginBottom: 6,
+    marginTop: 2,
   },
   headerCount: {
     fontSize: 11,

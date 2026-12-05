@@ -268,7 +268,7 @@ const MySubmissionsScreen = ({navigation}) => {
           {/* Tap hint */}
           <View style={s.tapHint} pointerEvents="none">
             <Ionicons name="eye-outline" size={13} color="rgba(255,255,255,0.85)" />
-            <Text style={s.tapHintText}>View Details</Text>
+            <Text style={s.tapHintText}>{t('MY_SUBMISSIONS.VIEW_DETAILS')}</Text>
           </View>
         </View>
 

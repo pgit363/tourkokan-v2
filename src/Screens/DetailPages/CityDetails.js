@@ -530,7 +530,7 @@ const CityDetails = ({navigation, route, offline, ...props}) => {
                     <View style={cd.sectionHeader}>
                       <View style={cd.sectionTitleRow}>
                         <Ionicons name="images-outline" size={18} color={C2.ocean} />
-                        <Text style={cd.sectionTitle}>Photos</Text>
+                        <Text style={cd.sectionTitle}>{t('SITE_DETAIL.PHOTOS')}</Text>
                         <View style={cd.countBadge}>
                           <Text style={cd.countBadgeText}>{city.gallery.length}</Text>
                         </View>
@@ -567,7 +567,7 @@ const CityDetails = ({navigation, route, offline, ...props}) => {
                     <View style={cd.sectionHeader}>
                       <View style={cd.sectionTitleRow}>
                         <Ionicons name="star-outline" size={18} color={C2.ocean} />
-                        <Text style={cd.sectionTitle}>Reviews</Text>
+                        <Text style={cd.sectionTitle}>{t('SITE_DETAIL.REVIEWS')}</Text>
                         {commentCount > 0 && (
                           <View style={cd.countBadge}>
                             <Text style={cd.countBadgeText}>{commentCount}</Text>
@@ -577,7 +577,7 @@ const CityDetails = ({navigation, route, offline, ...props}) => {
                     </View>
                     <View style={cd.reviewCard}>
                       <View style={cd.rateActionRow}>
-                        <Text style={cd.rateActionLabel}>Rate this place</Text>
+                        <Text style={cd.rateActionLabel}>{t('SITE_DETAIL.RATE_THIS')}</Text>
                         <StarRating
                           rating={rating}
                           onChange={onStarRatingPress}
@@ -719,24 +719,22 @@ const CityDetails = ({navigation, route, offline, ...props}) => {
             </View>
 
             {/* Title & message */}
-            <Text style={guestStyles.title}>Members Only</Text>
-            <Text style={guestStyles.message}>
-              Please register or login to like, rate, and comment on places.
-            </Text>
+            <Text style={guestStyles.title}>{t('SITE_DETAIL.MEMBERS_ONLY')}</Text>
+            <Text style={guestStyles.message}>{t('SITE_DETAIL.MEMBERS_ONLY_MSG')}</Text>
 
             {/* Buttons */}
             <TouchableOpacity
               style={guestStyles.loginBtn}
               onPress={handleGuestLogin}
               activeOpacity={0.85}>
-              <Text style={guestStyles.loginBtnText}>Login / Register</Text>
+              <Text style={guestStyles.loginBtnText}>{t('SITE_DETAIL.LOGIN_REGISTER')}</Text>
             </TouchableOpacity>
 
             <TouchableOpacity
               style={guestStyles.cancelBtn}
               onPress={() => setIsGuestPopup(false)}
               activeOpacity={0.7}>
-              <Text style={guestStyles.cancelBtnText}>Continue as Guest</Text>
+              <Text style={guestStyles.cancelBtnText}>{t('SITE_DETAIL.CONTINUE_GUEST')}</Text>
             </TouchableOpacity>
           </View>
         </View>

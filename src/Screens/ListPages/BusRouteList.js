@@ -18,7 +18,7 @@ import LinearGradient from 'react-native-linear-gradient';
 import Ionicons from 'react-native-vector-icons/Ionicons';
 import {useTranslation} from 'react-i18next';
 import {comnPost, getFromStorage, saveToStorage} from '../../Services/Api/CommonServices';
-import {backPage, checkLogin, goBackHandler, navigateTo} from '../../Services/CommonMethods';
+import {backPage, checkLogin, formatClock, goBackHandler, navigateTo} from '../../Services/CommonMethods';
 import {useConnectivityGate} from '../../Components/Common/useConnectivityGate';
 import {createLogger} from '../../Services/Logger';
 import {scaleFontSizes} from '../../Services/responsive';
@@ -197,6 +197,9 @@ const BusRouteList = ({navigation}) => {
   const {modal: connectivityModal, ensureOnline} = useConnectivityGate();
 
   const [list, setList] = useState([]);
+  // The server's count of every route, not the length of what has loaded:
+  // the list pages in 30 at a time, so `list.length` said "30 routes".
+  const [total, setTotal] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isLoadingMore, setIsLoadingMore] = useState(false);
 
@@ -229,6 +232,7 @@ const BusRouteList = ({navigation}) => {
           setList(pageData);
           currentPageRef.current = paginatedData?.current_page ?? 1;
           lastPageRef.current = paginatedData?.last_page ?? null;
+          setTotal(paginatedData?.total ?? null);
           setIsLoading(false);
         }
       } catch (e) { log.warn("[caught]", e); }
@@ -272,6 +276,7 @@ const BusRouteList = ({navigation}) => {
         const pageData = res.data.data?.data || [];
         const last = res.data.data?.last_page ?? 1;
         const current = res.data.data?.current_page ?? 1;
+        setTotal(res.data.data?.total ?? null);
 
         if (loadMore) {
           const existingIds = new Set(listRef.current.map(r => r.id));
@@ -319,7 +324,7 @@ const BusRouteList = ({navigation}) => {
     const routeName = `${item?.source_place?.name || ''} → ${item?.destination_place?.name || ''}`;
     const stopsCount = item?.route_stops_count ?? item?.route_stops?.length ?? 0;
     const distance = item?.distance != null ? `${parseFloat(item.distance).toFixed(1)} km` : '—';
-    const departure = item?.start_time || '—';
+    const departure = formatClock(item?.start_time, t) || '—';
     const busType = item?.bus_type?.type || '';
 
     return (
@@ -384,9 +389,11 @@ const BusRouteList = ({navigation}) => {
             <Ionicons name="arrow-back" size={20} color="#fff" />
           </TouchableOpacity>
           <View style={s.headerTextWrap}>
-            <Text style={s.headerTitle}>Bus Routes</Text>
+            <Text style={s.headerTitle}>{t('BUS_ROUTE_SCREEN.TITLE')}</Text>
             {!isLoading && list.length > 0 && (
-              <Text style={s.headerSubtitle}>{list.length} routes available</Text>
+              <Text style={s.headerSubtitle}>
+                {total ?? list.length} {t('BUS_ROUTE_SCREEN.ROUTES_AVAILABLE')}
+              </Text>
             )}
           </View>
           <TouchableOpacity
@@ -556,7 +563,15 @@ const s = StyleSheet.create(scaleFontSizes({
       },
     }),
   },
-  cardTypeBar: {paddingHorizontal: 16, paddingVertical: 6},
+  // Rounded to the border's inner edge (card radius 18 − border 1.5). With
+  // square corners the band met the card's curve short, leaving a white
+  // sliver between it and the grey border — a second edge at each corner.
+  cardTypeBar: {
+    paddingHorizontal: 16,
+    paddingVertical: 6,
+    borderTopLeftRadius: 16.5,
+    borderTopRightRadius: 16.5,
+  },
   cardTypeBarText: {
     fontSize: 11,
     fontWeight: '700',

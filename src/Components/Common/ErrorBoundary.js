@@ -9,6 +9,8 @@
 import React from 'react';
 import {View, Text, TouchableOpacity, Image, StyleSheet} from 'react-native';
 import {createLogger} from '../../Services/Logger';
+// A class component cannot use the hook, so it reads the shared instance.
+import i18n from '../../localization/i18n';
 
 const log = createLogger('ErrorBoundary');
 
@@ -36,12 +38,10 @@ class ErrorBoundary extends React.Component {
           style={s.logo}
           resizeMode="contain"
         />
-        <Text style={s.title}>Something went wrong</Text>
-        <Text style={s.msg}>
-          An unexpected error occurred. Please try again.
-        </Text>
+        <Text style={s.title}>{i18n.t('ERROR_BOUNDARY.TITLE')}</Text>
+        <Text style={s.msg}>{i18n.t('ERROR_BOUNDARY.MESSAGE')}</Text>
         <TouchableOpacity style={s.btn} onPress={this.handleReset} activeOpacity={0.85}>
-          <Text style={s.btnText}>Try Again</Text>
+          <Text style={s.btnText}>{i18n.t('TRIP.TRY_AGAIN')}</Text>
         </TouchableOpacity>
       </View>
     );
