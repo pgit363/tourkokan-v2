@@ -6,6 +6,7 @@ import {
   StyleSheet,
   Image,
   Keyboard,
+  Platform,
 } from 'react-native';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {useResponsive} from '../../Services/responsive';
@@ -144,6 +145,11 @@ const CustomTabBar = ({state, navigation}) => {
           {height: pillH, borderRadius: pillH / 2},
           isTablet && {maxWidth: MAX_PILL_W, alignSelf: 'center'},
         ]}>
+        {/* The hairline edge, on its own view — see tb.pill. */}
+        <View
+          pointerEvents="none"
+          style={[tb.pillEdge, {borderRadius: pillH / 2}]}
+        />
         {state.routes.map((route, index) => {
           const meta = TAB_META[index];
           const isFocused = state.index === index;
@@ -224,9 +230,17 @@ const CustomTabBar = ({state, navigation}) => {
             style={[
               tb.fab,
               {width: fabSize, height: fabSize, borderRadius: fabSize / 2},
-              isFocused && tb.fabActive,
               {bottom: fabBottom},
             ]}>
+            {/* Teal foam ring, on its own view — see tb.fab. */}
+            <View
+              pointerEvents="none"
+              style={[
+                tb.fabEdge,
+                {borderRadius: fabSize / 2},
+                isFocused && tb.fabEdgeActive,
+              ]}
+            />
             {/* Trip planner badge */}
             {meta.icon(fabImg)}
             {/* Active ring */}
@@ -256,21 +270,39 @@ const tb = StyleSheet.create({
   },
 
   // Pill
+  //
+  // The shadow is iOS only. On Android, `elevation` on this pill drew a
+  // hard-edged grey rectangle under it, running to the bottom of the screen,
+  // which read as a second, square outline around the dock — changing the
+  // corner radius did not help. So on Android the pill floats on its edge
+  // alone, drawn a little stronger there to hold it apart from white cards.
+  //
+  // The edge is a child view rather than a border here: a border on the same
+  // view as a shadow is what put the square halo behind the round FAB (see
+  // tb.fab). The background is opaque so nothing behind shows through.
   pill: {
     width: '100%',
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: 'rgba(255,255,255,0.97)',
+    backgroundColor: C.white,
     paddingHorizontal: 6,
-    // Glassmorphic border
+    ...Platform.select({
+      ios: {
+        shadowColor: '#0D3D4A',
+        shadowOffset: {width: 0, height: 10},
+        shadowOpacity: 0.16,
+        shadowRadius: 24,
+      },
+      android: {},
+    }),
+  },
+  pillEdge: {
+    ...StyleSheet.absoluteFillObject,
     borderWidth: 1,
-    borderColor: 'rgba(27,107,123,0.12)',
-    // Shadow
-    shadowColor: '#0D3D4A',
-    shadowOffset: {width: 0, height: 10},
-    shadowOpacity: 0.16,
-    shadowRadius: 24,
-    elevation: 18,
+    borderColor: Platform.select({
+      ios: 'rgba(27,107,123,0.12)',
+      android: 'rgba(27,107,123,0.2)',
+    }),
   },
 
   // Empty center slot (keeps pill items evenly distributed)
@@ -301,6 +333,10 @@ const tb = StyleSheet.create({
   },
 
   // Floating FAB (center)
+  //
+  // It keeps its shadow on Android — on a circle `elevation` draws a soft,
+  // round shadow — but not a border: a border on the same view as the shadow
+  // put a square halo behind the round button. The ring is fabEdge instead.
   fab: {
     position: 'absolute',
     // bottom is passed inline (bottomPad + FAB_LIFT) so it tracks safe area insets
@@ -314,13 +350,15 @@ const tb = StyleSheet.create({
     shadowOpacity: 0.3,
     shadowRadius: 14,
     elevation: 22,
-    // Teal foam ring border
+  },
+  // The FAB's teal foam ring — a child view, for the reason given at tb.fab.
+  fabEdge: {
+    ...StyleSheet.absoluteFillObject,
     borderWidth: 3,
     borderColor: 'rgba(27,107,123,0.25)',
   },
-  fabActive: {
+  fabEdgeActive: {
     borderColor: C.oceanMid,
-    borderWidth: 3,
   },
   fabActiveRing: {
     position: 'absolute',
