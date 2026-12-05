@@ -60,6 +60,13 @@
     "LATER": "नंतर",
     "CLOSE_APP": "ॲप बंद करा"
   },
+  "TAB": {
+    "HOME": "मुखपृष्ठ",
+    "GALLERY": "गॅलरी",
+    "AI_TRIP": "AI सहल",
+    "CATEGORY": "श्रेणी",
+    "EVENTS": "कार्यक्रम"
+  },
   "SCREEN": {
     "ROOT": "Root",
     "HOME": "Home",
@@ -1344,6 +1351,12 @@
     "MAP_LOADING_PLACES": "ठिकाणे शोधत आहोत…",
     "STEP_OF": "पायरी {{step}} / {{total}}",
     "STEP1_TITLE": "कुठे आणि काय",
+    "TRIP_CARD": "किती दिवस, आणि कोण येणार?",
+    "TRIP_TYPE_LABEL": "कोण प्रवास करतंय?",
+    "STEP1_MODE_SUB": "आखणीपूर्वी तुम्हाला सगळं दिसेलच.",
+    "STEP1_MATCH_PILL": "{{count}} ठिकाणे",
+    "CONTINUE": "पुढे",
+    "OPTIONAL": "ऐच्छिक",
     "STEP1_INTERESTS_HINT": "आकडा म्हणजे आमच्याकडे असलेली ठिकाणे. सर्वांसाठी रिकामे ठेवा.",
     "STEP1_NEXT": "ठिकाणे निवडा",
     "STEP1_FOUND": "निवडण्यासाठी {{count}} ठिकाणे",

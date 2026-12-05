@@ -60,6 +60,13 @@
     "LATER": "Later",
     "CLOSE_APP": "Close App"
   },
+  "TAB": {
+    "HOME": "Home",
+    "GALLERY": "Gallery",
+    "AI_TRIP": "AI Trip",
+    "CATEGORY": "Category",
+    "EVENTS": "Events"
+  },
   "SCREEN": {
     "ROOT": "Root",
     "HOME": "Home",
@@ -1344,12 +1351,18 @@
     "MAP_LOADING_PLACES": "Finding places…",
     "STEP_OF": "Step {{step}} of {{total}}",
     "STEP1_TITLE": "Where & what",
+    "TRIP_CARD": "How long, and who's coming?",
+    "TRIP_TYPE_LABEL": "Who's travelling?",
+    "STEP1_MODE_SUB": "You'll see it before anything is made.",
+    "STEP1_MATCH_PILL": "{{count}} places",
+    "CONTINUE": "Continue",
+    "OPTIONAL": "Optional",
     "STEP1_INTERESTS_HINT": "The number is how many places we have. Leave blank for everything.",
     "STEP1_NEXT": "Pick places",
     "STEP1_FOUND": "{{count}} places to choose from",
     "STEP1_NOTHING": "Nothing matches here. Try another town or interest.",
     "SAVE_FAILED": "We could not save that. Check your connection and try again.",
-    "NOTE_LABEL": "ANYTHING ELSE?",
+    "NOTE_LABEL": "Anything else?",
     "NOTE_HINT": "Tell us anything the questions above did not cover.",
     "NOTE_PLACEHOLDER": "My father uses a walking stick. We would rather not drive after dark.",
     "MODE_LABEL": "How should we choose the places?",

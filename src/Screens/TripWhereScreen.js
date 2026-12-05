@@ -1,28 +1,31 @@
 /**
- * Step 1 — the whole brief, and how the places get chosen.
+ * Step 1 — the whole brief, asked one question at a time.
  *
  * There used to be two forms behind two buttons on the home card, asking
- * almost the same questions and differing only in what happened next. Two
- * doors to one room: whichever you picked, you could not see what the other
- * one did. They are one form now, and the difference between them is a
- * question on it — pick the places yourself, or let the model do it.
+ * almost the same questions and differing only in what happened next. They are
+ * one flow now, and the difference between them is a question on it — pick the
+ * places yourself, or let the model do it. That choice decides the length of
+ * the rest of the flow (four steps vs two), not the shape of this one.
  *
- * That choice decides the length of the flow, not its shape. Picking your own
- * runs four steps (here, pick, arrange, review); letting the model choose
- * runs two (here, review). Both review before anything is generated, because
- * generating is what spends a credit.
+ * The brief is a wizard: a card per question, a progress bar that fills, a live
+ * match count in the header, and a Back/Continue footer. One question at a time
+ * is slower than a single scroll but far less daunting on a phone, and it lets
+ * each answer have the whole screen. The furniture is BriefChrome; only this
+ * screen wears it, so steps 2–4 keep StepChrome.
  *
  * The answers are saved onto the trip rather than carried in route params or
  * Redux, because `planFromCart` reads them off the trip. That also makes the
  * flow resumable: come back tomorrow and the towns are still ticked.
  */
-import React, {useCallback, useEffect, useMemo, useState} from 'react';
+import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {
   ActivityIndicator,
+  Animated,
+  Easing,
+  KeyboardAvoidingView,
+  Platform,
   ScrollView,
   StyleSheet,
-  TextInput,
-  TouchableOpacity,
   View,
 } from 'react-native';
 import Ionicons from 'react-native-vector-icons/Ionicons';
@@ -31,14 +34,16 @@ import {useTranslation} from 'react-i18next';
 import GlobalText from '../Components/Customs/Text';
 import {C} from '../Components/Marketplace/theme';
 import {
-  Chip,
-  Choice,
-  EXPRESS_STEPS,
-  Section,
-  StepFooter,
-  StepHeader,
-  TOTAL_STEPS,
-} from '../Components/Trip/StepChrome';
+  BriefInput,
+  CardDivider,
+  ModeTiles,
+  PickChip,
+  QuestionCard,
+  StatRow,
+  Tiles,
+  WizardFooter,
+  WizardHeader,
+} from '../Components/Trip/BriefChrome';
 import STRING from '../Services/Constants/STRINGS';
 import {useTripCart, useTripForm} from '../Services/trip';
 
@@ -47,7 +52,7 @@ const QUOTE_DELAY = 450;
 
 const TripWhereScreen = ({navigation}) => {
   const {t} = useTranslation();
-  const {options, loading, quote, quoting, load, ask} = useTripForm();
+  const {options, loading, quote, load, ask} = useTripForm();
   const {cart, refresh, update} = useTripCart();
 
   const [towns, setTowns] = useState([]);
@@ -62,14 +67,10 @@ const TripWhereScreen = ({navigation}) => {
   const [youngestAge, setYoungestAge] = useState(null);
   const [tripType, setTripType] = useState(null);
   /**
-   * Anything else they want the plan to know.
-   *
-   * Deliberately NOT part of the `filters` memo below. That memo drives the
-   * quote, and the quote counts candidates from the towns, the interests and
-   * the radius — a sentence about a walking stick cannot change its answer.
-   * In the memo, every pause in typing would buy a round trip that tells the
-   * traveller nothing. It is merged in at save time instead, where it is
-   * actually read.
+   * Anything else they want the plan to know. Deliberately NOT part of the
+   * `filters` memo below — that memo drives the quote, and a sentence about a
+   * walking stick cannot change how many candidates there are. It is merged in
+   * at save time instead, where it is actually read.
    */
   const [note, setNote] = useState('');
   const [stay, setStay] = useState('suggest');
@@ -80,8 +81,7 @@ const TripWhereScreen = ({navigation}) => {
   const [arrivalAt, setArrivalAt] = useState('');
   /**
    * 'pick' walks the map and the list; 'ai' hands the choosing over. Defaults
-   * to picking, because that is the thing the extra screens exist for — the
-   * express route is the shortcut, not the main road.
+   * to picking, because that is the thing the extra screens exist for.
    */
   const [mode, setMode] = useState('pick');
   const [saving, setSaving] = useState(false);
@@ -89,6 +89,12 @@ const TripWhereScreen = ({navigation}) => {
   // Only true once the cart has been read, so the prefill below runs on real
   // answers and not on the empty cart the hook starts with.
   const [restored, setRestored] = useState(false);
+
+  // Which card is on screen, and which way the next one should slide in.
+  const [step, setStep] = useState(0);
+  const anim = useRef(new Animated.Value(1)).current;
+  const dir = useRef(1);
+  const scrollRef = useRef(null);
 
   useEffect(() => {
     load(navigation);
@@ -129,8 +135,7 @@ const TripWhereScreen = ({navigation}) => {
   const maxTowns = options?.max_towns ?? 3;
   // The backend caps the quote and the plan at ai_configs max_days, so a
   // stepper that let someone pick 14 was offering a trip the server would
-  // trim without saying so. PlanTripScreen was the only screen that read
-  // this; it has gone, and the rule came here.
+  // trim without saying so.
   const maxDays = options?.days?.max ?? 7;
   const noteMax = options?.note?.max ?? 500;
 
@@ -143,11 +148,26 @@ const TripWhereScreen = ({navigation}) => {
   );
 
   /**
-   * The words for a served age band.
-   *
-   * The server sends the numbers because they move with its own pacing
-   * threshold; the app owns the sentence they sit in, so Marathi reads as
-   * Marathi and not as an English label with Marathi digits in it.
+   * The cards, in order. The note is only a step when the server leaves the
+   * box on — an admin can set the ceiling to zero during an abuse spike, and a
+   * card that is drawn but refused on every submission is worse than no card.
+   */
+  const steps = useMemo(() => {
+    const list = ['where', 'interests', 'trip', 'stay', 'arrival'];
+    if (options?.note?.available) {
+      list.push('note');
+    }
+    list.push('mode');
+
+    return list;
+  }, [options?.note?.available]);
+  const total = steps.length;
+  const current = steps[Math.min(step, total - 1)];
+  const isLast = step >= total - 1;
+
+  /**
+   * The words for a served age band. The server sends the numbers because they
+   * move with its own pacing threshold; the app owns the sentence they sit in.
    */
   const ageLabel = useCallback(
     band => {
@@ -171,14 +191,11 @@ const TripWhereScreen = ({navigation}) => {
       days,
       stay,
       radius_km: options?.radius_km ?? 40,
-      // Who is going. Sent always, because two adults is a real answer and
-      // not a missing one — the server paces the days from it.
+      // Who is going. Sent always, because two adults is a real answer and not
+      // a missing one — the server paces the days from it.
       group: {
         adults,
         children,
-        // Only while there is a child for it to be the age of. The server
-        // ignores it either way, but sending it would leave a contradiction
-        // in the saved filters for every later screen to read back.
         ...(children > 0 && youngestAge !== null
           ? {youngest_age: youngestAge}
           : {}),
@@ -220,8 +237,7 @@ const TripWhereScreen = ({navigation}) => {
 
   /**
    * Ask what the filters would give, shortly after they stop tapping. The
-   * answer is what step 2 will show them, so it is worth knowing here that
-   * the area is thin before they walk into an empty list.
+   * answer is the match count in the header and what step 2 will show them.
    */
   useEffect(() => {
     if (towns.length === 0) {
@@ -234,47 +250,66 @@ const TripWhereScreen = ({navigation}) => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [filters]);
 
+  // The form options arrive from the server after the first render, and until
+  // they do the screen shows a spinner instead of the card.
+  const waitingForOptions = loading && !options;
+
+  // Slide the new card in whenever the step changes — and again once the card
+  // is actually mounted. Started while the spinner is up, the animation runs on
+  // a value with no view attached; the card then mounts mid-way or after it,
+  // the native animation is dropped with the unmounted node, and the value
+  // stays at 0. The card is there but fully transparent: a header, a footer
+  // and nothing between them.
+  useEffect(() => {
+    if (waitingForOptions) {
+      return undefined;
+    }
+    anim.setValue(0);
+    scrollRef.current?.scrollTo({y: 0, animated: false});
+    const a = Animated.timing(anim, {
+      toValue: 1,
+      duration: 320,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: true,
+    });
+    a.start();
+
+    return () => a.stop();
+  }, [step, anim, waitingForOptions]);
+
   const toggleTown = useCallback(
     id =>
-      setTowns(current => {
-        if (current.includes(id)) {
-          return current.filter(x => x !== id);
+      setTowns(curr => {
+        if (curr.includes(id)) {
+          return curr.filter(x => x !== id);
         }
 
         // At the cap the newest choice replaces the oldest, rather than the
         // tap doing nothing — a dead tap reads as a broken screen.
-        return current.length >= maxTowns
-          ? [...current.slice(1), id]
-          : [...current, id];
+        return curr.length >= maxTowns
+          ? [...curr.slice(1), id]
+          : [...curr, id];
       }),
     [maxTowns],
   );
 
   const toggleInterest = useCallback(
     code =>
-      setInterests(current =>
-        current.includes(code)
-          ? current.filter(x => x !== code)
-          : [...current, code],
+      setInterests(curr =>
+        curr.includes(code)
+          ? curr.filter(x => x !== code)
+          : [...curr, code],
       ),
     [],
   );
 
-  const ready = towns.length > 0;
-  const total = mode === 'ai' ? EXPRESS_STEPS : TOTAL_STEPS;
-
   const next = useCallback(async () => {
     setSaving(true);
     setSaveFailed(false);
-    // `days` goes as its own field as well as inside the filters: the
-    // planner reads the column, the prompt reads the filters, and they must
-    // not drift apart.
-    // Sent as a string and never omitted, even when empty. The server merges
-    // the filters key by key and drops nulls before merging, so a key left
-    // out — or sent as null — leaves whatever was stored last time in place,
-    // and a note the traveller had just deleted would quietly survive into
-    // the plan. An empty string replaces it; the server reads blank as "no
-    // note" everywhere downstream.
+    // `days` goes as its own field as well as inside the filters: the planner
+    // reads the column, the prompt reads the filters, and they must not drift.
+    // The note is sent even when empty: the server merges filters key by key
+    // and drops nulls, so a note just deleted would otherwise survive.
     const ok = await update(
       {days, filters: {...filters, traveller_note: note.trim()}},
       navigation,
@@ -289,31 +324,48 @@ const TripWhereScreen = ({navigation}) => {
       return;
     }
 
-    // Said out loud. Without this the save fails, the screen does not move
-    // and nothing explains why — the traveller taps a button that looks
-    // alive and gets silence, which is the one thing a footer must never do.
+    // Said out loud. Without this the save fails, the screen does not move and
+    // nothing explains why.
     setSaveFailed(true);
   }, [update, days, filters, note, mode, navigation]);
 
-  /** What the footer says about the current answers. */
-  const verdict = () => {
-    if (saveFailed) {
-      return t('TRIP.SAVE_FAILED');
+  const onBack = useCallback(() => {
+    setSaveFailed(false);
+    if (step === 0) {
+      navigation.goBack();
+      return;
     }
-    if (towns.length === 0) {
-      return t('TRIP.PICK_A_TOWN');
-    }
-    if (quoting || !quote) {
-      return t('TRIP.CHECKING');
-    }
-    if (quote.candidates > 0) {
-      return t('TRIP.STEP1_FOUND', {count: quote.candidates});
-    }
+    dir.current = -1;
+    setStep(s => s - 1);
+  }, [step, navigation]);
 
-    return t('TRIP.STEP1_NOTHING');
-  };
+  // The towns step is the only one that must be answered before moving on.
+  const stepReady = current === 'where' ? towns.length > 0 : true;
 
-  if (loading && !options) {
+  const onNext = useCallback(() => {
+    if (!stepReady || saving) {
+      return;
+    }
+    if (isLast) {
+      next();
+      return;
+    }
+    dir.current = 1;
+    setStep(s => s + 1);
+  }, [stepReady, saving, isLast, next]);
+
+  const matchLabel =
+    towns.length > 0 && quote && quote.candidates != null
+      ? t('TRIP.STEP1_MATCH_PILL', {count: quote.candidates})
+      : null;
+
+  const continueLabel = isLast
+    ? mode === 'ai'
+      ? t('TRIP.STEP1_NEXT_AI')
+      : t('TRIP.STEP1_NEXT')
+    : t('TRIP.CONTINUE');
+
+  if (waitingForOptions) {
     return (
       <View style={[s.screen, s.centered]}>
         <SystemBars style="dark" />
@@ -322,323 +374,267 @@ const TripWhereScreen = ({navigation}) => {
     );
   }
 
-  return (
-    <View style={s.screen}>
-      <SystemBars style="light" />
+  const chipRow = items => <View style={s.chips}>{items}</View>;
 
-      <StepHeader
-        step={1}
-        total={total}
-        title={t('TRIP.STEP1_TITLE')}
-        caption={t('TRIP.STEP_OF', {step: 1, total})}
-        backLabel={t('TRIP.BACK')}
-        onBack={() => navigation.goBack()}
-      />
+  const renderStep = () => {
+    switch (current) {
+      case 'where':
+        return (
+          <QuestionCard
+            icon="location-outline"
+            title={t('TRIP.WHERE_LABEL')}
+            hint={t('TRIP.WHERE_HINT', {count: maxTowns})}>
+            {chipRow(
+              (options?.towns || []).map(town => (
+                <PickChip
+                  key={town.site_id}
+                  label={town.name}
+                  on={towns.includes(town.site_id)}
+                  onPress={() => toggleTown(town.site_id)}
+                />
+              )),
+            )}
+            {(options?.towns || []).length === 0 && (
+              <GlobalText text={t('TRIP.NO_TOWNS')} style={s.hint} />
+            )}
+          </QuestionCard>
+        );
 
-      <ScrollView contentContainerStyle={s.body}>
-        <Section
-          label={t('TRIP.WHERE_LABEL')}
-          hint={t('TRIP.WHERE_HINT', {count: maxTowns})}>
-          <View style={s.chips}>
-            {(options?.towns || []).map(town => (
-              <Chip
-                key={town.site_id}
-                label={town.name}
-                on={towns.includes(town.site_id)}
-                onPress={() => toggleTown(town.site_id)}
-              />
-            ))}
-          </View>
-          {(options?.towns || []).length === 0 && (
-            <GlobalText text={t('TRIP.NO_TOWNS')} style={s.hint} />
-          )}
-        </Section>
+      case 'interests':
+        return (
+          <QuestionCard
+            icon="compass-outline"
+            title={t('TRIP.INTERESTS_LABEL')}
+            hint={t('TRIP.STEP1_INTERESTS_HINT')}
+            optional={t('TRIP.OPTIONAL')}>
+            {chipRow(
+              (options?.interests || []).map(interest => (
+                <PickChip
+                  key={interest.code}
+                  label={interest.name}
+                  meta={String(interest.places)}
+                  on={interests.includes(interest.code)}
+                  onPress={() => toggleInterest(interest.code)}
+                />
+              )),
+            )}
+          </QuestionCard>
+        );
 
-        <Section
-          label={t('TRIP.INTERESTS_LABEL')}
-          hint={t('TRIP.STEP1_INTERESTS_HINT')}>
-          <View style={s.chips}>
-            {(options?.interests || []).map(interest => (
-              <Chip
-                key={interest.code}
-                label={interest.name}
-                meta={String(interest.places)}
-                on={interests.includes(interest.code)}
-                onPress={() => toggleInterest(interest.code)}
-              />
-            ))}
-          </View>
-        </Section>
-
-        <Section label={t('TRIP.HOW_LONG_LABEL')}>
-          <View style={s.daysRow}>
-            <GlobalText
-              style={s.daysValue}
+      case 'trip':
+        return (
+          <QuestionCard
+            icon="calendar-outline"
+            title={t('TRIP.TRIP_CARD')}
+            hint={t('TRIP.WHO_HINT')}>
+            <StatRow
+              first
+              icon="calendar-outline"
               text={`${days} ${days === 1 ? t('TRIP.ONE_DAY') : t('TRIP.DAYS_WORD')}`}
+              decOff={days <= 1}
+              incOff={days >= maxDays}
+              onDec={() => setDays(d => Math.max(1, d - 1))}
+              onInc={() => setDays(d => Math.min(maxDays, d + 1))}
             />
-            <View style={s.stepper}>
-              <TouchableOpacity
-                style={s.stepBtn}
-                accessibilityRole="button"
-                accessibilityLabel="−"
-                disabled={days <= 1}
-                onPress={() => setDays(d => Math.max(1, d - 1))}>
-                <GlobalText text="−" style={s.stepTxt} />
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={s.stepBtn}
-                accessibilityRole="button"
-                accessibilityLabel="+"
-                disabled={days >= maxDays}
-                onPress={() => setDays(d => Math.min(maxDays, d + 1))}>
-                <GlobalText text="+" style={s.stepTxt} />
-              </TouchableOpacity>
-            </View>
-          </View>
-        </Section>
-
-        {/* Who is going. Placed after the length because the two together
-            are what set the pace of each day, and defaulted to two adults so
-            a traveller who ignores it is answering it correctly. */}
-        <Section label={t('TRIP.WHO_LABEL')} hint={t('TRIP.WHO_HINT')}>
-          <View style={s.daysRow}>
-            <GlobalText
-              style={s.daysValue}
+            <StatRow
+              icon="people-outline"
               text={
                 adults === 1
                   ? t('TRIP.ONE_ADULT')
                   : t('TRIP.N_ADULTS', {count: adults})
               }
+              decOff={adults <= 1}
+              incOff={adults >= 30}
+              onDec={() => setAdults(a => Math.max(1, a - 1))}
+              onInc={() => setAdults(a => Math.min(30, a + 1))}
             />
-            <View style={s.stepper}>
-              <TouchableOpacity
-                style={s.stepBtn}
-                accessibilityRole="button"
-                accessibilityLabel="−"
-                disabled={adults <= 1}
-                onPress={() => setAdults(a => Math.max(1, a - 1))}>
-                <GlobalText text="−" style={s.stepTxt} />
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={s.stepBtn}
-                accessibilityRole="button"
-                accessibilityLabel="+"
-                disabled={adults >= 30}
-                onPress={() => setAdults(a => Math.min(30, a + 1))}>
-                <GlobalText text="+" style={s.stepTxt} />
-              </TouchableOpacity>
-            </View>
-          </View>
-
-          <View style={s.daysRow}>
-            <GlobalText
-              style={s.daysValue}
+            <StatRow
+              icon="happy-outline"
               text={
                 children === 1
                   ? t('TRIP.ONE_CHILD')
                   : t('TRIP.N_CHILDREN', {count: children})
               }
+              decOff={children <= 0}
+              incOff={children >= 20}
+              onDec={() => setChildren(c => Math.max(0, c - 1))}
+              onInc={() => setChildren(c => Math.min(20, c + 1))}
             />
-            <View style={s.stepper}>
-              <TouchableOpacity
-                style={s.stepBtn}
-                accessibilityRole="button"
-                accessibilityLabel="−"
-                disabled={children <= 0}
-                onPress={() => setChildren(c => Math.max(0, c - 1))}>
-                <GlobalText text="−" style={s.stepTxt} />
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={s.stepBtn}
-                accessibilityRole="button"
-                accessibilityLabel="+"
-                disabled={children >= 20}
-                onPress={() => setChildren(c => Math.min(20, c + 1))}>
-                <GlobalText text="+" style={s.stepTxt} />
-              </TouchableOpacity>
-            </View>
-          </View>
 
-          {/* Asked only once there is a child to ask it about, and skippable
-              like the type is — tapping the chosen band clears it. The bands
-              are served because the one that changes a plan is the one
-              either side of the server's own pacing threshold, and that
-              number is editable. */}
-          {children > 0 && !!(options?.group?.ages || []).length && (
-            <>
-              <GlobalText text={t('TRIP.AGE_HINT')} style={s.subLabel} />
-              <View style={s.chips}>
-                {options.group.ages.map(band => (
-                  <Chip
-                    key={band.code}
-                    label={ageLabel(band)}
-                    on={youngestAge === band.value}
-                    onPress={() =>
-                      setYoungestAge(
-                        youngestAge === band.value ? null : band.value,
-                      )
-                    }
-                  />
-                ))}
-              </View>
-            </>
-          )}
+            {children > 0 && !!(options?.group?.ages || []).length && (
+              <>
+                <CardDivider label={t('TRIP.AGE_HINT')} />
+                {chipRow(
+                  options.group.ages.map(band => (
+                    <PickChip
+                      key={band.code}
+                      label={ageLabel(band)}
+                      on={youngestAge === band.value}
+                      onPress={() =>
+                        setYoungestAge(
+                          youngestAge === band.value ? null : band.value,
+                        )
+                      }
+                    />
+                  )),
+                )}
+              </>
+            )}
 
-          {/* Served by the backend, never shipped in the app: a type added
-              in config must not need a release to appear. */}
-          {!!(options?.group?.types || []).length && (
-            <View style={[s.chips, s.chipsSpaced]}>
-              {options.group.types.map(ty => (
-                <Chip
-                  key={ty.code}
-                  label={t(`TRIP.TYPE_${ty.code.toUpperCase()}`, ty.name)}
-                  on={tripType === ty.code}
-                  onPress={() =>
-                    setTripType(tripType === ty.code ? null : ty.code)
-                  }
+            {/* Served by the backend, never shipped in the app: a type added
+                in config must not need a release to appear. */}
+            {!!(options?.group?.types || []).length && (
+              <>
+                <CardDivider label={t('TRIP.TRIP_TYPE_LABEL')} />
+                {chipRow(
+                  options.group.types.map(ty => (
+                    <PickChip
+                      key={ty.code}
+                      label={t(`TRIP.TYPE_${ty.code.toUpperCase()}`, ty.name)}
+                      on={tripType === ty.code}
+                      onPress={() =>
+                        setTripType(tripType === ty.code ? null : ty.code)
+                      }
+                    />
+                  )),
+                )}
+              </>
+            )}
+          </QuestionCard>
+        );
+
+      case 'stay':
+        return (
+          <QuestionCard icon="moon-outline" title={t('TRIP.STAY_LABEL')}>
+            <Tiles
+              value={stay}
+              onChange={setStay}
+              options={[
+                {
+                  value: 'suggest',
+                  icon: 'bed-outline',
+                  label: t('TRIP.STAY_SUGGEST'),
+                  hint: t('TRIP.STAY_SUGGEST_HINT'),
+                },
+                {
+                  value: 'booked',
+                  icon: 'checkmark-circle-outline',
+                  label: t('TRIP.STAY_BOOKED'),
+                  hint: t('TRIP.STAY_BOOKED_HINT'),
+                },
+              ]}
+            />
+            {stay === 'booked' && (
+              <View style={s.note}>
+                <Ionicons
+                  name="information-circle-outline"
+                  size={17}
+                  color="#8A6A12"
                 />
-              ))}
-            </View>
-          )}
-        </Section>
-
-        <Section label={t('TRIP.STAY_LABEL')}>
-          <Choice
-            value={stay}
-            onChange={setStay}
-            options={[
-              {
-                value: 'suggest',
-                icon: 'bed-outline',
-                label: t('TRIP.STAY_SUGGEST'),
-                hint: t('TRIP.STAY_SUGGEST_HINT'),
-              },
-              {
-                value: 'booked',
-                icon: 'checkmark-circle-outline',
-                label: t('TRIP.STAY_BOOKED'),
-                hint: t('TRIP.STAY_BOOKED_HINT'),
-              },
-            ]}
-          />
-          {stay === 'booked' && (
-            <View style={s.note}>
-              <Ionicons
-                name="information-circle-outline"
-                size={17}
-                color="#8A6A12"
-              />
-              <GlobalText text={t('TRIP.STAY_PICK_LATER')} style={s.noteTxt} />
-            </View>
-          )}
-        </Section>
-
-        <Section label={t('TRIP.ARRIVAL_LABEL')} hint={t('TRIP.ARRIVAL_HINT')}>
-          <View style={s.chips}>
-            {(options?.arrival?.modes || []).map(m => (
-              <Chip
-                key={m.code}
-                label={m.label}
-                on={arrivalMode === m.code}
-                onPress={() => {
-                  // Changing mode invalidates the point: a railway station is
-                  // not somewhere a flight lands.
-                  setArrivalMode(cur => (cur === m.code ? null : m.code));
-                  setArrivalPoint(null);
-                }}
-              />
-            ))}
-          </View>
-
-          {arrivalMode && arrivalMode !== 'own_vehicle' ? (
-            pointsForMode.length === 0 ? (
-              <GlobalText text={t('TRIP.ARRIVAL_NO_POINTS')} style={s.hint} />
-            ) : (
-              <View style={[s.chips, s.chipsSpaced]}>
-                {pointsForMode.map(point => (
-                  <Chip
-                    key={point.site_id}
-                    label={point.name}
-                    on={arrivalPoint === point.site_id}
-                    onPress={() =>
-                      setArrivalPoint(cur =>
-                        cur === point.site_id ? null : point.site_id,
-                      )
-                    }
-                  />
-                ))}
+                <GlobalText text={t('TRIP.STAY_PICK_LATER')} style={s.noteTxt} />
               </View>
-            )
-          ) : null}
+            )}
+          </QuestionCard>
+        );
 
-          {arrivalMode ? (
-            <View style={s.timeRow}>
-              <GlobalText text={t('TRIP.ARRIVAL_AT')} style={s.timeLabel} />
-              <TextInput
-                style={s.timeInput}
-                value={arrivalAt}
-                onChangeText={setArrivalAt}
-                placeholder="13:40"
-                placeholderTextColor={C.textLight}
-                keyboardType="numbers-and-punctuation"
-                maxLength={5}
-              />
-            </View>
-          ) : null}
+      case 'arrival':
+        return (
+          <QuestionCard
+            icon="navigate-outline"
+            title={t('TRIP.ARRIVAL_LABEL')}
+            hint={t('TRIP.ARRIVAL_HINT')}
+            optional={t('TRIP.OPTIONAL')}>
+            {chipRow(
+              (options?.arrival?.modes || []).map(m => (
+                <PickChip
+                  key={m.code}
+                  label={m.label}
+                  on={arrivalMode === m.code}
+                  onPress={() => {
+                    // Changing mode invalidates the point: a railway station
+                    // is not somewhere a flight lands.
+                    setArrivalMode(cur => (cur === m.code ? null : m.code));
+                    setArrivalPoint(null);
+                  }}
+                />
+              )),
+            )}
 
-          {quote?.arrival?.onward ? (
-            <View style={s.connection}>
-              <Ionicons name="bus" size={17} color={C.oceanMid} />
-              <GlobalText
-                style={s.connectionTxt}
-                text={t('TRIP.ARRIVAL_ONWARD', {
-                  depart: quote.arrival.onward.depart,
-                  route: quote.arrival.onward.route_no,
-                  start: quote.arrival.earliest_start,
-                })}
-              />
-            </View>
-          ) : null}
+            {arrivalMode && arrivalMode !== 'own_vehicle' ? (
+              pointsForMode.length === 0 ? (
+                <GlobalText text={t('TRIP.ARRIVAL_NO_POINTS')} style={s.hint} />
+              ) : (
+                <View style={[s.chips, s.chipsSpaced]}>
+                  {pointsForMode.map(point => (
+                    <PickChip
+                      key={point.site_id}
+                      label={point.name}
+                      on={arrivalPoint === point.site_id}
+                      onPress={() =>
+                        setArrivalPoint(cur =>
+                          cur === point.site_id ? null : point.site_id,
+                        )
+                      }
+                    />
+                  ))}
+                </View>
+              )
+            ) : null}
 
-          {/* The other answer. Only the good news was shown here, so a
-              traveller landing somewhere no bus serves was told nothing at
-              all — and then wondered why the first day looked thin. */}
-          {quote?.arrival && !quote.arrival.onward && arrivalPoint ? (
-            <View style={s.note}>
-              <Ionicons
-                name="information-circle-outline"
-                size={17}
-                color="#8A6A12"
-              />
-              <GlobalText text={t('TRIP.ARRIVAL_NO_BUS')} style={s.noteTxt} />
-            </View>
-          ) : null}
-        </Section>
+            {arrivalMode ? (
+              <View style={s.timeRow}>
+                <GlobalText text={t('TRIP.ARRIVAL_AT')} style={s.timeLabel} />
+                <BriefInput
+                  style={s.timeInput}
+                  value={arrivalAt}
+                  onChangeText={setArrivalAt}
+                  placeholder="13:40"
+                  keyboardType="numbers-and-punctuation"
+                  maxLength={5}
+                />
+              </View>
+            ) : null}
 
-        {/* The last question about the trip, and the only open one. Placed
-            after everything we ask in boxes and chips, because it is for
-            whatever those could not hold — and before the mode choice,
-            which is not a question about the trip but about what happens
-            when the button is pressed.
+            {quote?.arrival?.onward ? (
+              <View style={s.conn}>
+                <Ionicons name="bus" size={17} color={C.oceanMid} />
+                <GlobalText
+                  style={s.connTxt}
+                  text={t('TRIP.ARRIVAL_ONWARD', {
+                    depart: quote.arrival.onward.depart,
+                    route: quote.arrival.onward.route_no,
+                    start: quote.arrival.earliest_start,
+                  })}
+                />
+              </View>
+            ) : null}
 
-            Hidden entirely when the server says the box is off: an admin
-            can set the ceiling to zero during an abuse spike, and a field
-            that is drawn but refused on every submission is worse than no
-            field at all. */}
-        {options?.note?.available ? (
-          <Section label={t('TRIP.NOTE_LABEL')} hint={t('TRIP.NOTE_HINT')}>
-            <TextInput
-              style={s.noteInput}
+            {quote?.arrival && !quote.arrival.onward && arrivalPoint ? (
+              <View style={s.note}>
+                <Ionicons
+                  name="information-circle-outline"
+                  size={17}
+                  color="#8A6A12"
+                />
+                <GlobalText text={t('TRIP.ARRIVAL_NO_BUS')} style={s.noteTxt} />
+              </View>
+            ) : null}
+          </QuestionCard>
+        );
+
+      case 'note':
+        return (
+          <QuestionCard
+            icon="chatbubble-ellipses-outline"
+            title={t('TRIP.NOTE_LABEL')}
+            hint={t('TRIP.NOTE_HINT')}
+            optional={t('TRIP.OPTIONAL')}>
+            <BriefInput
+              multiline
               value={note}
               onChangeText={setNote}
               placeholder={t('TRIP.NOTE_PLACEHOLDER')}
-              placeholderTextColor={C.textLight}
-              multiline
-              // Android puts multiline text in the vertical middle without
-              // this, so a one-line note floats in a four-line box.
               textAlignVertical="top"
-              // The server's own ceiling, served rather than assumed, so the
-              // input cannot accept something the save would then refuse.
               maxLength={noteMax}
             />
             {note.length > 0 && (
@@ -647,95 +643,105 @@ const TripWhereScreen = ({navigation}) => {
                 text={`${note.length} / ${noteMax}`}
               />
             )}
-          </Section>
-        ) : null}
+          </QuestionCard>
+        );
 
-        {/*
-          The question that used to be two buttons on the home card. Both
-          answers are on screen with what they do, so the extra screens are
-          something a traveller can see and choose rather than a door they
-          had to know about.
-        */}
-        <Section label={t('TRIP.MODE_LABEL')}>
-          <Choice
-            value={mode}
-            onChange={setMode}
-            options={[
-              {
-                value: 'pick',
-                icon: 'map-outline',
-                label: t('TRIP.MODE_PICK'),
-                hint: t('TRIP.MODE_PICK_HINT'),
-              },
-              {
-                value: 'ai',
-                icon: 'sparkles-outline',
-                label: t('TRIP.MODE_AI'),
-                hint: t('TRIP.MODE_AI_HINT'),
-              },
-            ]}
-          />
-        </Section>
-      </ScrollView>
+      case 'mode':
+        return (
+          <QuestionCard
+            icon="color-wand-outline"
+            title={t('TRIP.MODE_LABEL')}
+            hint={t('TRIP.STEP1_MODE_SUB')}>
+            <ModeTiles
+              value={mode}
+              onChange={setMode}
+              options={[
+                {
+                  value: 'pick',
+                  icon: 'map-outline',
+                  label: t('TRIP.MODE_PICK'),
+                  hint: t('TRIP.MODE_PICK_HINT'),
+                },
+                {
+                  value: 'ai',
+                  icon: 'sparkles',
+                  ai: true,
+                  label: t('TRIP.MODE_AI'),
+                  hint: t('TRIP.MODE_AI_HINT'),
+                },
+              ]}
+            />
+          </QuestionCard>
+        );
 
-      <StepFooter
-        label={mode === 'ai' ? t('TRIP.STEP1_NEXT_AI') : t('TRIP.STEP1_NEXT')}
-        verdict={verdict()}
-        ready={ready}
-        busy={saving}
-        onPress={next}
+      default:
+        return null;
+    }
+  };
+
+  return (
+    <View style={s.screen}>
+      <SystemBars style="light" />
+
+      <WizardHeader
+        step={step}
+        total={total}
+        counter={t('TRIP.STEP_OF', {step: step + 1, total})}
+        matchLabel={matchLabel}
       />
+
+      <KeyboardAvoidingView
+        style={s.flex}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <ScrollView
+          ref={scrollRef}
+          style={s.flex}
+          contentContainerStyle={s.stage}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}>
+          <Animated.View
+            style={{
+              opacity: anim,
+              transform: [
+                {
+                  translateY: anim.interpolate({
+                    inputRange: [0, 1],
+                    outputRange: [dir.current > 0 ? 22 : -16, 0],
+                  }),
+                },
+              ],
+            }}>
+            {renderStep()}
+          </Animated.View>
+        </ScrollView>
+
+        <WizardFooter
+          label={continueLabel}
+          ready={stepReady}
+          busy={saving}
+          error={saveFailed ? t('TRIP.SAVE_FAILED') : null}
+          onBack={onBack}
+          onPress={onNext}
+        />
+      </KeyboardAvoidingView>
     </View>
   );
 };
 
 const s = StyleSheet.create({
-  daysRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  daysValue: {fontSize: 15, fontWeight: '700', color: C.textDark},
-  stepper: {flexDirection: 'row', gap: 10},
-  stepBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: C.line,
-    backgroundColor: C.white,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  stepTxt: {fontSize: 19, fontWeight: '700', color: C.oceanMid},
+  screen: {flex: 1, backgroundColor: C.cream},
+  flex: {flex: 1},
+  centered: {alignItems: 'center', justifyContent: 'center'},
+  stage: {padding: 20, paddingBottom: 28},
 
+  chips: {flexDirection: 'row', flexWrap: 'wrap', gap: 9},
   chipsSpaced: {marginTop: 10},
-  timeRow: {flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 12},
-  timeLabel: {fontSize: 13, color: C.textMid, textAlign: 'left'},
-  timeInput: {
-    minWidth: 86,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: C.line,
-    backgroundColor: C.white,
-    color: C.textDark,
-    fontSize: 14,
-  },
-  connection: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    marginTop: 12,
-    padding: 10,
-    borderRadius: 10,
-    backgroundColor: 'rgba(27,107,123,0.08)',
-  },
+  hint: {fontSize: 12.5, color: C.textLight, marginTop: 10, textAlign: 'left'},
+
   note: {
     flexDirection: 'row',
     gap: 8,
-    marginTop: 10,
+    marginTop: 14,
     padding: 11,
     borderRadius: 12,
     backgroundColor: '#FDF6E3',
@@ -748,41 +754,27 @@ const s = StyleSheet.create({
     textAlign: 'left',
   },
 
-  connectionTxt: {flex: 1, fontSize: 12.5, color: C.textMid, textAlign: 'left'},
-
-  screen: {flex: 1, backgroundColor: C.cream},
-  centered: {alignItems: 'center', justifyContent: 'center'},
-  body: {padding: 16, paddingBottom: 8},
-  chips: {flexDirection: 'row', flexWrap: 'wrap', gap: 8},
-  subLabel: {
-    fontSize: 12.5,
-    color: C.textLight,
-    marginTop: 12,
-    marginBottom: 8,
-    textAlign: 'left',
-  },
-  noteInput: {
-    minHeight: 92,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
+  conn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginTop: 14,
+    padding: 11,
     borderRadius: 12,
-    borderWidth: 1,
-    borderColor: C.line,
-    backgroundColor: C.white,
-    color: C.textDark,
-    fontSize: 14,
-    lineHeight: 20,
-    textAlign: 'left',
+    backgroundColor: 'rgba(27,107,123,0.08)',
   },
-  // GlobalText centres by default, and a counter belongs under the corner
-  // of the box it counts.
+  connTxt: {flex: 1, fontSize: 12.5, color: C.textMid, textAlign: 'left'},
+
+  timeRow: {flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 16},
+  timeLabel: {fontSize: 13, color: C.textMid, textAlign: 'left'},
+  timeInput: {minWidth: 92},
+
   noteCount: {
-    marginTop: 6,
+    marginTop: 8,
     fontSize: 11.5,
     color: C.textLight,
     textAlign: 'right',
   },
-  hint: {fontSize: 12.5, color: C.textLight},
 });
 
 export default TripWhereScreen;

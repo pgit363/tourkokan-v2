@@ -9,6 +9,8 @@ import {
 } from 'react-native';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {useResponsive} from '../../Services/responsive';
+import {useTranslation} from 'react-i18next';
+import STRING from '../../Services/Constants/STRINGS';
 
 const C = {
   oceanDeep: '#0D3D4A',
@@ -27,8 +29,10 @@ const FAB_LIFT = 8;
 // Cap the pill width on large screens so the 5 tabs don't spread edge-to-edge.
 const MAX_PILL_W = 560;
 
-// Index 2 = MSRTC (center) — order: Home, Gallery, MSRTC, Categories, Map.
+// Index 2 = Plan Trip AI (center FAB) — order: Home, Gallery, Plan Trip, Categories, Events.
 // Each icon receives a resolved pixel `size` so the bar scales with the device.
+// Labels are translation keys, resolved with t() at render so Marathi users
+// see Marathi tab names.
 const TAB_META = [
   {
     icon: size => (
@@ -38,7 +42,7 @@ const TAB_META = [
         resizeMode="contain"
       />
     ),
-    label: 'Home',
+    labelKey: 'TAB.HOME',
   },
   {
     icon: size => (
@@ -48,18 +52,21 @@ const TAB_META = [
         resizeMode="contain"
       />
     ),
-    label: 'Gallery',
+    labelKey: 'TAB.GALLERY',
   },
   {
     isFab: true,
     icon: size => (
       <Image
-        source={require('../../Assets/Images/Bus1_png_high.png')}
+        source={require('../../Assets/Icons/tab/ai-badge.png')}
         style={{width: size, height: size}}
         resizeMode="contain"
       />
     ),
-    label: 'MSRTC',
+    labelKey: 'TAB.AI_TRIP',
+    // Center FAB launches the TourKokan AI trip planner. TripWhere is a parent
+    // stack screen, so navigate() bubbles up out of the tab navigator to reach it.
+    target: STRING.SCREEN.TRIP_WHERE,
   },
   {
     icon: size => (
@@ -69,7 +76,7 @@ const TAB_META = [
         resizeMode="contain"
       />
     ),
-    label: 'Category',
+    labelKey: 'TAB.CATEGORY',
   },
   {
     icon: size => (
@@ -79,11 +86,12 @@ const TAB_META = [
         resizeMode="contain"
       />
     ),
-    label: 'Events',
+    labelKey: 'TAB.EVENTS',
   },
 ];
 
 const CustomTabBar = ({state, navigation}) => {
+  const {t} = useTranslation();
   const insets = useSafeAreaInsets();
   const {isTablet, ms} = useResponsive();
   const bottomPad = Math.max(insets.bottom, 10);
@@ -98,6 +106,17 @@ const CustomTabBar = ({state, navigation}) => {
   const iconSize = focused =>
     isTablet ? (focused ? ms(30) : ms(26)) : focused ? 30 : 26;
   const ringSize = fabSize + 10;
+  // The center slot now shows its label under the FAB, so the FAB has to sit
+  // above that label rather than over it. Its bottom edge clears the label
+  // line plus a small gap; on a phone that lifts it 20pt, on a tablet the
+  // scaled sizes lift it proportionally. Never lower than the old FAB_LIFT.
+  const labelLine = Math.ceil(labelSize * 1.5);
+  const fabBottom =
+    bottomPad +
+    Math.max(
+      FAB_LIFT,
+      Math.round((pillH - iconWrapSize - labelLine) / 2) + labelLine + 2,
+    );
 
   useEffect(() => {
     const show = Keyboard.addListener('keyboardDidShow', () => setKeyboardShown(true));
@@ -114,7 +133,7 @@ const CustomTabBar = ({state, navigation}) => {
     <View
       style={[
         tb.outerContainer,
-        {paddingBottom: bottomPad, height: pillH + fabSize / 2 + FAB_LIFT + bottomPad},
+        {paddingBottom: bottomPad, height: Math.max(pillH + bottomPad, fabBottom + fabSize) + FAB_LIFT},
       ]}
       pointerEvents="box-none">
 
@@ -140,9 +159,22 @@ const CustomTabBar = ({state, navigation}) => {
             }
           };
 
-          // Center FAB slot — render invisible placeholder to keep pill layout even
+          // Center FAB slot — the elevated icon floats above the pill, so here we
+          // reserve its space and show the label in the bar, aligned with the others.
           if (meta?.isFab) {
-            return <View key={route.key} style={tb.fabSlot} />;
+            return (
+              <View key={route.key} style={tb.fabSlot}>
+                <View style={{width: iconWrapSize, height: iconWrapSize}} />
+                <Text
+                  style={[
+                    tb.tabLabel,
+                    {fontSize: labelSize},
+                    isFocused && tb.tabLabelActive,
+                  ]}>
+                  {meta ? t(meta.labelKey) : null}
+                </Text>
+              </View>
+            );
           }
 
           return (
@@ -160,7 +192,7 @@ const CustomTabBar = ({state, navigation}) => {
                   {fontSize: labelSize},
                   isFocused && tb.tabLabelActive,
                 ]}>
-                {meta?.label}
+                {meta ? t(meta.labelKey) : null}
               </Text>
             </TouchableOpacity>
           );
@@ -180,7 +212,7 @@ const CustomTabBar = ({state, navigation}) => {
             canPreventDefault: true,
           });
           if (!isFocused && !event.defaultPrevented) {
-            navigation.navigate(route.name);
+            navigation.navigate(meta.target || route.name);
           }
         };
 
@@ -193,9 +225,9 @@ const CustomTabBar = ({state, navigation}) => {
               tb.fab,
               {width: fabSize, height: fabSize, borderRadius: fabSize / 2},
               isFocused && tb.fabActive,
-              {bottom: bottomPad + FAB_LIFT},
+              {bottom: fabBottom},
             ]}>
-            {/* Bus icon */}
+            {/* Trip planner badge */}
             {meta.icon(fabImg)}
             {/* Active ring */}
             {isFocused && (
@@ -244,6 +276,8 @@ const tb = StyleSheet.create({
   // Empty center slot (keeps pill items evenly distributed)
   fabSlot: {
     flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 
   // Regular tab items

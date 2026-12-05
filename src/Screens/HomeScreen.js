@@ -78,7 +78,7 @@ import {useResponsive} from '../Services/responsive';
 import {UpdateContext} from '../Context/UpdateContext';
 import HotPlaces from '../Components/Sections/HotPlaces';
 import VendorCTA from '../Components/Sections/VendorCTA';
-import TripCTA from '../Components/Sections/TripCTA';
+// TripCTA retired from Home — the AI trip planner now lives in the center tab (CustomTabBar).
 import STRING from '../Services/Constants/STRINGS';
 import DIMENSIONS from '../Services/Constants/DIMENSIONS';
 
@@ -815,9 +815,32 @@ const HomeScreen = ({navigation, route, ...props}) => {
         </TouchableOpacity>
       </View>
 
-      {/* ── PLAN A TRIP ── the reason most people opened the app, so it sits
-           above the vendor banner rather than in the drawer. */}
-      <TripCTA navigation={navigation} />
+      {/* ── LOCAL BUSES ── promoted to the hero slot under search. The AI trip
+           planner moved to the center tab, so Local Buses now leads the home. */}
+      <Text style={s.sectionTitle}>{t('HOME.BUS_SECTION')}</Text>
+      <View style={s.sectionPad}>
+        <TouchableOpacity
+          activeOpacity={0.85}
+          onPress={() => ensureOnline(() => navigateTo(navigation, STRING.SCREEN.BUS_ROUTE_LIST))}
+          style={s.busCardWrap}>
+          <LinearGradient
+            colors={['rgba(196,151,42,0.9)', 'rgba(107,66,38,0.9)']}
+            start={{x: 0, y: 0}}
+            end={{x: 1, y: 1}}
+            style={[s.busCard, isTablet && {padding: 28}]}>
+            <Image
+              source={require('../Assets/Images/Bus1_png_high.png')}
+              style={[s.busIcon, isTablet && {width: 68, height: 68}]}
+              resizeMode="contain"
+            />
+            <View style={s.busInfo}>
+              <Text style={[s.busTitle, isTablet && {fontSize: 21}]}>{t('HOME.BUS_TITLE')}</Text>
+              <Text style={[s.busSubtitle, isTablet && {fontSize: 14}]}>{t('HOME.BUS_SUBTITLE')}</Text>
+            </View>
+            <Ionicons name="arrow-forward" size={isTablet ? 26 : 22} color="rgba(255,255,255,0.7)" />
+          </LinearGradient>
+        </TouchableOpacity>
+      </View>
 
       {/* ── BECOME A VENDOR CTA (M1) ── */}
       <VendorCTA navigation={navigation} roles={landingRoles} />
@@ -843,31 +866,7 @@ const HomeScreen = ({navigation, route, ...props}) => {
         />
       </View>
 
-      {/* ── BUS TIMETABLE CARD ── */}
-      <Text style={s.sectionTitle}>{t('HOME.BUS_SECTION')}</Text>
-      <View style={s.sectionPad}>
-        <TouchableOpacity
-          activeOpacity={0.85}
-          onPress={() => ensureOnline(() => navigateTo(navigation, STRING.SCREEN.BUS_ROUTE_LIST))}
-          style={s.busCardWrap}>
-          <LinearGradient
-            colors={['rgba(196,151,42,0.9)', 'rgba(107,66,38,0.9)']}
-            start={{x: 0, y: 0}}
-            end={{x: 1, y: 1}}
-            style={[s.busCard, isTablet && {padding: 28}]}>
-            <Image
-              source={require('../Assets/Images/Bus1_png_high.png')}
-              style={[s.busIcon, isTablet && {width: 68, height: 68}]}
-              resizeMode="contain"
-            />
-            <View style={s.busInfo}>
-              <Text style={[s.busTitle, isTablet && {fontSize: 21}]}>{t('HOME.BUS_TITLE')}</Text>
-              <Text style={[s.busSubtitle, isTablet && {fontSize: 14}]}>{t('HOME.BUS_SUBTITLE')}</Text>
-            </View>
-            <Ionicons name="arrow-forward" size={isTablet ? 26 : 22} color="rgba(255,255,255,0.7)" />
-          </LinearGradient>
-        </TouchableOpacity>
-      </View>
+      {/* Local Buses card now leads the home screen (promoted above, under search). */}
 
       {/* ── MID AD BANNER ── */}
       <View style={s.sectionPad}>
