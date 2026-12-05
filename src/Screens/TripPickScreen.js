@@ -502,8 +502,8 @@ const s = StyleSheet.create({
     paddingVertical: 12,
     borderRadius: 999,
     backgroundColor: C.white,
-    borderWidth: 1,
-    borderColor: 'rgba(27,107,123,0.3)',
+    // Shadow only: it floats over the map, and a border as well as the
+    // elevation ring draws a double edge on Android.
     elevation: 4,
     shadowColor: '#000',
     shadowOpacity: 0.12,

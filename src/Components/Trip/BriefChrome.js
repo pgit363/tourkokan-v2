@@ -916,11 +916,8 @@ const og = StyleSheet.create({
     borderColor: C.line,
     backgroundColor: C.white,
     padding: 14,
-    shadowColor: C.oceanDeep,
-    shadowOffset: {width: 0, height: 3},
-    shadowOpacity: 0.06,
-    shadowRadius: 8,
-    elevation: 1,
+    // Border only, no shadow: on Android `elevation` draws its own thin ring
+    // just outside the border, and the two read as a double outline.
   },
   tileOn: {borderColor: C.oceanMid, backgroundColor: 'rgba(27,107,123,0.06)'},
   icon: {
