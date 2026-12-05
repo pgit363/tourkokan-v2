@@ -25,21 +25,29 @@ import Ionicons from 'react-native-vector-icons/Ionicons';
 import {useTranslation} from 'react-i18next';
 import GlobalText from '../Components/Customs/Text';
 import {C} from '../Components/Marketplace/theme';
-import {navigateTo} from '../Services/CommonMethods';
-import {useTripPlanner} from '../Services/trip';
+import {clockParts, formatClock, navigateTo} from '../Services/CommonMethods';
+import {useResponsive} from '../Services/responsive';
+import {isShortWalk, useTripPlanner} from '../Services/trip';
 
 // ── Pieces ──────────────────────────────────────────────────────────────────
 
 /**
  * How the traveller got here, as the first row of day one.
  *
- * The bus is named only when one actually runs after they land — the server
- * resolves that from the duty sheets and sends null otherwise, and saying
- * nothing is better than implying a connection they would wait hours for.
+ * The server names the first bus that leaves after they land, or — when the
+ * day's last one has already gone — tomorrow's first, flagged `tomorrow`.
+ * That one has to say so: printed plainly, a 09:20 bus under a 10:30 arrival
+ * reads as a connection they have already missed.
  */
 const Arrival = ({arrival}) => {
   const {t} = useTranslation();
   const bus = arrival.onward;
+  const busText = bus
+    ? t(bus.tomorrow ? 'TRIP.BUS_LEG_TOMORROW' : 'TRIP.BUS_LEG', {
+        depart: formatClock(bus.depart, t),
+        route: bus.route_no,
+      })
+    : null;
 
   return (
     <View style={s.arrival}>
@@ -49,16 +57,14 @@ const Arrival = ({arrival}) => {
           style={s.arrivalTitle}
           text={
             arrival.from
-              ? t('TRIP.ARRIVE_AT_PLACE', {place: arrival.from, at: arrival.at || ''})
+              ? t('TRIP.ARRIVE_AT_PLACE', {
+                  place: arrival.from,
+                  at: formatClock(arrival.at, t) || '',
+                })
               : t('TRIP.ARRIVE_BY_ROAD')
           }
         />
-        {bus ? (
-          <GlobalText
-            style={s.arrivalBus}
-            text={t('TRIP.BUS_LEG', {depart: bus.depart, route: bus.route_no})}
-          />
-        ) : null}
+        {busText ? <GlobalText style={s.arrivalBus} text={busText} /> : null}
       </View>
     </View>
   );
@@ -67,7 +73,12 @@ const Arrival = ({arrival}) => {
 
 const Stop = ({stop, picked, onOpen}) => {
   const {t} = useTranslation();
+  const {ms} = useResponsive();
   const site = stop.site || {};
+  // "11:30" over "AM". The column is narrow on purpose, and on a tablet the
+  // font grows with the screen, so the time is kept to one line and the
+  // column grows with it rather than breaking "11:30" in two.
+  const clock = clockParts(stop.arrive, t);
 
   return (
     <TouchableOpacity
@@ -76,8 +87,15 @@ const Stop = ({stop, picked, onOpen}) => {
       activeOpacity={0.75}
       accessibilityRole="button"
       accessibilityLabel={site.name}>
-      <View style={s.time}>
-        <GlobalText text={stop.arrive || '—'} style={s.timeTxt} />
+      <View style={[s.time, {width: ms(48)}]}>
+        <GlobalText
+          text={clock ? clock.time : stop.arrive || '—'}
+          style={s.timeTxt}
+          numberOfLines={1}
+        />
+        {clock ? (
+          <GlobalText text={clock.suffix} style={s.timeSuffix} numberOfLines={1} />
+        ) : null}
       </View>
       <View style={s.rule} />
 
@@ -118,6 +136,24 @@ const Stop = ({stop, picked, onOpen}) => {
 const Leg = ({leg, onOpen}) => {
   const {t} = useTranslation();
   const bus = leg.bus && leg.bus.length ? leg.bus[0] : null;
+  const walk = isShortWalk(leg);
+
+  let text = t('TRIP.BY_ROAD', {km: leg.distance_km});
+  if (bus) {
+    text = t('TRIP.BUS_LEG', {
+      depart: formatClock(bus.depart, t),
+      route: bus.route_no,
+    });
+  } else if (walk) {
+    text = t('TRIP.SHORT_WALK');
+  }
+
+  let icon = 'car-outline';
+  if (bus) {
+    icon = 'bus-outline';
+  } else if (walk) {
+    icon = 'walk-outline';
+  }
 
   return (
     <TouchableOpacity
@@ -126,19 +162,8 @@ const Leg = ({leg, onOpen}) => {
       activeOpacity={0.75}
       accessibilityRole="button"
       accessibilityLabel={t('TRIP.TRAVEL_OPTIONS')}>
-      <Ionicons
-        name={bus ? 'bus-outline' : 'car-outline'}
-        size={16}
-        color={bus ? C.oceanMid : C.textLight}
-      />
-      <GlobalText
-        style={[s.legTxt, !!bus && s.legTxtBus]}
-        text={
-          bus
-            ? t('TRIP.BUS_LEG', {depart: bus.depart, route: bus.route_no})
-            : t('TRIP.BY_ROAD', {km: leg.distance_km})
-        }
-      />
+      <Ionicons name={icon} size={16} color={bus ? C.oceanMid : C.textLight} />
+      <GlobalText style={[s.legTxt, !!bus && s.legTxtBus]} text={text} />
       <Ionicons name="chevron-forward" size={13} color={C.textLight} />
     </TouchableOpacity>
   );
@@ -692,8 +717,10 @@ const s = StyleSheet.create({
     borderColor: C.line,
     padding: 13,
   },
-  time: {width: 44, alignItems: 'center'},
+  // Width is set inline (ms(48)) so it grows with the tablet's larger type.
+  time: {alignItems: 'center'},
   timeTxt: {fontSize: 13, fontWeight: '800', color: C.textDark},
+  timeSuffix: {fontSize: 10, fontWeight: '700', color: C.textLight},
   rule: {alignSelf: 'stretch', width: 1, backgroundColor: C.line},
   stopBody: {flex: 1, minWidth: 0},
   stopTitleRow: {

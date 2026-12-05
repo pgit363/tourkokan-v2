@@ -428,6 +428,19 @@ export const useTripPlaces = () => {
 };
 
 /**
+ * Below this a leg is drawn as a walk, not a road trip. Distances are straight
+ * lines rounded to 0.1 km, so two places next door come back as "0 km by
+ * road" — true to the decimal, and no use to anyone deciding how to get there.
+ */
+const SHORT_WALK_KM = 0.5;
+
+/** True for a leg with no bus that is close enough to walk. */
+export const isShortWalk = leg =>
+  !(leg?.bus && leg.bus.length) &&
+  leg?.distance_km != null &&
+  Number(leg.distance_km) < SHORT_WALK_KM;
+
+/**
  * A place's category names, in the reader's language.
  *
  * The payload carries `name` and `mr_name` for each category, exactly as it

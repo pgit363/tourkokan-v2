@@ -51,6 +51,7 @@ import {
   WizardHeader,
 } from '../Components/Trip/BriefChrome';
 import STRING from '../Services/Constants/STRINGS';
+import {formatClock} from '../Services/CommonMethods';
 import {useResponsive} from '../Services/responsive';
 import {useTripCart, useTripForm} from '../Services/trip';
 
@@ -737,16 +738,46 @@ const TripWhereScreen = ({navigation}) => {
               </>
             ) : null}
 
+            {/* `tomorrow` means today's last bus has already gone, so the one
+                named is tomorrow's first — and the start time is not about
+                that bus at all, so it is not offered beside it. */}
             {quote?.arrival?.onward ? (
               <View style={s.conn}>
                 <Ionicons name="bus" size={17} color={C.oceanMid} />
                 <GlobalText
                   style={s.connTxt}
-                  text={t('TRIP.ARRIVAL_ONWARD', {
-                    depart: quote.arrival.onward.depart,
-                    route: quote.arrival.onward.route_no,
-                    start: quote.arrival.earliest_start,
+                  text={
+                    quote.arrival.onward.tomorrow
+                      ? t('TRIP.ARRIVAL_ONWARD_TOMORROW', {
+                          depart: formatClock(quote.arrival.onward.depart, t),
+                          route: quote.arrival.onward.route_no,
+                        })
+                      : t('TRIP.ARRIVAL_ONWARD', {
+                          depart: formatClock(quote.arrival.onward.depart, t),
+                          route: quote.arrival.onward.route_no,
+                          start: formatClock(quote.arrival.earliest_start, t),
+                        })
+                  }
+                />
+              </View>
+            ) : null}
+
+            {/* Landing after the hour each day's plan ends leaves day one with
+                nothing in it, and the server refuses such a plan. The quote
+                says so for free; without this the traveller found out only
+                after generating, from a message about adding more places. */}
+            {quote?.arrival?.after_day_end ? (
+              <View style={s.note}>
+                <Ionicons
+                  name="information-circle-outline"
+                  size={17}
+                  color="#8A6A12"
+                />
+                <GlobalText
+                  text={t('TRIP.ARRIVAL_TOO_LATE', {
+                    end: formatClock(quote.arrival.day_ends_at, t),
                   })}
+                  style={s.noteTxt}
                 />
               </View>
             ) : null}

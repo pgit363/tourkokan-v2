@@ -26,7 +26,8 @@ import Ionicons from 'react-native-vector-icons/Ionicons';
 import {useTranslation} from 'react-i18next';
 import GlobalText from '../Components/Customs/Text';
 import {C} from '../Components/Marketplace/theme';
-import {backPage} from '../Services/CommonMethods';
+import {backPage, formatClock} from '../Services/CommonMethods';
+import {isShortWalk} from '../Services/trip';
 
 /** Minutes between two "HH:MM" strings, rolling past midnight. */
 const minutesBetween = (a, b) => {
@@ -61,7 +62,7 @@ const BusOption = ({bus, best, t}) => {
 
       <View style={s.times}>
         <View style={s.timeCol}>
-          <GlobalText text={bus.depart || '—'} style={s.time} />
+          <GlobalText text={formatClock(bus.depart, t) || '—'} style={s.time} />
         </View>
         <View style={s.timeLine}>
           <View style={s.dot} />
@@ -73,7 +74,7 @@ const BusOption = ({bus, best, t}) => {
           <View style={s.dot} />
         </View>
         <View style={[s.timeCol, {alignItems: 'flex-end'}]}>
-          <GlobalText text={bus.arrive || '—'} style={s.time} />
+          <GlobalText text={formatClock(bus.arrive, t) || '—'} style={s.time} />
         </View>
       </View>
 
@@ -99,6 +100,7 @@ const TripLegScreen = ({navigation, route}) => {
   const dayNumber = route?.params?.day;
 
   const buses = leg.bus || [];
+  const walk = isShortWalk(leg);
 
   return (
     <View style={s.root}>
@@ -134,7 +136,20 @@ const TripLegScreen = ({navigation, route}) => {
       <ScrollView
         contentContainerStyle={[s.body, {paddingBottom: insets.bottom + 28}]}
         showsVerticalScrollIndicator={false}>
-        {buses.length > 0 ? (
+        {/* Next door needs neither "no bus runs here" nor a taxi for 0 km. */}
+        {walk ? (
+          <View style={[s.card, s.roadCard]}>
+            <View style={s.roadRow}>
+              <Ionicons name="walk-outline" size={18} color={C.textMid} />
+              <View style={{flex: 1}}>
+                <GlobalText text={t('TRIP.SHORT_WALK')} style={s.roadTitle} />
+                <GlobalText text={t('TRIP.SHORT_WALK_BODY')} style={s.roadSub} />
+              </View>
+            </View>
+          </View>
+        ) : null}
+
+        {walk ? null : buses.length > 0 ? (
           <>
             <GlobalText text={t('TRIP.ST_BUS_OPTIONS')} style={s.sectionLabel} />
             {buses.map((bus, i) => (
@@ -150,8 +165,9 @@ const TripLegScreen = ({navigation, route}) => {
           </View>
         )}
 
-        {/* Always offered: it is the fallback when no bus runs, and the
-            alternative when the only bus is hours away. */}
+        {/* Offered whenever it is not a walk: it is the fallback when no bus
+            runs, and the alternative when the only bus is hours away. */}
+        {walk ? null : (
         <View style={[s.card, s.roadCard]}>
           <View style={s.roadRow}>
             <Ionicons name="car-outline" size={18} color={C.textMid} />
@@ -168,6 +184,7 @@ const TripLegScreen = ({navigation, route}) => {
             </View>
           </View>
         </View>
+        )}
       </ScrollView>
     </View>
   );

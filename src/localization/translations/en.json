@@ -1454,7 +1454,12 @@
     "STEP4_FREE_TITLE": "This plan is free",
     "STEP4_FREE_BODY": "Nothing is charged, now or later. If the plan fails you keep your free plans.",
     "STEP4_NEXT": "Make my plan",
-    "PLANS_LEFT_one": "{{count}} free plan left"
+    "PLANS_LEFT_one": "{{count}} free plan left",
+    "ARRIVAL_ONWARD_TOMORROW": "No ST bus leaves after you land. The next is {{route}} at {{depart}} tomorrow.",
+    "BUS_LEG_TOMORROW": "Next ST bus tomorrow, {{depart}} · {{route}}",
+    "ARRIVAL_TOO_LATE": "That is after {{end}}, when each day's plan ends, so there is nothing to plan on day 1. Pick an earlier time, or clear it.",
+    "SHORT_WALK": "A short walk",
+    "SHORT_WALK_BODY": "These two are close enough to walk between."
   },
   "EVENT_FORM": {
     "SELECT_TALUKA_TITLE": "Select Taluka",

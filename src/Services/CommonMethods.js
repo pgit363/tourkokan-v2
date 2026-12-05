@@ -120,16 +120,28 @@ export const isPlaceholderLocation = (lat, lng) =>
  * Anything that is not a time comes back unchanged rather than as "NaN".
  */
 export const formatClock = (value, t) => {
+  const parts = clockParts(value, t);
+  return parts ? `${parts.time} ${parts.suffix}` : value;
+};
+
+/**
+ * formatClock in two halves — "11:30" and "PM" — for a narrow column that
+ * stacks them rather than wrapping "11:30 PM" mid-number. Null when the value
+ * is not a time.
+ */
+export const clockParts = (value, t) => {
   const m = /^(\d{1,2}):(\d{2})/.exec(String(value ?? '').trim());
   if (!m) {
-    return value;
+    return null;
   }
   const h = Number(m[1]);
   if (h > 23) {
-    return value;
+    return null;
   }
-  const suffix = t ? t(h < 12 ? 'TRIP.TIME_AM' : 'TRIP.TIME_PM') : h < 12 ? 'AM' : 'PM';
-  return `${((h + 11) % 12) + 1}:${m[2]} ${suffix}`;
+  return {
+    time: `${((h + 11) % 12) + 1}:${m[2]}`,
+    suffix: t ? t(h < 12 ? 'TRIP.TIME_AM' : 'TRIP.TIME_PM') : h < 12 ? 'AM' : 'PM',
+  };
 };
 
 export const showAlert = (title, message, type = 'info', buttons = null) => {

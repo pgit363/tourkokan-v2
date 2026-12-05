@@ -20,7 +20,7 @@ import {useTranslation} from 'react-i18next';
 import {categoryNames} from '../Services/trip';
 import GlobalText from '../Components/Customs/Text';
 import {C} from '../Components/Marketplace/theme';
-import {backPage} from '../Services/CommonMethods';
+import {backPage, formatClock} from '../Services/CommonMethods';
 
 const digits = v => String(v || '').replace(/[^0-9]/g, '');
 
@@ -38,7 +38,7 @@ const ContactRow = ({stop, t}) => {
           text={
             has
               ? categoryNames(site).join(' · ') ||
-                stop.arrive ||
+                formatClock(stop.arrive, t) ||
                 ''
               : t('TRIP.NO_CONTACT')
           }

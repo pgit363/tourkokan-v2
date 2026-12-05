@@ -24,7 +24,7 @@ import {useTranslation} from 'react-i18next';
 import {categoryNames} from '../Services/trip';
 import GlobalText from '../Components/Customs/Text';
 import {C} from '../Components/Marketplace/theme';
-import {backPage} from '../Services/CommonMethods';
+import {backPage, formatClock} from '../Services/CommonMethods';
 
 /** A phone row only renders when there is a real number on the row. */
 const ActionBtn = ({icon, label, tint, onPress}) => (
@@ -45,7 +45,7 @@ const TripStopDetailScreen = ({navigation, route}) => {
   const categories = categoryNames(site);
   const when = [
     dayNumber ? t('TRIP.DAY_N', {n: dayNumber}) : null,
-    stop.arrive || null,
+    formatClock(stop.arrive, t) || null,
   ]
     .filter(Boolean)
     .join(' · ');
