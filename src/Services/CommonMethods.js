@@ -99,6 +99,18 @@ export const exitApp = () => {
   }
 };
 
+/**
+ * The fixed point onboarding stored instead of reading the GPS, from April
+ * 2026 until it was fixed (17.985222, 48.6658998 — the Yemen–Saudi border).
+ * Installs that onboarded in that window still hold it; it is never a real
+ * location and must not be sent anywhere as one. The server refuses it too.
+ */
+export const isPlaceholderLocation = (lat, lng) =>
+  lat != null &&
+  lng != null &&
+  Math.abs(Number(lat) - 17.985222) < 0.001 &&
+  Math.abs(Number(lng) - 48.6658998) < 0.001;
+
 export const showAlert = (title, message, type = 'info', buttons = null) => {
   showThemedAlert(title, message, type, buttons);
 };

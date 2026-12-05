@@ -8,7 +8,9 @@ import {
   TextInput,
   StyleSheet,
   Platform,
+  PermissionsAndroid,
 } from 'react-native';
+import Geolocation from '@react-native-community/geolocation';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {useResponsive} from '../Services/responsive';
 import AppIntroSlider from 'react-native-app-intro-slider';
@@ -99,19 +101,18 @@ const OnboardingScreen = ({onComplete}) => {
     };
   }, []);
 
+  // Location is optional. It used to be required, which never mattered while
+  // onboarding stored a fixed point instead of reading the GPS; now that it
+  // asks the phone, someone who declines the permission or has no fix indoors
+  // must still be able to finish onboarding and use the app.
   const checkValidation = async index => {
-    if ((!latitude || !longitude) && index >= 3) {
-      showAlert('', STRING.ALERT.SHARE_LOCATION, 'warning');
-      setCurrentIndex(2);
-      if (sliderRef.current) sliderRef.current.goToSlide(2);
-      return;
-    } else if (!textValues[4] && index >= 4) {
+    if (!textValues[4] && index >= 4) {
       showAlert('', STRING.ALERT.TNC, 'warning');
       setCurrentIndex(3);
       if (sliderRef.current) sliderRef.current.goToSlide(3);
       return;
     } else {
-      if (latitude && longitude && textValues[4]) {
+      if (textValues[4]) {
         onComplete();
       }
     }
@@ -123,14 +124,6 @@ const OnboardingScreen = ({onComplete}) => {
         showAlert('', STRING.ALERT.TNC, 'warning');
         return;
       }
-      if (!latitude || !longitude) {
-        showAlert('', STRING.ALERT.SHARE_LOCATION, 'warning');
-        return;
-      }
-    }
-    if (currentIndex === 2 && (!latitude || !longitude)) {
-      showAlert('', STRING.ALERT.SHARE_LOCATION, 'warning');
-      return;
     }
     if (currentIndex < slides.length - 1) {
       setCurrentIndex(currentIndex + 1);
@@ -186,12 +179,37 @@ const OnboardingScreen = ({onComplete}) => {
     }
   };
 
+  /**
+   * Ask the phone where it is.
+   *
+   * This used to set a fixed point (17.985222, 48.6658998 — the Yemen–Saudi
+   * border) without asking the phone at all, so every install stored the same
+   * wrong location and sent it at sign-in. It now asks for the permission on
+   * Android and reads a real fix. A coarse, recent one is plenty: this only
+   * seeds the traveller's profile address, and waiting for a precise fix
+   * indoors is how onboarding stalls.
+   */
   const getOneTimeLocation = async () => {
     try {
-      const currentLatitude = 17.985222;
-      const currentLongitude = 48.6658998;
-      setCurrentLatitude(currentLatitude);
-      setCurrentLongitude(currentLongitude);
+      if (Platform.OS === 'android') {
+        const granted = await PermissionsAndroid.request(
+          PermissionsAndroid.PERMISSIONS.ACCESS_FINE_LOCATION,
+        );
+        if (granted !== PermissionsAndroid.RESULTS.GRANTED) {
+          throw new Error('location permission not granted');
+        }
+      }
+
+      const position = await new Promise((resolve, reject) =>
+        Geolocation.getCurrentPosition(resolve, reject, {
+          enableHighAccuracy: false,
+          timeout: 20000,
+          maximumAge: 60000,
+        }),
+      );
+
+      setCurrentLatitude(position.coords.latitude);
+      setCurrentLongitude(position.coords.longitude);
       setLocationStatus(STRING.ALERT.LOC_ENABLE);
       setButtonColor('#28a745');
       setIsLoading(false);
@@ -201,7 +219,7 @@ const OnboardingScreen = ({onComplete}) => {
       setButtonColor(COLOR.red);
       setIsLoading(false);
       setIsButtonDisabled(false);
-      log.error('Error fetching location:', error);
+      log.warn('Location not captured during onboarding:', error?.message);
     }
   };
 

@@ -173,6 +173,15 @@ const Profile = ({navigation, ...props}) => {
       } else {
         props.setLoader(false);
       }
+
+      // Opened from the profile's "Set my location": start Auto Detect, but
+      // only now. Both loads above write the saved (empty) location into the
+      // form, and a detection started earlier would be overwritten by them.
+      // Cleared so coming back to this screen does not detect again.
+      if (props.route?.params?.autoDetect) {
+        navigation.setParams({autoDetect: false});
+        detectLocation();
+      }
     };
 
     load();

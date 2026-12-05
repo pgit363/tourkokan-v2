@@ -27,7 +27,12 @@ import {
 import Loader from '../../Components/Customs/Loader';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import COLOR from '../../Services/Constants/COLORS';
-import {navigateTo, afterModalDismissed, resetToHome} from '../../Services/CommonMethods';
+import {
+  navigateTo,
+  afterModalDismissed,
+  resetToHome,
+  isPlaceholderLocation,
+} from '../../Services/CommonMethods';
 import GlobalText from '../../Components/Customs/Text';
 import AnimatedTagline from '../../Components/Common/AnimatedTagline';
 // import SQLite from 'react-native-sqlite-storage';
@@ -92,6 +97,17 @@ const Email = ({navigation, route, ...props}) => {
 
       let lat = await getFromStorage(t('STORAGE.CURRENT_LATITUDE'));
       let long = await getFromStorage(t('STORAGE.CURRENT_LONGITUDE'));
+      // An install that onboarded before the GPS fix holds the old fixed
+      // point. Drop it rather than send it, and forget it so it is not tried
+      // again; the profile's "Set my location" gets the real one.
+      if (isPlaceholderLocation(lat, long)) {
+        lat = null;
+        long = null;
+        await AsyncStorage.multiRemove([
+          t('STORAGE.CURRENT_LATITUDE'),
+          t('STORAGE.CURRENT_LONGITUDE'),
+        ]);
+      }
       let referral_code = await getFromStorage(t('STORAGE.REFERRAL_CODE'));
 
       // NO app loader while Google's sheet is up. The shared Loader is a

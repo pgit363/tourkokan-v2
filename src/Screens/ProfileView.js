@@ -457,6 +457,16 @@ const ProfileView = ({navigation, ...props}) => {
     navigation.navigate(STRING.SCREEN.PROFILE);
   };
 
+  // The empty map's way forward: open the edit screen with Auto Detect already
+  // running, rather than a message that only says something is missing.
+  const handleSetLocation = async () => {
+    if (await isGuestUser()) {
+      setIsGuestPopup(true);
+      return;
+    }
+    navigation.navigate(STRING.SCREEN.PROFILE, {autoDetect: true});
+  };
+
   // ── Derived ───────────────────────────────────────────────────────────────────
   const completion = calcCompletion(profile);
   const personalInfoComplete = !!(profile.gender && profile.dob);
@@ -533,6 +543,16 @@ const ProfileView = ({navigation, ...props}) => {
                   <Text style={s.mapBgText}>
                     {t('PROFILE_SCREEN.NO_LOCATION_SET')}
                   </Text>
+                  <TouchableOpacity
+                    style={s.setLocationBtn}
+                    onPress={handleSetLocation}
+                    activeOpacity={0.85}
+                    accessibilityRole="button">
+                    <Ionicons name="navigate" size={15} color={C.oceanDeep} />
+                    <Text style={s.setLocationTxt}>
+                      {t('PROFILE_SCREEN.SET_LOCATION')}
+                    </Text>
+                  </TouchableOpacity>
                 </View>
               )
             ) : (
@@ -1036,6 +1056,21 @@ const s = StyleSheet.create(scaleFontSizes({
     color: 'rgba(255,255,255,0.75)',
     fontSize: 13,
     marginTop: 8,
+  },
+  setLocationBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginTop: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 9,
+    borderRadius: 999,
+    backgroundColor: C.white,
+  },
+  setLocationTxt: {
+    color: C.oceanDeep,
+    fontSize: 13.5,
+    fontWeight: '700',
   },
   mapSkeletonBg: {
     flex: 1,
