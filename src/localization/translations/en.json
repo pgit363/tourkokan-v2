@@ -1463,7 +1463,10 @@
     "STAY_CHIP": "STAY",
     "STAY_NOTE": "Where you sleep tonight.",
     "NOTICE_NO_STAY": "You asked us to suggest a stay, but we have none listed near your towns yet. Book one yourself, or add one to your trip from its page.",
-    "ARRIVE_AT_PLACE_NO_TIME": "You arrive at {{place}}"
+    "ARRIVE_AT_PLACE_NO_TIME": "You arrive at {{place}}",
+    "TRIP_DAYS": "{{count}} days",
+    "TRIP_DAYS_one": "{{count}} day",
+    "STOPS_COUNT_one": "{{count}} stop"
   },
   "EVENT_FORM": {
     "SELECT_TALUKA_TITLE": "Select Taluka",

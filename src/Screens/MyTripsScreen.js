@@ -28,13 +28,21 @@ import LinearGradient from 'react-native-linear-gradient';
 import Ionicons from 'react-native-vector-icons/Ionicons';
 import {useTranslation} from 'react-i18next';
 import {useFocusEffect} from '@react-navigation/native';
+import {AWS_URL} from '@env';
 import GlobalText from '../Components/Customs/Text';
+import CachedImage from '../Components/Customs/CachedImage';
+import CategoryArt from '../Components/Common/CategoryArt';
 import {C} from '../Components/Marketplace/theme';
 import {myTrips, getSavedTrip} from '../Services/Api/TripServices';
 import {backPage, navigateTo} from '../Services/CommonMethods';
 import {createLogger} from '../Services/Logger';
+import {useResponsive} from '../Services/responsive';
 
 const log = createLogger('MyTrips');
+
+// The list's side padding and the gap between the two columns on a tablet.
+const LIST_PAD = 16;
+const GRID_GAP = 12;
 
 /**
  * "Made yesterday" rather than a date.
@@ -56,51 +64,184 @@ const madeWhen = (iso, t) => {
   return then.toLocaleDateString();
 };
 
-const TripRow = ({trip, onOpen, opening, t}) => (
-  <TouchableOpacity
-    style={s.card}
-    onPress={() => onOpen(trip)}
-    activeOpacity={0.85}
-    disabled={opening}>
-    <View style={s.cardTop}>
-      <View style={s.cardTitleWrap}>
-        <GlobalText text={trip.title} style={s.cardTitle} numberOfLines={2} />
-      </View>
-      {/* Stored on the device by the itinerary screen, so it opens on the road. */}
-      <View style={s.offlineChip}>
-        <Ionicons name="cloud-done-outline" size={11} color={C.forestMid} />
-        <GlobalText text={t('TRIP.OFFLINE_BADGE')} style={s.offlineChipText} />
-      </View>
-    </View>
+/** A place's main image, else its first gallery photo — as the lists pick. */
+const photoOf = place => {
+  if (place?.image) {
+    return `${AWS_URL}${place.image}`;
+  }
+  const path = place?.gallery?.[0]?.path;
+  return path ? `${AWS_URL}${path}` : null;
+};
 
-    <GlobalText
-      style={s.cardMeta}
-      numberOfLines={1}
-      // Joined with a middot, NOT a comma: real site names contain commas
-      // ("Shri Dev Rameshwar Temple, Rameshwar Wadi"), so a comma join turns
-      // three places into what reads as five.
-      text={[
-        t('TRIP.STOPS_COUNT', {count: trip.stop_count}),
-        ...(trip.stop_names || []),
-      ]
-        .filter(Boolean)
-        .join(' · ')}
-    />
+/**
+ * One place in the mosaic: its photo, or its category's art when it has none
+ * — the same stand-in the stop cards inside the trip use, so a trip looks the
+ * same from the outside as it does once opened.
+ */
+const Tile = ({place, style}) => {
+  const uri = photoOf(place);
 
-    <View style={s.cardFoot}>
-      <GlobalText text={madeWhen(trip.created_at, t)} style={s.cardWhen} />
-      {opening ? (
-        <ActivityIndicator size="small" color={C.oceanMid} />
+  let icon;
+  if (!place) {
+    icon = 'map-outline';
+  } else if (place.custom) {
+    icon = 'map-marker';
+  }
+
+  return (
+    <View style={[s.tile, style]}>
+      {uri ? (
+        <CachedImage
+          source={{uri}}
+          style={StyleSheet.absoluteFill}
+          resizeMode="cover"
+        />
       ) : (
-        <Ionicons name="chevron-forward" size={16} color={C.oceanMid} />
+        <CategoryArt
+          categories={place?.categories}
+          iconName={icon}
+          style={StyleSheet.absoluteFill}
+        />
       )}
     </View>
-  </TouchableOpacity>
+  );
+};
+
+/**
+ * The trip as a picture: its first places, laid out like an album cover. One
+ * fills it, two split it, three are one large and two small. A server that
+ * sends no preview yet gets a single map tile rather than a blank.
+ */
+const Mosaic = ({preview, width, height}) => {
+  const places = (preview || []).slice(0, 3);
+  const box = [s.mosaic, {width, height}];
+
+  if (places.length <= 1) {
+    return (
+      <View style={box}>
+        <Tile place={places[0]} style={s.fill} />
+      </View>
+    );
+  }
+
+  if (places.length === 2) {
+    return (
+      <View style={[box, s.mosaicRow]}>
+        <Tile place={places[0]} style={s.fill} />
+        <Tile place={places[1]} style={s.fill} />
+      </View>
+    );
+  }
+
+  return (
+    <View style={[box, s.mosaicRow]}>
+      <Tile place={places[0]} style={s.mosaicBig} />
+      <View style={s.mosaicCol}>
+        <Tile place={places[1]} style={s.fill} />
+        <Tile place={places[2]} style={s.fill} />
+      </View>
+    </View>
+  );
+};
+
+const Chip = ({icon, text}) => (
+  <View style={s.chip}>
+    <Ionicons name={icon} size={12} color={C.oceanMid} />
+    <GlobalText text={text} style={s.chipText} />
+  </View>
 );
 
+const TripCard = ({trip, onOpen, opening, t, lang, width}) => {
+  const {ms} = useResponsive();
+  const mr = lang === 'mr';
+  const pick = x => (mr && x?.mr_name) || x?.name;
+
+  const towns = (trip.towns || []).map(pick).filter(Boolean);
+  // The preview's names follow the reader's language; an older server sends
+  // only the English stop names.
+  const places = (
+    trip.preview?.length ? trip.preview.map(pick) : trip.stop_names || []
+  ).filter(Boolean);
+
+  return (
+    <TouchableOpacity
+      style={[s.card, width ? {width} : null]}
+      onPress={() => onOpen(trip)}
+      activeOpacity={0.85}
+      disabled={opening}
+      accessibilityRole="button"
+      accessibilityLabel={trip.title}>
+      <View style={s.cardBody}>
+        <Mosaic preview={trip.preview} width={ms(112)} height={ms(108)} />
+
+        <View style={s.cardInfo}>
+          <GlobalText text={trip.title} style={s.cardTitle} numberOfLines={2} />
+
+          <View style={s.chips}>
+            {trip.days > 0 && (
+              <Chip
+                icon="calendar-outline"
+                text={t('TRIP.TRIP_DAYS', {count: trip.days})}
+              />
+            )}
+            <Chip
+              icon="flag-outline"
+              text={t('TRIP.STOPS_COUNT', {count: trip.stop_count})}
+            />
+          </View>
+
+          {towns.length > 0 && (
+            <View style={s.townRow}>
+              <Ionicons name="location-outline" size={13} color={C.textMid} />
+              <GlobalText
+                text={towns.join(' · ')}
+                style={s.towns}
+                numberOfLines={1}
+              />
+            </View>
+          )}
+
+          {/* Joined with a middot, NOT a comma: real site names contain
+              commas ("Shri Dev Rameshwar Temple, Rameshwar Wadi"), so a comma
+              join turns three places into what reads as five. */}
+          {places.length > 0 && (
+            <GlobalText
+              text={places.join(' · ')}
+              style={s.places}
+              numberOfLines={1}
+            />
+          )}
+        </View>
+
+        <View style={s.chevron}>
+          {opening ? (
+            <ActivityIndicator size="small" color={C.oceanMid} />
+          ) : (
+            <Ionicons name="chevron-forward" size={18} color={C.oceanMid} />
+          )}
+        </View>
+      </View>
+
+      <View style={s.cardFoot}>
+        <GlobalText text={madeWhen(trip.created_at, t)} style={s.cardWhen} />
+        {/* Stored on the device by the itinerary screen, so it opens on the road. */}
+        <View style={s.offline}>
+          <Ionicons name="cloud-done-outline" size={13} color={C.forestMid} />
+          <GlobalText text={t('TRIP.OFFLINE_BADGE')} style={s.offlineText} />
+        </View>
+      </View>
+    </TouchableOpacity>
+  );
+};
+
 const MyTripsScreen = ({navigation}) => {
-  const {t} = useTranslation();
+  const {t, i18n} = useTranslation();
   const insets = useSafeAreaInsets();
+  const {isTablet, width} = useResponsive();
+  // Two cards a row on a tablet: one card stretched across 800dp is mostly
+  // white space. Sized from the window, so an odd last card keeps its width.
+  const columns = isTablet ? 2 : 1;
+  const cardWidth = isTablet ? (width - LIST_PAD * 2 - GRID_GAP) / 2 : null;
 
   const [trips, setTrips] = useState([]);
   const [credits, setCredits] = useState(null);
@@ -200,14 +341,21 @@ const MyTripsScreen = ({navigation}) => {
         </View>
       ) : (
         <FlatList
+          // A new key when the column count changes: FlatList cannot change
+          // numColumns on a mounted list.
+          key={`cols-${columns}`}
           data={trips}
+          numColumns={columns}
+          columnWrapperStyle={columns > 1 ? s.gridRow : undefined}
           keyExtractor={item => String(item.id)}
           renderItem={({item}) => (
-            <TripRow
+            <TripCard
               trip={item}
               onOpen={open}
               opening={openingId === item.id}
               t={t}
+              lang={i18n.language}
+              width={cardWidth}
             />
           )}
           contentContainerStyle={[
@@ -303,48 +451,68 @@ const s = StyleSheet.create({
     borderTopRightRadius: 24,
   },
 
-  listContent: {paddingHorizontal: 16, paddingTop: 14},
+  listContent: {paddingHorizontal: LIST_PAD, paddingTop: 14},
   listEmpty: {flexGrow: 1, justifyContent: 'center'},
+  gridRow: {gap: GRID_GAP},
 
   card: {
     backgroundColor: C.white,
-    borderRadius: 16,
+    borderRadius: 18,
     borderWidth: 1,
     borderColor: C.glassBorder,
-    padding: 14,
+    padding: 12,
     marginBottom: 12,
   },
-  cardTop: {flexDirection: 'row', alignItems: 'flex-start', gap: 10},
-  cardTitleWrap: {flex: 1},
+  cardBody: {flexDirection: 'row', alignItems: 'center', gap: 12},
+
+  mosaic: {
+    borderRadius: 14,
+    overflow: 'hidden',
+    backgroundColor: C.cream,
+    flexShrink: 0,
+  },
+  mosaicRow: {flexDirection: 'row', gap: 2},
+  mosaicCol: {flex: 1, gap: 2},
+  mosaicBig: {flex: 1.5},
+  tile: {overflow: 'hidden', backgroundColor: C.cream},
+  fill: {flex: 1},
+
+  cardInfo: {flex: 1, minWidth: 0, gap: 6},
   cardTitle: {
     fontSize: 16,
-    fontWeight: '700',
+    fontWeight: '800',
     color: C.textDark,
     lineHeight: 21,
     textAlign: 'left',
   },
-  offlineChip: {
+  chips: {flexDirection: 'row', flexWrap: 'wrap', gap: 6},
+  chip: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: 999,
-    backgroundColor: 'rgba(46,92,58,0.10)',
-    flexShrink: 0,
+    backgroundColor: 'rgba(27,107,123,0.08)',
   },
-  offlineChipText: {fontSize: 10, fontWeight: '700', color: C.forestMid},
-  cardMeta: {fontSize: 12.5, color: C.textMid, marginTop: 7, textAlign: 'left'},
+  chipText: {fontSize: 11.5, fontWeight: '700', color: C.oceanMid},
+  townRow: {flexDirection: 'row', alignItems: 'center', gap: 4},
+  towns: {flex: 1, fontSize: 12.5, fontWeight: '600', color: C.textMid, textAlign: 'left'},
+  places: {fontSize: 12, color: C.textLight, textAlign: 'left'},
+  chevron: {width: 22, alignItems: 'center'},
+
   cardFoot: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginTop: 11,
-    paddingTop: 10,
+    marginTop: 10,
+    paddingTop: 9,
     borderTopWidth: 1,
     borderTopColor: C.line,
   },
   cardWhen: {fontSize: 11.5, color: C.textLight},
+  offline: {flexDirection: 'row', alignItems: 'center', gap: 4},
+  offlineText: {fontSize: 11, fontWeight: '700', color: C.forestMid},
 
   empty: {alignItems: 'center', paddingHorizontal: 34},
   emptyIcon: {
