@@ -1007,7 +1007,7 @@
     "GROUP_EXPERIENCES": "अनुभव",
     "GROUP_SHOP": "खरेदी",
     "GROUP_SERVICES": "सेवा",
-    "NO_PRODUCTS": "कोणतीही उत्पादने मिळाली नाहीत",
+    "NO_PRODUCTS": "इथे अजून काहीही नोंदलेले नाही",
     "LOCAL_BUSINESSES": "स्थानिक व्यवसाय",
     "OUTLETS": "आउटलेट्स",
     "LISTINGS": "नोंदी",
@@ -1150,7 +1150,8 @@
     "SOLD_BY": "विक्रेता",
     "STOCK": "स्टॉक",
     "MORE_FROM": "या व्यवसायाकडून आणखी",
-    "IN_STOCK": "उपलब्ध"
+    "IN_STOCK": "उपलब्ध",
+    "NO_MATCH": "“{{query}}” शी जुळणारे काहीही नाही"
   },
   "REPORT_CONTEXT": {
     "ROUTE": "मार्ग",

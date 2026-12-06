@@ -255,7 +255,15 @@ const BrowseScreen = ({navigation}) => {
           ListEmptyComponent={
             <View style={s.empty}>
               <Text style={s.emptyIcon}>🔍</Text>
-              <Text style={s.emptyTxt}>{t('MARKETPLACE.NO_PRODUCTS')}</Text>
+              {/* The traveller's words, not the seller's: "products" is what
+                  a vendor lists, not what someone looking for a room sees. A
+                  search that found nothing says so, rather than reading like
+                  an empty tab. */}
+              <Text style={s.emptyTxt}>
+                {search.trim()
+                  ? t('MARKETPLACE.NO_MATCH', {query: search.trim()})
+                  : t('MARKETPLACE.NO_PRODUCTS')}
+              </Text>
             </View>
           }
         />

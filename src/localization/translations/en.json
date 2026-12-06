@@ -1007,7 +1007,7 @@
     "GROUP_EXPERIENCES": "Experiences",
     "GROUP_SHOP": "Shop",
     "GROUP_SERVICES": "Services",
-    "NO_PRODUCTS": "No products found",
+    "NO_PRODUCTS": "Nothing listed here yet",
     "LOCAL_BUSINESSES": "Local businesses",
     "OUTLETS": "Outlets",
     "LISTINGS": "Listings",
@@ -1150,7 +1150,8 @@
     "SOLD_BY": "Sold by",
     "STOCK": "Stock",
     "MORE_FROM": "More from this business",
-    "IN_STOCK": "In stock"
+    "IN_STOCK": "In stock",
+    "NO_MATCH": "Nothing matches “{{query}}”"
   },
   "REPORT_CONTEXT": {
     "ROUTE": "Route",
