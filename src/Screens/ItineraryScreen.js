@@ -13,7 +13,6 @@
 import React, {useCallback, useEffect, useMemo, useState} from 'react';
 import {
   ActivityIndicator,
-  Linking,
   ScrollView,
   StyleSheet,
   TouchableOpacity,
@@ -24,10 +23,9 @@ import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import Ionicons from 'react-native-vector-icons/Ionicons';
 import {useTranslation} from 'react-i18next';
 import GlobalText from '../Components/Customs/Text';
-import PackageCard from '../Components/Cards/PackageCard';
+import TripStopCard from '../Components/Trip/TripStopCard';
 import {C} from '../Components/Marketplace/theme';
-import {clockParts, formatClock, navigateTo} from '../Services/CommonMethods';
-import {useResponsive} from '../Services/responsive';
+import {formatClock, navigateTo} from '../Services/CommonMethods';
 import {isShortWalk, useTripPlanner} from '../Services/trip';
 
 // ── Pieces ──────────────────────────────────────────────────────────────────
@@ -43,6 +41,9 @@ import {isShortWalk, useTripPlanner} from '../Services/trip';
 const Arrival = ({arrival}) => {
   const {t} = useTranslation();
   const bus = arrival.onward;
+  // A trip saved without an arrival time said "You arrive at Kankavli
+  // Railway Station," — the sentence with the time cut off the end.
+  const at = formatClock(arrival.at, t);
   const busText = bus
     ? t(bus.tomorrow ? 'TRIP.BUS_LEG_TOMORROW' : 'TRIP.BUS_LEG', {
         depart: formatClock(bus.depart, t),
@@ -57,12 +58,11 @@ const Arrival = ({arrival}) => {
         <GlobalText
           style={s.arrivalTitle}
           text={
-            arrival.from
-              ? t('TRIP.ARRIVE_AT_PLACE', {
-                  place: arrival.from,
-                  at: formatClock(arrival.at, t) || '',
-                })
-              : t('TRIP.ARRIVE_BY_ROAD')
+            !arrival.from
+              ? t('TRIP.ARRIVE_BY_ROAD')
+              : at
+              ? t('TRIP.ARRIVE_AT_PLACE', {place: arrival.from, at})
+              : t('TRIP.ARRIVE_AT_PLACE_NO_TIME', {place: arrival.from})
           }
         />
         {busText ? <GlobalText style={s.arrivalBus} text={busText} /> : null}
@@ -71,156 +71,6 @@ const Arrival = ({arrival}) => {
   );
 };
 
-
-const Stop = ({stop, picked, onOpen}) => {
-  const {t} = useTranslation();
-  const {ms} = useResponsive();
-  const site = stop.site || {};
-  // "11:30" over "AM". The column is narrow on purpose, and on a tablet the
-  // font grows with the screen, so the time is kept to one line and the
-  // column grows with it rather than breaking "11:30" in two.
-  const clock = clockParts(stop.arrive, t);
-
-  return (
-    <TouchableOpacity
-      style={s.stop}
-      onPress={onOpen}
-      activeOpacity={0.75}
-      accessibilityRole="button"
-      accessibilityLabel={site.name}>
-      <View style={[s.time, {width: ms(48)}]}>
-        <GlobalText
-          text={clock ? clock.time : stop.arrive || '—'}
-          style={s.timeTxt}
-          numberOfLines={1}
-        />
-        {clock ? (
-          <GlobalText text={clock.suffix} style={s.timeSuffix} numberOfLines={1} />
-        ) : null}
-      </View>
-      <View style={s.rule} />
-
-      <View style={s.stopBody}>
-        <View style={s.stopTitleRow}>
-          <GlobalText text={site.name} style={s.stopName} />
-          {/* Where they sleep that night — the server closes each night with
-              one when they asked for a stay. */}
-          {!!stop.stay && (
-            <View style={[s.yours, s.stayChip]}>
-              <Ionicons name="bed-outline" size={11} color={C.oceanMid} />
-              <GlobalText text={t('TRIP.STAY_CHIP')} style={s.yoursTxt} />
-            </View>
-          )}
-          {picked && (
-            <View style={s.yours}>
-              <GlobalText text={t('TRIP.YOURS')} style={s.yoursTxt} />
-            </View>
-          )}
-          {!!site.verified && (
-            <Ionicons name="shield-checkmark" size={13} color={C.oceanMid} />
-          )}
-        </View>
-        {/* A stay the server added has no note of the model's to show. */}
-        {stop.note || stop.stay ? (
-          <GlobalText
-            text={stop.note || t('TRIP.STAY_NOTE')}
-            style={s.stopNote}
-          />
-        ) : null}
-      </View>
-
-      {/* The live number from the row, so a traveller can ring ahead. */}
-      {!!site.phone && (
-        <TouchableOpacity
-          style={s.call}
-          accessibilityRole="button"
-          accessibilityLabel={t('TRIP.CONTACTS')}
-          onPress={() => Linking.openURL(`tel:${site.phone}`)}>
-          <Ionicons name="call-outline" size={17} color={C.oceanMid} />
-        </TouchableOpacity>
-      )}
-    </TouchableOpacity>
-  );
-};
-
-/**
- * A stop at a place we list, drawn with the card the site lists use, so a
- * place looks the same in a plan as it does everywhere else in the app. The
- * plan's own facts sit around it — the time and badges above, the model's
- * note below — and tapping the card opens the place's page, as it does from
- * a list.
- *
- * The traveller's pasted pins have no row behind them, so they keep `Stop`.
- */
-const PlaceStop = ({stop, picked, onOpenPlace}) => {
-  const {t, i18n} = useTranslation();
-  const site = stop.site || {};
-
-  // The card's own shape. The server adds the town, rating and a photo to
-  // each listed stop — read fresh, so a trip saved before it did has them
-  // too. Without them the card leaves the rows out rather than show an empty
-  // pin or "★ 0".
-  const mr = i18n.language === 'mr';
-  const town = (mr && site.town_mr) || site.town;
-  const card = {
-    id: site.id,
-    name: mr && site.mr_name ? site.mr_name : site.name,
-    image: site.image,
-    gallery: site.gallery,
-    site: town ? {name: town} : null,
-    rating_avg_rate: site.rating_avg_rate,
-  };
-
-  return (
-    <View style={s.placeStop}>
-      <View style={s.placeHead}>
-        <Ionicons name="time-outline" size={14} color={C.oceanMid} />
-        <GlobalText
-          text={formatClock(stop.arrive, t) || '—'}
-          style={s.placeTime}
-        />
-        {!!stop.stay && (
-          <View style={[s.yours, s.stayChip]}>
-            <Ionicons name="bed-outline" size={11} color={C.oceanMid} />
-            <GlobalText text={t('TRIP.STAY_CHIP')} style={s.yoursTxt} />
-          </View>
-        )}
-        {picked && (
-          <View style={s.yours}>
-            <GlobalText text={t('TRIP.YOURS')} style={s.yoursTxt} />
-          </View>
-        )}
-        {!!site.verified && (
-          <Ionicons name="shield-checkmark" size={13} color={C.oceanMid} />
-        )}
-        <View style={s.placeHeadSpacer} />
-        {/* The live number from the row, so a traveller can ring ahead. */}
-        {!!site.phone && (
-          <TouchableOpacity
-            style={s.call}
-            accessibilityRole="button"
-            accessibilityLabel={t('TRIP.CONTACTS')}
-            onPress={() => Linking.openURL(`tel:${site.phone}`)}>
-            <Ionicons name="call-outline" size={17} color={C.oceanMid} />
-          </TouchableOpacity>
-        )}
-      </View>
-
-      {/* The card sets its own width and side margins for a full-bleed list;
-          this cancels the screen's padding so it fits exactly. */}
-      <View style={s.cardWrap}>
-        <PackageCard data={card} cardType="long" onClick={onOpenPlace} />
-      </View>
-
-      {stop.note || stop.stay ? (
-        <GlobalText
-          text={stop.note || t('TRIP.STAY_NOTE')}
-          style={[s.stopNote, s.placeNote]}
-        />
-      ) : null}
-    </View>
-  );
-};
 
 /**
  * Travel between two stops. A bus line is only drawn when the server found a
@@ -653,28 +503,22 @@ const ItineraryScreen = ({navigation, route}) => {
 
           return (
           <View key={`${stop.site?.id}-${i}`}>
-            {isPlace ? (
-              <PlaceStop
-                stop={stop}
-                picked={isPicked}
-                onOpenPlace={() =>
-                  navigateTo(navigation, t('SCREEN.SITE_DETAIL'), {
-                    city: stop.site,
-                  })
-                }
-              />
-            ) : (
-              <Stop
-                stop={stop}
-                picked={isPicked}
-                onOpen={() =>
-                  navigateTo(navigation, t('SCREEN.STOP_DETAIL_TRIP'), {
-                    stop,
-                    day: current.day,
-                  })
-                }
-              />
-            )}
+            {/* A listed place opens its own page, as it does from a list; a
+                pasted pin has no page, so it opens the stop's details. */}
+            <TripStopCard
+              stop={stop}
+              picked={isPicked}
+              onPress={() =>
+                isPlace
+                  ? navigateTo(navigation, t('SCREEN.SITE_DETAIL'), {
+                      city: stop.site,
+                    })
+                  : navigateTo(navigation, t('SCREEN.STOP_DETAIL_TRIP'), {
+                      stop,
+                      day: current.day,
+                    })
+              }
+            />
             {!!legs[i] && (
               <Leg
                 leg={legs[i]}
@@ -827,67 +671,6 @@ const s = StyleSheet.create({
     textAlign: 'left',
   },
 
-  stop: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    backgroundColor: C.white,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: C.line,
-    padding: 13,
-  },
-  // Width is set inline (ms(48)) so it grows with the tablet's larger type.
-  time: {alignItems: 'center'},
-  timeTxt: {fontSize: 13, fontWeight: '800', color: C.textDark},
-  timeSuffix: {fontSize: 10, fontWeight: '700', color: C.textLight},
-  rule: {alignSelf: 'stretch', width: 1, backgroundColor: C.line},
-  // A listed place: the shared site card, with the plan's facts around it.
-  placeStop: {marginBottom: 2},
-  placeHead: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 2,
-    minHeight: 38,
-  },
-  placeTime: {fontSize: 13, fontWeight: '800', color: C.textDark},
-  placeHeadSpacer: {flex: 1},
-  // The card is (screen − 30) wide with 10 on each side, built for a list
-  // with no padding; the body has 16, so give back 11 a side.
-  cardWrap: {marginHorizontal: -11},
-  placeNote: {paddingHorizontal: 4, marginTop: 4},
-  stopBody: {flex: 1, minWidth: 0},
-  stopTitleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    flexWrap: 'wrap',
-    gap: 6,
-  },
-  stopName: {fontSize: 15, fontWeight: '700', color: C.textDark},
-  yours: {
-    backgroundColor: 'rgba(27,107,123,0.12)',
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: 999,
-  },
-  yoursTxt: {fontSize: 10, fontWeight: '800', color: C.oceanMid},
-  stayChip: {flexDirection: 'row', alignItems: 'center', gap: 3},
-  stopNote: {
-    fontSize: 12,
-    color: C.textLight,
-    marginTop: 3,
-    lineHeight: 17,
-    textAlign: 'left',
-  },
-  call: {
-    width: 38,
-    height: 38,
-    borderRadius: 999,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: 'rgba(27,107,123,0.08)',
-  },
 
   leg: {
     flexDirection: 'row',

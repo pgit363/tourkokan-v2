@@ -1462,7 +1462,8 @@
     "SHORT_WALK_BODY": "These two are close enough to walk between.",
     "STAY_CHIP": "STAY",
     "STAY_NOTE": "Where you sleep tonight.",
-    "NOTICE_NO_STAY": "You asked us to suggest a stay, but we have none listed near your towns yet. Book one yourself, or add one to your trip from its page."
+    "NOTICE_NO_STAY": "You asked us to suggest a stay, but we have none listed near your towns yet. Book one yourself, or add one to your trip from its page.",
+    "ARRIVE_AT_PLACE_NO_TIME": "You arrive at {{place}}"
   },
   "EVENT_FORM": {
     "SELECT_TALUKA_TITLE": "Select Taluka",
