@@ -26,6 +26,7 @@ import {useMarketBack} from '../../Components/Marketplace/useMarketBack';
 import {cardStyleFor} from '../../Services/marketplace';
 import {listProducts} from '../../Services/Api/MarketplaceServices';
 import {navigateTo, backPage} from '../../Services/CommonMethods';
+import {useResponsive} from '../../Services/responsive';
 
 const GROUPS = [
   {key: 'all', tkey: 'ALL'},
@@ -36,10 +37,35 @@ const GROUPS = [
   {key: 'service', tkey: 'GROUP_SERVICES'},
 ];
 
+/**
+ * What each tab asks the server for. The tabs used to filter whatever page
+ * was already loaded, so "Stays" came up empty whenever the first fifteen
+ * listings held none, however many stays there were.
+ *
+ * `group` is the tab itself, answered by the server from the whole catalogue
+ * by the same rules cardStyleFor() draws with. The booking type is sent too
+ * where it alone is a fair stand-in, so a server from before `group` existed
+ * — which ignores it — still narrows the right way.
+ */
+const GROUP_BOOKING = {
+  stay: 'date_range',
+  produce: 'quantity',
+  food: 'none',
+};
+
+// The feed's side padding and the gap between the two columns on a tablet.
+const FEED_PAD = 15;
+const GRID_GAP = 12;
+
 const BrowseScreen = ({navigation}) => {
   useMarketBack(navigation);
   const {t} = useTranslation();
   const insets = useSafeAreaInsets();
+  const {isTablet, width} = useResponsive();
+  // Two cards a row on a tablet: one photo stretched across 800dp is mostly
+  // sky. Sized from the window, so an odd last card keeps its width.
+  const columns = isTablet ? 2 : 1;
+  const cellWidth = isTablet ? (width - FEED_PAD * 2 - GRID_GAP) / 2 : null;
   const [products, setProducts] = useState([]);
   const [search, setSearch] = useState('');
   const [group, setGroup] = useState('all');
@@ -48,14 +74,30 @@ const BrowseScreen = ({navigation}) => {
   const [loading, setLoading] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const debounce = useRef(null);
+  // Numbers each request, so a tab or a search that has been replaced cannot
+  // land late and fill the list with the old answer.
+  const seq = useRef(0);
+  const typed = useRef(false);
 
   const fetch = useCallback(
-    async (pageArg = 1, searchArg = '', append = false) => {
-      if (!append) setLoading(true);
+    async (pageArg, searchArg, groupArg, append = false) => {
+      const mine = ++seq.current;
+      if (!append) {
+        setLoading(true);
+      }
       const res = await listProducts(
-        {search: searchArg || undefined, page: pageArg, per_page: 15},
+        {
+          search: searchArg || undefined,
+          page: pageArg,
+          per_page: 15,
+          group: groupArg === 'all' ? undefined : groupArg,
+          booking_type: GROUP_BOOKING[groupArg],
+        },
         navigation,
       );
+      if (mine !== seq.current) {
+        return;
+      }
       const body = res?.data;
       if (body?.success) {
         const rows = body.data?.data ?? [];
@@ -71,34 +113,46 @@ const BrowseScreen = ({navigation}) => {
     [navigation],
   );
 
+  // A tab is answered at once, from its own first page.
   useEffect(() => {
-    fetch(1, '');
-  }, [fetch]);
+    setProducts([]);
+    fetch(1, search, group);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [group]);
 
-  // debounced search
+  // Typing waits for a pause. Skipped on the first render: the tab effect
+  // above has already asked.
   useEffect(() => {
-    if (debounce.current) clearTimeout(debounce.current);
-    debounce.current = setTimeout(() => fetch(1, search), 400);
+    if (!typed.current) {
+      typed.current = true;
+      return undefined;
+    }
+    if (debounce.current) {
+      clearTimeout(debounce.current);
+    }
+    debounce.current = setTimeout(() => fetch(1, search, group), 400);
     return () => debounce.current && clearTimeout(debounce.current);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [search]);
 
   const onRefresh = () => {
     setRefreshing(true);
-    fetch(1, search);
+    fetch(1, search, group);
   };
 
   const loadMore = () => {
-    if (!loading && page < lastPage) fetch(page + 1, search, true);
+    if (!loading && page < lastPage) {
+      fetch(page + 1, search, group, true);
+    }
   };
 
   const openProduct = product =>
     navigateTo(navigation, t('SCREEN.PRODUCT_DETAIL'), {id: product.id});
 
+  // The server already answers each tab; this is the same rule again, for a
+  // server from before tabs, where it narrows what the booking type let in.
   const visible =
-    group === 'all'
-      ? products
-      : products.filter(p => cardStyleFor(p) === group);
+    group === 'all' ? products : products.filter(p => cardStyleFor(p) === group);
 
   return (
     <View style={s.root}>
@@ -163,12 +217,30 @@ const BrowseScreen = ({navigation}) => {
         <ActivityIndicator style={{marginTop: 40}} color={C.oceanMid} />
       ) : (
         <FlatList
+          // A new key when the column count changes: FlatList cannot change
+          // numColumns on a mounted list.
+          key={`cols-${columns}`}
           data={visible}
+          numColumns={columns}
+          columnWrapperStyle={columns > 1 ? s.gridRow : undefined}
           keyExtractor={(item, i) => `${item.id}_${i}`}
           contentContainerStyle={s.feed}
-          renderItem={({item}) => (
-            <ProductCard product={item} onPress={openProduct} />
-          )}
+          renderItem={({item}) =>
+            cellWidth ? (
+              // Every card photo-led and stretched to its row, so a grid of
+              // two columns reads as one rather than a ragged mix of shapes.
+              <View style={[s.cell, {width: cellWidth}]}>
+                <ProductCard
+                  product={item}
+                  onPress={openProduct}
+                  vertical
+                  style={s.cellCard}
+                />
+              </View>
+            ) : (
+              <ProductCard product={item} onPress={openProduct} />
+            )
+          }
           ItemSeparatorComponent={() => <View style={{height: 13}} />}
           onEndReached={loadMore}
           onEndReachedThreshold={0.5}
@@ -208,7 +280,9 @@ const s = StyleSheet.create({
     gap: 9,
   },
   searchInput: {flex: 1, fontSize: 13.5, color: C.textDark, padding: 0},
-  chipsRow: {maxHeight: 52, flexGrow: 0},
+  // Sized to the chips, not capped: a 52 maxHeight cut every chip in half
+  // once the text was any larger than the phone it was measured on.
+  chipsRow: {flexGrow: 0},
   chipsContent: {paddingHorizontal: 15, paddingVertical: 10, gap: 7},
   chip: {
     paddingHorizontal: 13,
@@ -221,7 +295,10 @@ const s = StyleSheet.create({
   chipOn: {backgroundColor: C.oceanMid, borderColor: C.oceanMid},
   chipTxt: {fontSize: 12.5, fontWeight: '600', color: C.textMid},
   chipTxtOn: {color: '#fff'},
-  feed: {paddingHorizontal: 15, paddingTop: 4, paddingBottom: 24},
+  feed: {paddingHorizontal: FEED_PAD, paddingTop: 4, paddingBottom: 24},
+  gridRow: {gap: GRID_GAP, alignItems: 'stretch'},
+  cell: {flexDirection: 'column'},
+  cellCard: {flex: 1},
   empty: {alignItems: 'center', paddingTop: 70},
   emptyIcon: {fontSize: 40, marginBottom: 12},
   emptyTxt: {fontSize: 14, fontWeight: '700', color: C.textLight},

@@ -8,6 +8,7 @@
 import React from 'react';
 import {View, Text, TouchableOpacity, StyleSheet} from 'react-native';
 import Ionicons from 'react-native-vector-icons/Ionicons';
+import LinearGradient from 'react-native-linear-gradient';
 import {useTranslation} from 'react-i18next';
 import CachedImage from '../Customs/CachedImage';
 import {
@@ -32,27 +33,35 @@ const Rating = ({value, light}) =>
     </View>
   ) : null;
 
-const ProductCard = ({product, onPress}) => {
+/**
+ * `vertical` forces the photo-led layout whatever the category — a grid of
+ * two columns reads as one when every card has the same shape. `style` goes on
+ * the card itself, so a grid cell can stretch it to its row's height.
+ */
+const ProductCard = ({product, onPress, vertical = false, style: cardStyle}) => {
   const {t, i18n} = useTranslation();
   const lang = i18n.language;
 
   const style = cardStyleFor(product);
   const name = localised(product, 'name', lang);
   const price = productPrice(product);
+  // A price of nothing is no price: a listing saved without one showed a
+  // bare "₹0 / night".
+  const hasPrice = price != null && price > 0;
   const unit = unitSuffix(product.unit);
   const cover = productCoverUri(product);
   const bookingType = product.product_category?.booking_type;
   const catName = localised(product.product_category, 'name', lang);
   const siteName = product.site?.name;
   const rating = product.rating_avg_rate;
-  const horizontal = style === 'food' || style === 'service';
+  const horizontal = !vertical && (style === 'food' || style === 'service');
 
   const press = () => onPress?.(product);
 
   // ── Horizontal (food / service) ─────────────────────────────────────────────
   if (horizontal) {
     return (
-      <TouchableOpacity style={s.hCard} activeOpacity={0.85} onPress={press}>
+      <TouchableOpacity style={[s.hCard, cardStyle]} activeOpacity={0.85} onPress={press}>
         {cover ? (
           <CachedImage source={{uri: cover}} style={s.hImg} resizeMode="cover" />
         ) : (
@@ -71,9 +80,13 @@ const ProductCard = ({product, onPress}) => {
             </Text>
           )}
           <View style={s.hFoot}>
-            <Text style={[s.price, {color: C.forestMid}]}>
-              {money(price)} {!!unit && <Text style={s.unit}>{unit}</Text>}
-            </Text>
+            {hasPrice ? (
+              <Text style={[s.price, {color: C.forestMid}]}>
+                {money(price)} {!!unit && <Text style={s.unit}>{unit}</Text>}
+              </Text>
+            ) : (
+              <View />
+            )}
             <Rating value={rating} />
           </View>
         </View>
@@ -83,10 +96,14 @@ const ProductCard = ({product, onPress}) => {
 
   // ── Vertical image-led (stay / experience / produce) ────────────────────────
   const overlayPrice = style === 'stay' || style === 'experience';
-  const imgH = style === 'experience' ? 168 : style === 'produce' ? 120 : 140;
+  // In a grid every photo is one height, so the photos in a row line up.
+  let imgH = style === 'experience' ? 168 : style === 'produce' ? 120 : 140;
+  if (vertical) {
+    imgH = 150;
+  }
 
   return (
-    <TouchableOpacity style={s.vCard} activeOpacity={0.85} onPress={press}>
+    <TouchableOpacity style={[s.vCard, cardStyle]} activeOpacity={0.85} onPress={press}>
       <View style={[s.media, {height: imgH}]}>
         {cover ? (
           <CachedImage source={{uri: cover}} style={StyleSheet.absoluteFill} resizeMode="cover" />
@@ -107,12 +124,19 @@ const ProductCard = ({product, onPress}) => {
           </View>
         )}
 
-        {overlayPrice && (
-          <View style={s.scrim}>
+        {/* A real shade under the price. The scrim was transparent, so white
+            text over a bright photo — a white room, a sunlit beach — could
+            not be read at all. Only when there is a price: a lone "/ night"
+            is not one. */}
+        {overlayPrice && hasPrice && (
+          <LinearGradient
+            colors={['rgba(0,0,0,0)', 'rgba(0,0,0,0.62)']}
+            style={s.scrim}
+            pointerEvents="none">
             <Text style={s.overlayPrice}>
               {money(price)} {!!unit && <Text style={s.overlayUnit}>{unit}</Text>}
             </Text>
-          </View>
+          </LinearGradient>
         )}
       </View>
 
@@ -130,9 +154,11 @@ const ProductCard = ({product, onPress}) => {
         </Text>
         {!overlayPrice ? (
           <View style={s.vFoot}>
-            <Text style={[s.price, {color: C.oceanMid}]}>
-              {money(price)} {!!unit && <Text style={s.unit}>{unit}</Text>}
-            </Text>
+            {hasPrice && (
+              <Text style={[s.price, {color: C.oceanMid}]}>
+                {money(price)} {!!unit && <Text style={s.unit}>{unit}</Text>}
+              </Text>
+            )}
             {!!siteName && (
               <Text style={s.sub} numberOfLines={1}>
                 {siteName}
@@ -168,8 +194,7 @@ const s = StyleSheet.create({
     left: 0,
     right: 0,
     bottom: 0,
-    height: 56,
-    backgroundColor: 'transparent',
+    height: 64,
     justifyContent: 'flex-end',
     padding: 11,
   },

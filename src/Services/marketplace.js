@@ -58,20 +58,40 @@ export const localised = (obj, field, lang) => {
 export const unitSuffix = unit =>
   unit ? '/ ' + String(unit).replace(/^per_/, '').replace(/_/g, ' ') : '';
 
-/** booking_type → the card/detail visual family the design uses. */
-const BOOKING_STYLE = {
-  date_range: 'stay',
-  slot: 'experience',
-  quantity: 'produce',
-  none: 'service',
-};
+/**
+ * The visual family a listing is drawn as, and the browse tab it sits under.
+ *
+ *   stay        booked by date, and a room or a stay (room_night, stay_package)
+ *   experience  booked by slot, or a tour (tour_package books by date)
+ *   produce     sold by quantity
+ *   food        no booking, and a menu, thali, food or meal category
+ *   service     whatever none of the others claims
+ *
+ * A booking type alone is not enough: a tour package books by date like a
+ * room, and was being drawn and filed as a stay. The server's catalogue tabs
+ * (CatalogController::inGroup) use the same rules — change one, change both.
+ */
+const STAY_CODE = /stay|room/;
+const TOUR_CODE = /tour/;
+const FOOD_CODE = /menu|thali|food|meal/;
 
 export const cardStyleFor = product => {
   const cat = product?.product_category || {};
   const bt = cat.booking_type;
-  // `none` covers both food (menu/thali) and services — split by category code.
-  if (bt === 'none' && /menu|thali|food|meal/.test(cat.code || '')) return 'food';
-  return BOOKING_STYLE[bt] || 'service';
+  const code = cat.code || '';
+  if (bt === 'date_range' && STAY_CODE.test(code)) {
+    return 'stay';
+  }
+  if (bt === 'slot' || (bt === 'date_range' && TOUR_CODE.test(code))) {
+    return 'experience';
+  }
+  if (bt === 'quantity') {
+    return 'produce';
+  }
+  if (bt === 'none' && FOOD_CODE.test(code)) {
+    return 'food';
+  }
+  return 'service';
 };
 
 /** Product lifecycle status → { label, tone } for a status pill. */
