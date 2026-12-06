@@ -40,9 +40,11 @@ import {useResponsive} from '../Services/responsive';
 
 const log = createLogger('MyTrips');
 
-// The list's side padding and the gap between the two columns on a tablet.
+// The list's side padding, the gap between the two columns on a tablet, and
+// a card's own padding (which the stacked banner spans inside of).
 const LIST_PAD = 16;
 const GRID_GAP = 12;
+const CARD_PAD = 12;
 
 /**
  * "Made yesterday" rather than a date.
@@ -163,19 +165,40 @@ const TripCard = ({trip, onOpen, opening, t, lang, width}) => {
     trip.preview?.length ? trip.preview.map(pick) : trip.stop_names || []
   ).filter(Boolean);
 
+  // In a tablet's two columns the picture sits on top as a banner. Beside
+  // the words, as on a phone, it left them a strip too narrow to read: a
+  // title ran to four lines and every card came out a different height.
+  const stacked = !!width;
+  const chevron = opening ? (
+    <ActivityIndicator size="small" color={C.oceanMid} />
+  ) : (
+    <Ionicons name="chevron-forward" size={18} color={C.oceanMid} />
+  );
+
   return (
     <TouchableOpacity
-      style={[s.card, width ? {width} : null]}
+      style={[s.card, stacked && [s.cardStacked, {width}]]}
       onPress={() => onOpen(trip)}
       activeOpacity={0.85}
       disabled={opening}
       accessibilityRole="button"
       accessibilityLabel={trip.title}>
-      <View style={s.cardBody}>
-        <Mosaic preview={trip.preview} width={ms(112)} height={ms(108)} />
+      <View style={[s.cardBody, stacked && s.cardBodyStacked]}>
+        <Mosaic
+          preview={trip.preview}
+          width={stacked ? width - CARD_PAD * 2 : ms(112)}
+          height={stacked ? ms(136) : ms(108)}
+        />
 
         <View style={s.cardInfo}>
-          <GlobalText text={trip.title} style={s.cardTitle} numberOfLines={2} />
+          <View style={s.titleRow}>
+            <GlobalText
+              text={trip.title}
+              style={s.cardTitle}
+              numberOfLines={2}
+            />
+            {stacked && <View style={s.chevron}>{chevron}</View>}
+          </View>
 
           <View style={s.chips}>
             {trip.days > 0 && (
@@ -213,13 +236,7 @@ const TripCard = ({trip, onOpen, opening, t, lang, width}) => {
           )}
         </View>
 
-        <View style={s.chevron}>
-          {opening ? (
-            <ActivityIndicator size="small" color={C.oceanMid} />
-          ) : (
-            <Ionicons name="chevron-forward" size={18} color={C.oceanMid} />
-          )}
-        </View>
+        {!stacked && <View style={s.chevron}>{chevron}</View>}
       </View>
 
       <View style={s.cardFoot}>
@@ -460,10 +477,15 @@ const s = StyleSheet.create({
     borderRadius: 18,
     borderWidth: 1,
     borderColor: C.glassBorder,
-    padding: 12,
+    padding: CARD_PAD,
     marginBottom: 12,
   },
+  // Cards in a row are stretched to the taller one; the footer stays at the
+  // bottom of each, so the two "Made …" lines line up.
+  cardStacked: {justifyContent: 'space-between'},
   cardBody: {flexDirection: 'row', alignItems: 'center', gap: 12},
+  cardBodyStacked: {flexDirection: 'column', alignItems: 'stretch'},
+  titleRow: {flexDirection: 'row', alignItems: 'flex-start', gap: 8},
 
   mosaic: {
     borderRadius: 14,
@@ -479,6 +501,7 @@ const s = StyleSheet.create({
 
   cardInfo: {flex: 1, minWidth: 0, gap: 6},
   cardTitle: {
+    flex: 1,
     fontSize: 16,
     fontWeight: '800',
     color: C.textDark,

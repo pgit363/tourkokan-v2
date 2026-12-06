@@ -10,8 +10,12 @@ import {useResponsive} from '../../Services/responsive';
  * widths get a moderate bump via ms(). Width-derived sizes (DIMENSIONS.textSize
  * etc. are already > 18 on tablets) are left alone to avoid double-scaling.
  * Phones are untouched.
+ *
+ * Anything else given — `numberOfLines` today — goes on to the Text. It used
+ * to be dropped, so every caller that asked for one line still wrapped: a
+ * trip title meant to stop at two lines ran to four.
  */
-const GlobalText = ({text, style}) => {
+const GlobalText = ({text, style, ...rest}) => {
   const {isTablet, ms} = useResponsive();
 
   let finalStyle = [styles.text, style];
@@ -23,7 +27,11 @@ const GlobalText = ({text, style}) => {
     }
   }
 
-  return <Text style={finalStyle}>{text}</Text>;
+  return (
+    <Text style={finalStyle} {...rest}>
+      {text}
+    </Text>
+  );
 };
 
 export default GlobalText;
