@@ -26,7 +26,13 @@ const PackageCard = ({data, cardType, onClick, reload}) => {
   return (
     <TouchableOpacity
       style={
-        cardType === 'small' ? styles.packageCardSmall : styles.packageCardLong
+        cardType === 'small'
+          ? styles.packageCardSmall
+          : // As tall as its photo plus the 5 of padding each side. The
+            // stylesheet's height is half the screen less 60 — on a phone the
+            // same number, but on a tablet it is ~340 around a 190 photo,
+            // leaving a block of empty card under every place.
+            [styles.packageCardLong, {height: longImg.height + 10}]
       }
       onPress={() => onClick()}>
       <View
@@ -92,7 +98,9 @@ const PackageCard = ({data, cardType, onClick, reload}) => {
               text={data?.tag_line || data?.description || ''}
               style={styles.greyText}
             />
-          ) : (
+          ) : data?.site?.name ? (
+            // Only when there is a place to name: a pin beside nothing reads
+            // as a broken row. A trip stop carries no parent yet.
             <View
               style={
                 cardType === 'small'
@@ -104,23 +112,27 @@ const PackageCard = ({data, cardType, onClick, reload}) => {
                 color={COLOR.grey}
                 size={isTablet ? ms(DIMENSIONS.smallIcon) : DIMENSIONS.smallIcon}
               />
-              <GlobalText text={data?.site?.name} style={styles.greyTextLong} />
+              <GlobalText text={data.site.name} style={styles.greyTextLong} />
             </View>
-          )}
+          ) : null}
         </View>
-        <View
-          style={
-            cardType === 'small' ? styles.lastContent : styles.lastContentLong
-          }>
-          <View style={styles.flexRowSmall}>
-            <Octicons
-              name="star"
-              color={COLOR.yellow}
-              size={isTablet ? ms(DIMENSIONS.iconSize) : DIMENSIONS.iconSize}
-            />
-            <GlobalText text={rating} style={{marginLeft: 5}} />
+        {/* Only a real rating, as the other cards now do: "★ 0" on every
+            unrated place said it was rated badly, not that nobody had. */}
+        {Number(rating) > 0 && (
+          <View
+            style={
+              cardType === 'small' ? styles.lastContent : styles.lastContentLong
+            }>
+            <View style={styles.flexRowSmall}>
+              <Octicons
+                name="star"
+                color={COLOR.yellow}
+                size={isTablet ? ms(DIMENSIONS.iconSize) : DIMENSIONS.iconSize}
+              />
+              <GlobalText text={rating} style={{marginLeft: 5}} />
+            </View>
           </View>
-        </View>
+        )}
       </View>
     </TouchableOpacity>
   );

@@ -24,6 +24,7 @@ import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import Ionicons from 'react-native-vector-icons/Ionicons';
 import {useTranslation} from 'react-i18next';
 import GlobalText from '../Components/Customs/Text';
+import PackageCard from '../Components/Cards/PackageCard';
 import {C} from '../Components/Marketplace/theme';
 import {clockParts, formatClock, navigateTo} from '../Services/CommonMethods';
 import {useResponsive} from '../Services/responsive';
@@ -139,6 +140,85 @@ const Stop = ({stop, picked, onOpen}) => {
         </TouchableOpacity>
       )}
     </TouchableOpacity>
+  );
+};
+
+/**
+ * A stop at a place we list, drawn with the card the site lists use, so a
+ * place looks the same in a plan as it does everywhere else in the app. The
+ * plan's own facts sit around it — the time and badges above, the model's
+ * note below — and tapping the card opens the place's page, as it does from
+ * a list.
+ *
+ * The traveller's pasted pins have no row behind them, so they keep `Stop`.
+ */
+const PlaceStop = ({stop, picked, onOpenPlace}) => {
+  const {t, i18n} = useTranslation();
+  const site = stop.site || {};
+
+  // The card's own shape. The server adds the town, rating and a photo to
+  // each listed stop — read fresh, so a trip saved before it did has them
+  // too. Without them the card leaves the rows out rather than show an empty
+  // pin or "★ 0".
+  const mr = i18n.language === 'mr';
+  const town = (mr && site.town_mr) || site.town;
+  const card = {
+    id: site.id,
+    name: mr && site.mr_name ? site.mr_name : site.name,
+    image: site.image,
+    gallery: site.gallery,
+    site: town ? {name: town} : null,
+    rating_avg_rate: site.rating_avg_rate,
+  };
+
+  return (
+    <View style={s.placeStop}>
+      <View style={s.placeHead}>
+        <Ionicons name="time-outline" size={14} color={C.oceanMid} />
+        <GlobalText
+          text={formatClock(stop.arrive, t) || '—'}
+          style={s.placeTime}
+        />
+        {!!stop.stay && (
+          <View style={[s.yours, s.stayChip]}>
+            <Ionicons name="bed-outline" size={11} color={C.oceanMid} />
+            <GlobalText text={t('TRIP.STAY_CHIP')} style={s.yoursTxt} />
+          </View>
+        )}
+        {picked && (
+          <View style={s.yours}>
+            <GlobalText text={t('TRIP.YOURS')} style={s.yoursTxt} />
+          </View>
+        )}
+        {!!site.verified && (
+          <Ionicons name="shield-checkmark" size={13} color={C.oceanMid} />
+        )}
+        <View style={s.placeHeadSpacer} />
+        {/* The live number from the row, so a traveller can ring ahead. */}
+        {!!site.phone && (
+          <TouchableOpacity
+            style={s.call}
+            accessibilityRole="button"
+            accessibilityLabel={t('TRIP.CONTACTS')}
+            onPress={() => Linking.openURL(`tel:${site.phone}`)}>
+            <Ionicons name="call-outline" size={17} color={C.oceanMid} />
+          </TouchableOpacity>
+        )}
+      </View>
+
+      {/* The card sets its own width and side margins for a full-bleed list;
+          this cancels the screen's padding so it fits exactly. */}
+      <View style={s.cardWrap}>
+        <PackageCard data={card} cardType="long" onClick={onOpenPlace} />
+      </View>
+
+      {stop.note || stop.stay ? (
+        <GlobalText
+          text={stop.note || t('TRIP.STAY_NOTE')}
+          style={[s.stopNote, s.placeNote]}
+        />
+      ) : null}
+    </View>
   );
 };
 
@@ -558,27 +638,43 @@ const ItineraryScreen = ({navigation, route}) => {
           <Arrival arrival={shown.arrival} />
         ) : null}
 
-        {(current.stops || []).map((stop, i) => (
+        {(current.stops || []).map((stop, i) => {
+          // The stored plan now says whose choice each stop was, which is the
+          // only thing a trip reopened from My Trips can go on — its cart is
+          // long gone, so reading the live one lost every badge. The cart
+          // stays last as a fallback, so an app update that lands ahead of
+          // the backend keeps the badges it has.
+          const isPicked =
+            !!stop.site?.picked ||
+            !!stop.site?.custom ||
+            pickedIds.has(stop.site?.id);
+          // A place we list has a positive id; a pasted pin is negative.
+          const isPlace = Number(stop.site?.id) > 0 && !stop.site?.custom;
+
+          return (
           <View key={`${stop.site?.id}-${i}`}>
-            <Stop
-              stop={stop}
-              // The stored plan now says whose choice each stop was, which
-              // is the only thing a trip reopened from My Trips can go on —
-              // its cart is long gone, so reading the live one lost every
-              // badge. The cart stays last as a fallback, so an app update
-              // that lands ahead of the backend keeps the badges it has.
-              picked={
-                !!stop.site?.picked ||
-                !!stop.site?.custom ||
-                pickedIds.has(stop.site?.id)
-              }
-              onOpen={() =>
-                navigateTo(navigation, t('SCREEN.STOP_DETAIL_TRIP'), {
-                  stop,
-                  day: current.day,
-                })
-              }
-            />
+            {isPlace ? (
+              <PlaceStop
+                stop={stop}
+                picked={isPicked}
+                onOpenPlace={() =>
+                  navigateTo(navigation, t('SCREEN.SITE_DETAIL'), {
+                    city: stop.site,
+                  })
+                }
+              />
+            ) : (
+              <Stop
+                stop={stop}
+                picked={isPicked}
+                onOpen={() =>
+                  navigateTo(navigation, t('SCREEN.STOP_DETAIL_TRIP'), {
+                    stop,
+                    day: current.day,
+                  })
+                }
+              />
+            )}
             {!!legs[i] && (
               <Leg
                 leg={legs[i]}
@@ -593,7 +689,8 @@ const ItineraryScreen = ({navigation, route}) => {
               />
             )}
           </View>
-        ))}
+          );
+        })}
 
         {/* Codes from the server, so they are said in the reader's language;
             the model's own warnings below arrive as English prose. */}
@@ -745,6 +842,21 @@ const s = StyleSheet.create({
   timeTxt: {fontSize: 13, fontWeight: '800', color: C.textDark},
   timeSuffix: {fontSize: 10, fontWeight: '700', color: C.textLight},
   rule: {alignSelf: 'stretch', width: 1, backgroundColor: C.line},
+  // A listed place: the shared site card, with the plan's facts around it.
+  placeStop: {marginBottom: 2},
+  placeHead: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 2,
+    minHeight: 38,
+  },
+  placeTime: {fontSize: 13, fontWeight: '800', color: C.textDark},
+  placeHeadSpacer: {flex: 1},
+  // The card is (screen − 30) wide with 10 on each side, built for a list
+  // with no padding; the body has 16, so give back 11 a side.
+  cardWrap: {marginHorizontal: -11},
+  placeNote: {paddingHorizontal: 4, marginTop: 4},
   stopBody: {flex: 1, minWidth: 0},
   stopTitleRow: {
     flexDirection: 'row',
