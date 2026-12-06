@@ -497,7 +497,7 @@
     "CHECK_UPDATE": "Check for Update",
     "TAGLINE": "Sun, Sand & Serenity",
     "FOOTER": "Designed and Developed by Probyte Solution LLP.",
-    "MARKETPLACE": "Marketplace",
+    "MARKETPLACE": "Stays & Experiences",
     "SELL": "Sell your business",
     "PLAN_TRIP": "Plan a trip",
     "MY_TRIP": "My trip",
@@ -1000,7 +1000,7 @@
     "YES": "Yes",
     "NO": "No",
     "ADD_PRODUCT": "Add product",
-    "EXPLORE_KOKAN": "Explore Kokan",
+    "EXPLORE_KOKAN": "Stays & Experiences",
     "SEARCH_PH": "Rooms, thali, scuba, mangoes…",
     "GROUP_STAYS": "Stays",
     "GROUP_FOOD": "Food",
@@ -1466,7 +1466,8 @@
     "ARRIVE_AT_PLACE_NO_TIME": "You arrive at {{place}}",
     "TRIP_DAYS": "{{count}} days",
     "TRIP_DAYS_one": "{{count}} day",
-    "STOPS_COUNT_one": "{{count}} stop"
+    "STOPS_COUNT_one": "{{count}} stop",
+    "STAY_FROM": "From {{price}} / {{unit}}"
   },
   "EVENT_FORM": {
     "SELECT_TALUKA_TITLE": "Select Taluka",

@@ -497,7 +497,7 @@
     "CHECK_UPDATE": "अपडेट तपासा",
     "TAGLINE": "सूर्य, वाळू आणि शांती",
     "FOOTER": "Probyte Solution LLP द्वारे डिझाइन आणि विकसित.",
-    "MARKETPLACE": "मार्केटप्लेस",
+    "MARKETPLACE": "मुक्काम आणि अनुभव",
     "SELL": "तुमचा व्यवसाय विका",
     "PLAN_TRIP": "सहलीची आखणी करा",
     "MY_TRIP": "माझी सहल",
@@ -1000,7 +1000,7 @@
     "YES": "होय",
     "NO": "नाही",
     "ADD_PRODUCT": "उत्पादन जोडा",
-    "EXPLORE_KOKAN": "कोकण एक्सप्लोर करा",
+    "EXPLORE_KOKAN": "मुक्काम आणि अनुभव",
     "SEARCH_PH": "खोल्या, थाळी, स्कूबा, आंबे…",
     "GROUP_STAYS": "निवास",
     "GROUP_FOOD": "जेवण",
@@ -1466,7 +1466,8 @@
     "ARRIVE_AT_PLACE_NO_TIME": "तुम्ही {{place}} येथे पोहोचता",
     "TRIP_DAYS": "{{count}} दिवस",
     "TRIP_DAYS_one": "{{count}} दिवस",
-    "STOPS_COUNT_one": "{{count}} थांबा"
+    "STOPS_COUNT_one": "{{count}} थांबा",
+    "STAY_FROM": "{{price}} पासून / {{unit}}"
   },
   "EVENT_FORM": {
     "SELECT_TALUKA_TITLE": "तालुका निवडा",

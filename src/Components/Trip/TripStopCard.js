@@ -65,6 +65,20 @@ const TripStopCard = ({stop, picked, onPress}) => {
     kind ? {key: 'kind', text: kind} : null,
   ].filter(Boolean);
 
+  // The cheapest live room or stay package at this place, from the
+  // marketplace — "From ₹2,400 / night", in the format and the unit words
+  // the listings themselves use. Absent when nothing is listed.
+  const unit = String(site.stay_from?.unit || 'per_night').replace(/^per_/, '');
+  const price =
+    Number(site.stay_from?.price) > 0
+      ? t('TRIP.STAY_FROM', {
+          price: '₹' + Number(site.stay_from.price).toLocaleString('en-IN'),
+          unit: t('MARKETPLACE.UNITS.' + unit, {
+            defaultValue: unit.replace(/_/g, ' '),
+          }),
+        })
+      : null;
+
   return (
     <TouchableOpacity
       style={[s.card, stop.stay && s.cardStay]}
@@ -143,6 +157,15 @@ const TripStopCard = ({stop, picked, onPress}) => {
               ))}
             </View>
           )}
+
+          {/* Tapping the card opens the place's page, where these rooms
+              are listed with the enquiry button. */}
+          {!!price && (
+            <View style={s.price}>
+              <Ionicons name="pricetag-outline" size={12} color={C.sandMid} />
+              <GlobalText text={price} style={s.priceTxt} />
+            </View>
+          )}
         </View>
 
         {/* The live number from the row, so a traveller can ring ahead. */}
@@ -219,6 +242,17 @@ const s = StyleSheet.create({
   metaItem: {flexDirection: 'row', alignItems: 'center', gap: 3},
   metaDot: {fontSize: 12.5, color: C.textLight, marginHorizontal: 5},
   metaTxt: {fontSize: 12.5, color: C.textMid},
+  price: {
+    alignSelf: 'flex-start',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: C.sandPale,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 999,
+  },
+  priceTxt: {fontSize: 12, fontWeight: '800', color: C.sandMid},
   call: {
     width: 34,
     height: 34,
