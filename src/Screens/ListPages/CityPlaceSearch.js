@@ -414,6 +414,9 @@ const CityPlaceSearch = ({navigation, route}) => {
   };
 
   const getCityName = item => item?.site?.name || '';
+  // A business registered before towns were asked for has none: no pin then,
+  // rather than a pin pointing at nothing.
+  const townLine = item => (getCityName(item) ? `📍 ${getCityName(item)}` : '');
   const getCategoryName = item => item?.categories?.[0]?.name || t('SEARCH_PLACE.PLACE_FALLBACK');
 
 
@@ -511,7 +514,7 @@ const CityPlaceSearch = ({navigation, route}) => {
         </View>
         <View style={s.resultInfo}>
           <Text style={[s.resultName, isTablet && {fontSize: ms(16)}]} numberOfLines={1}>{item.name}</Text>
-          <Text style={[s.resultLocation, isTablet && {fontSize: ms(12)}]} numberOfLines={1}>📍 {getCityName(item)}</Text>
+          <Text style={[s.resultLocation, isTablet && {fontSize: ms(12)}]} numberOfLines={1}>{townLine(item)}</Text>
           <View style={s.resultMeta}>
             {/* Only a real rating — "⭐ —" on every unrated row was noise. */}
             {Number(item.rating_avg_rate) > 0 && (
@@ -549,7 +552,7 @@ const CityPlaceSearch = ({navigation, route}) => {
         <View style={s.resultContent}>
           <Text style={[s.resultCompactName, isTablet && {fontSize: ms(15)}]} numberOfLines={1}>{item.name}</Text>
           <Text style={[s.resultCompactMeta, isTablet && {fontSize: ms(11)}]} numberOfLines={1}>
-            📍 {getCityName(item)}
+            {townLine(item)}
             {Number(item.rating_avg_rate) > 0
               ? `  ⭐ ${Number(item.rating_avg_rate).toFixed(1)}`
               : ''}
@@ -664,7 +667,7 @@ const CityPlaceSearch = ({navigation, route}) => {
                   <View style={s.mapHCardInfo}>
                     <Text style={[s.mapHCardName, isTablet && {fontSize: ms(15)}]} numberOfLines={1}>{item.name}</Text>
                     <Text style={[s.mapHCardMeta, isTablet && {fontSize: ms(12)}]} numberOfLines={1}>
-                      📍 {getCityName(item)}
+                      {townLine(item)}
                     </Text>
                     <Text style={s.mapHCardCat}>
                       {getCategoryName(item)}
