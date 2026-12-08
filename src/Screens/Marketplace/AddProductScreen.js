@@ -48,6 +48,19 @@ import {backPage} from '../../Services/CommonMethods';
 import STRING from '../../Services/Constants/STRINGS';
 
 const UNITS = ['per_night', 'per_person', 'per_plate', 'per_kg', 'per_piece', 'per_dozen', 'per_hour', 'per_package'];
+
+// The unit a new listing most likely sells by, so a tour does not start out "per piece".
+// Only a starting point — the vendor can still pick any unit.
+const DEFAULT_UNIT = {
+  tour_package: 'per_person',
+  guide_service: 'per_person',
+  activity_ticket: 'per_person',
+  boat_ride: 'per_person',
+  room_night: 'per_night',
+  stay_package: 'per_package',
+  menu_item: 'per_plate',
+  thali: 'per_plate',
+};
 const STEP_KEYS = ['STEP_BASICS', 'STEP_DETAILS', 'STEP_PHOTOS', 'STEP_REVIEW'];
 
 const AddProductScreen = ({navigation, route}) => {
@@ -171,6 +184,7 @@ const AddProductScreen = ({navigation, route}) => {
     async c => {
       setCat(c);
       setAttrs({});
+      if (DEFAULT_UNIT[c.code]) setUnit(DEFAULT_UNIT[c.code]);
       const res = await categoryAttributeSchema(c.id, navigation);
       if (res?.data?.success) {
         const d = res.data.data;

@@ -8,6 +8,8 @@
 import React from 'react';
 import {View, Text, TouchableOpacity, StyleSheet} from 'react-native';
 import Ionicons from 'react-native-vector-icons/Ionicons';
+import {isTourCategory} from '../../Services/categoryTheme';
+import {tourDuration} from './TourDetails';
 import LinearGradient from 'react-native-linear-gradient';
 import {useTranslation} from 'react-i18next';
 import CachedImage from '../Customs/CachedImage';
@@ -55,6 +57,11 @@ const ProductCard = ({product, onPress, vertical = false, style: cardStyle}) => 
   const siteName = product.site?.name;
   const rating = product.rating_avg_rate;
   const horizontal = !vertical && (style === 'food' || style === 'service');
+  // a tour's length is the first thing a traveller compares — listProducts sends
+  // the attributes, so it is on the card, not only on the detail page
+  const duration = isTourCategory(product.product_category?.code)
+    ? tourDuration(product.attributes, t)
+    : null;
 
   const press = () => onPress?.(product);
 
@@ -115,6 +122,13 @@ const ProductCard = ({product, onPress, vertical = false, style: cardStyle}) => 
           <View style={s.ratePill}>
             <Ionicons name="star" size={10} color="#F1C766" />
             <Text style={s.ratePillTxt}>{Number(rating).toFixed(1)}</Text>
+          </View>
+        )}
+
+        {!!duration && (
+          <View style={s.durPill}>
+            <Ionicons name="time-outline" size={10} color="#fff" />
+            <Text style={s.durTxt}>{duration}</Text>
           </View>
         )}
 
@@ -261,6 +275,19 @@ const s = StyleSheet.create({
   unit: {fontSize: 11, color: C.textLight, fontWeight: '600'},
   rateRow: {flexDirection: 'row', alignItems: 'center', gap: 3},
   rateTxt: {fontSize: 12, fontWeight: '700', color: C.textMid},
+  durPill: {
+    position: 'absolute',
+    top: 8,
+    left: 8,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 999,
+    backgroundColor: 'rgba(13,61,74,0.82)',
+  },
+  durTxt: {color: '#fff', fontSize: 10.5, fontWeight: '800'},
 });
 
 export default ProductCard;

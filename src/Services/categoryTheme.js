@@ -124,8 +124,13 @@ const PRODUCT = {
   none: T('#C1492E', '#6E2415', '🍛', 'menu'), // food / services (enquiry)
 };
 
-export const productTheme = bookingType =>
-  PRODUCT[norm(bookingType)] || PRODUCT.none;
+// A tour books by date like a room, but it is not a stay — it gets its own look
+// rather than the bed glyph. Keyed on the product category code.
+const TOUR = T('#1B6B7B', '#0D3D4A', '🧭', 'tour');
+const isTourCode = code => /tour/.test(String(code || ''));
+
+export const productTheme = (bookingType, code) =>
+  isTourCode(code) ? TOUR : PRODUCT[norm(bookingType)] || PRODUCT.none;
 
 // ── Per-kind section policy ───────────────────────────────────────────────────
 // The mockup's core idea: one screen skeleton, but WHICH sections render and in
@@ -206,7 +211,18 @@ const BOOKING = {
   },
 };
 
-export const bookingMeta = bookingType => BOOKING[norm(bookingType)] || BOOKING.none;
+// A tour is enquired about, not "checked for availability" like a room; its key
+// facts (duration, group, departures) are laid out by TourDetails.
+const TOUR_BOOKING = {
+  pillKey: 'MARKETPLACE.BT_TOUR',
+  ctaKey: 'MARKETPLACE.CTA_TOUR',
+  boxKeys: [],
+};
+
+export const bookingMeta = (bookingType, code) =>
+  isTourCode(code) ? TOUR_BOOKING : BOOKING[norm(bookingType)] || BOOKING.none;
+
+export const isTourCategory = isTourCode;
 
 // ── Category display group ────────────────────────────────────────────────────
 /**

@@ -12,8 +12,17 @@ import {C} from './theme';
 
 const asArray = v => (Array.isArray(v) ? v : v == null || v === '' ? [] : [v]);
 
+// A `list` value is an array of lines. A tour saved before lists existed holds its
+// itinerary as one block of text, so that is read one line per entry.
+export const asLines = v =>
+  Array.isArray(v)
+    ? v
+    : typeof v === 'string' && v.trim()
+    ? v.split(/\r?\n/).filter(l => l.trim() !== '')
+    : [];
+
 const SchemaField = ({name, def = {}, value, onChange, error}) => {
-  const {i18n} = useTranslation();
+  const {t, i18n} = useTranslation();
   const label =
     (i18n.language === 'mr' && def.mr_label) ||
     def.label ||
@@ -25,7 +34,12 @@ const SchemaField = ({name, def = {}, value, onChange, error}) => {
       <Text style={s.label}>
         {label} {def.required ? <Text style={s.req}>*</Text> : null}
       </Text>
-      {(def.min != null || def.max != null) && (
+      {type === 'list' && def.max_items != null && (
+        <Text style={s.hint}>
+          {asLines(value).length} / {def.max_items}
+        </Text>
+      )}
+      {type !== 'list' && (def.min != null || def.max != null) && (
         <Text style={s.hint}>
           {def.min != null ? def.min : ''}
           {def.min != null && def.max != null ? '–' : ''}
@@ -103,6 +117,52 @@ const SchemaField = ({name, def = {}, value, onChange, error}) => {
         placeholder={def.placeholder || ''}
         placeholderTextColor={C.textLight}
       />
+    );
+  } else if (type === 'list') {
+    // One input per line — a tour's days, what's included, pickup points. The vendor
+    // adds and removes lines; the server keeps them in this order.
+    const lines = asLines(value);
+    const rows = lines.length ? lines : [''];
+    const full = def.max_items != null && lines.length >= def.max_items;
+    const setLine = (i, text) => {
+      const next = [...rows];
+      next[i] = text;
+      onChange(next);
+    };
+    control = (
+      <View>
+        {rows.map((line, i) => (
+          <View key={i} style={s.listRow}>
+            <Text style={s.listNo}>{i + 1}</Text>
+            <TextInput
+              style={[s.input, s.listInput, error && s.errBorder]}
+              value={line}
+              onChangeText={text => setLine(i, text)}
+              multiline
+              placeholder={def.placeholder || label}
+              placeholderTextColor={C.textLight}
+              maxLength={def.max}
+            />
+            {rows.length > 1 && (
+              <TouchableOpacity
+                style={s.listRemove}
+                onPress={() => onChange(rows.filter((_, j) => j !== i))}
+                accessibilityLabel={t('MARKETPLACE.LIST_REMOVE')}
+                hitSlop={{top: 8, bottom: 8, left: 8, right: 8}}>
+                <Text style={s.listRemoveTxt}>×</Text>
+              </TouchableOpacity>
+            )}
+          </View>
+        ))}
+        {!full && (
+          <TouchableOpacity
+            style={s.listAdd}
+            onPress={() => onChange([...rows, ''])}
+            activeOpacity={0.8}>
+            <Text style={s.listAddTxt}>+ {t('MARKETPLACE.LIST_ADD')}</Text>
+          </TouchableOpacity>
+        )}
+      </View>
     );
   } else if (type === 'text') {
     control = (
@@ -185,6 +245,22 @@ const s = StyleSheet.create({
   optTxt: {fontSize: 11.5, fontWeight: '700', color: C.textMid},
   optTxtOn: {color: C.oceanMid},
   optTxtForest: {color: C.forestMid},
+  listRow: {flexDirection: 'row', alignItems: 'flex-start', marginBottom: 7},
+  listNo: {width: 20, paddingTop: 12, fontSize: 11, fontWeight: '800', color: C.oceanMid},
+  listInput: {flex: 1, height: undefined, minHeight: 42, paddingTop: 11, paddingBottom: 11, textAlignVertical: 'top'},
+  listRemove: {width: 30, height: 42, alignItems: 'center', justifyContent: 'center'},
+  listRemoveTxt: {fontSize: 20, color: C.textLight, fontWeight: '600'},
+  listAdd: {
+    alignSelf: 'flex-start',
+    marginLeft: 20,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 9,
+    borderWidth: 1,
+    borderStyle: 'dashed',
+    borderColor: C.oceanMid,
+  },
+  listAddTxt: {fontSize: 11.5, fontWeight: '700', color: C.oceanMid},
   errBorder: {borderColor: '#B23A2E'},
   errTxt: {fontSize: 10.5, color: '#B23A2E', marginTop: 5},
 });
