@@ -99,7 +99,7 @@ const TripWhereScreen = ({navigation, route}) => {
   // Two tiles a row on a phone, three on a tablet, so answers fill the width.
   const columns = isTablet ? 3 : 2;
   const {options, loading, quote, load, ask} = useTripForm();
-  const {cart, refresh, update} = useTripCart();
+  const {cart, refresh, startNew, update} = useTripCart();
 
   const [towns, setTowns] = useState([]);
   const [interests, setInterests] = useState([]);
@@ -146,7 +146,16 @@ const TripWhereScreen = ({navigation, route}) => {
     load(navigation);
     // Creates the draft trip if there is not one, which is what gives us a
     // trip_id to save the answers against.
-    refresh(undefined, navigation).then(() => setRestored(true));
+    //
+    // Opened to plan (the AI Trip button, the home card, My Trips) after a trip
+    // was generated: that trip is done, so this is the next one, with an empty
+    // form. "Change" on the review always names a step, and edits the trip
+    // being planned, generated or not.
+    const planningNext =
+      cart.status === 'generated' && !route?.params?.step && !route?.params?.mode;
+    (planningNext ? startNew(navigation) : refresh(undefined, navigation)).then(() =>
+      setRestored(true),
+    );
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 

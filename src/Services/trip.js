@@ -59,12 +59,12 @@ export const useTripCart = () => {
   const dispatch = useDispatch();
   const cart = useSelector(selectCart);
 
-  /** Load the open cart, or a specific trip. */
-  const refresh = useCallback(
+  /** Load exactly this trip, or the open draft when `tripId` is undefined. */
+  const load = useCallback(
     async (tripId, navigation) => {
       dispatch(cartLoading(true));
       try {
-        const res = await getCart(tripId ?? cart.tripId, navigation);
+        const res = await getCart(tripId, navigation);
         if (ok(res)) {
           dispatch(cartReceived(res.data.data));
           return true;
@@ -76,7 +76,27 @@ export const useTripCart = () => {
       }
       return false;
     },
-    [dispatch, cart.tripId],
+    [dispatch],
+  );
+
+  /** Load the open cart, or a specific trip. */
+  const refresh = useCallback(
+    (tripId, navigation) => load(tripId ?? cart.tripId, navigation),
+    [load, cart.tripId],
+  );
+
+  /**
+   * Start the next trip. Once a trip is generated it is finished, but it was
+   * still the trip remembered here, so planning again reopened it with all
+   * its answers filled in. This forgets it and opens the traveller's draft;
+   * the server makes a new one when there is none.
+   */
+  const startNew = useCallback(
+    navigation => {
+      dispatch(cartCleared());
+      return load(undefined, navigation);
+    },
+    [dispatch, load],
   );
 
   /** Days, base town or title. Each returns the whole cart. */
@@ -128,7 +148,7 @@ export const useTripCart = () => {
 
   const clear = useCallback(() => dispatch(cartCleared()), [dispatch]);
 
-  return {cart, refresh, update, reorder, clear};
+  return {cart, refresh, startNew, update, reorder, clear};
 };
 
 /**
@@ -230,8 +250,12 @@ export const useTripPlanner = () => {
       dispatch(generateStarted());
 
       try {
+        // From the form, the draft its answers were saved on is named, so the
+        // server plans that draft rather than making a second trip and leaving
+        // the draft holding every answer (the next trip opened with them all
+        // filled in). The server ignores an id that is not the caller's draft.
         const res = filters
-          ? await planTrip(filters, navigation)
+          ? await planTrip(tripId ? {...filters, trip_id: tripId} : filters, navigation)
           : await planFromCart(target, navigation);
 
         if (ok(res)) {
