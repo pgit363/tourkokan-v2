@@ -625,7 +625,7 @@ const styles = StyleSheet.create(scaleFontSizes({
   },
   pillEmoji: {
     fontSize: 15,
-    lineHeight: 18,
+    lineHeight: 20, // 18 clipped the top of taller emoji
     flexShrink: 0,
   },
   pillText: {

@@ -268,7 +268,8 @@ const s = StyleSheet.create({
     fontWeight: '800',
     color: C.textDark,
     marginTop: 3,
-    lineHeight: 18,
+    // Room for Marathi vowel signs above the line (was 18, cut them off)
+    lineHeight: 20,
   },
   sub: {fontSize: 11, color: C.textLight, marginTop: 3},
   price: {fontSize: 15, fontWeight: '800'},

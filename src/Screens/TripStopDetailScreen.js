@@ -188,7 +188,8 @@ const s = StyleSheet.create({
     fontSize: 24,
     fontWeight: '700',
     color: C.textDark,
-    lineHeight: 30,
+    // Room for Marathi vowel signs above the line (was 30, cut them off)
+    lineHeight: 33,
     textAlign: 'left',
   },
   cats: {fontSize: 13.5, color: C.textMid, marginTop: 4, textAlign: 'left'},

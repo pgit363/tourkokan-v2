@@ -688,7 +688,9 @@ const qc = StyleSheet.create({
     fontWeight: '800',
     color: C.textDark,
     letterSpacing: -0.4,
-    lineHeight: 27,
+    // 1.35x: Marathi vowel signs sit above the letters, and at 27 their
+    // tops were cut off.
+    lineHeight: 31,
     textAlign: 'left',
     marginBottom: 7,
   },

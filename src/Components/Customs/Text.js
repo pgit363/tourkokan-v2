@@ -23,7 +23,14 @@ const GlobalText = ({text, style, ...rest}) => {
     const flat = StyleSheet.flatten(finalStyle) || {};
     const size = flat.fontSize;
     if (size && size <= 18) {
-      finalStyle = [styles.text, style, {fontSize: ms(size)}];
+      const bumped = {fontSize: ms(size)};
+      // The line grows with the text. Only the font used to be scaled, so on a
+      // tablet a 12.5 on an 18 line became ~16 on 18, and the top of every
+      // line was cut off — Marathi first, whose vowel signs sit above it.
+      if (typeof flat.lineHeight === 'number') {
+        bumped.lineHeight = flat.lineHeight * (bumped.fontSize / size);
+      }
+      finalStyle = [styles.text, style, bumped];
     }
   }
 
