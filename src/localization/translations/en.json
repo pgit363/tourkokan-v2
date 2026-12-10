@@ -759,7 +759,14 @@
     "STOPS": "Stops",
     "DEPARTURE": "Departure",
     "OFFLINE_MSG": "You are offline. Showing cached data.",
-    "LOADING_MORE": "Loading more..."
+    "LOADING_MORE": "Loading more...",
+    "YOUR_JOURNEY": "Your journey",
+    "FULL_ROUTE": "Full route",
+    "ONE_STOP": "{{count}} stop",
+    "N_STOPS": "{{count}} stops",
+    "DURATION_HM": "{{h}} h {{m}} min",
+    "DURATION_H": "{{h}} h",
+    "DURATION_M": "{{m}} min"
   },
   "ROUTES_LIST_SCREEN": {
     "TITLE": "Route Stops",

@@ -180,14 +180,85 @@ const sk = StyleSheet.create(scaleFontSizes({
 
 // ─── Route Card ───────────────────────────────────────────────────────────────
 
+/** A timetable time as "10:40 AM", or null — 00:00 is how a missing time was imported. */
+const clock = (value, t) =>
+  value && !/^00:00(:00)?$/.test(String(value)) ? formatClock(value, t) : null;
+
+const duration = (minutes, t) => {
+  if (minutes == null) {
+    return null;
+  }
+  const h = Math.floor(minutes / 60);
+  const m = minutes % 60;
+  if (!h) {
+    return t('ALL_ROUTES_SCREEN.DURATION_M', {m});
+  }
+  return m
+    ? t('ALL_ROUTES_SCREEN.DURATION_HM', {h, m})
+    : t('ALL_ROUTES_SCREEN.DURATION_H', {h});
+};
+
+/**
+ * The traveller's own ride on this route: where they get on and off, and when.
+ * The card used to show only the route from its origin to its terminus, with
+ * the origin's departure — useless to someone boarding mid-way.
+ */
+const Journey = ({journey, t}) => {
+  const between = [
+    duration(journey.minutes, t),
+    journey.stops === 1
+      ? t('ALL_ROUTES_SCREEN.ONE_STOP', {count: 1})
+      : t('ALL_ROUTES_SCREEN.N_STOPS', {count: journey.stops}),
+    journey.distance != null ? `${parseFloat(journey.distance).toFixed(1)} km` : null,
+  ].filter(Boolean);
+
+  return (
+    <View style={s.journey}>
+      <Text style={s.journeyEyebrow}>{t('ALL_ROUTES_SCREEN.YOUR_JOURNEY')}</Text>
+      <View style={s.journeyRow}>
+        <View style={s.journeyEnd}>
+          <Text style={s.journeyTime}>{clock(journey.from?.time, t) || '—'}</Text>
+          <Text style={s.journeyStop} numberOfLines={2}>
+            {journey.from?.name}
+          </Text>
+        </View>
+        <View style={s.journeyMid}>
+          <View style={s.journeyTrack}>
+            <View style={s.journeyDot} />
+            <View style={s.journeyLine} />
+            <Ionicons name="bus" size={14} color={C.oceanMid} />
+            <View style={s.journeyLine} />
+            <View style={[s.journeyDot, s.journeyDotEnd]} />
+          </View>
+          <Text style={s.journeyBetween} numberOfLines={2}>
+            {between.join(' · ')}
+          </Text>
+        </View>
+        <View style={[s.journeyEnd, s.journeyEndRight]}>
+          <Text style={[s.journeyTime, s.textRight]}>
+            {clock(journey.to?.time, t) || '—'}
+          </Text>
+          <Text style={[s.journeyStop, s.textRight]} numberOfLines={2}>
+            {journey.to?.name}
+          </Text>
+        </View>
+      </View>
+    </View>
+  );
+};
+
 const RouteCard = ({item, onPress, t}) => {
   const busImage = getBusImage(item?.bus_type?.type || '');
   const badgeColor = getBadgeColor(item?.bus_type?.meta_data || '');
   const routeName = `${item?.source_place?.name || ''} → ${item?.destination_place?.name || ''}`;
   const stopsCount = item?.route_stops_count ?? item?.route_stops?.length ?? 0;
   const distance = item?.distance != null ? `${parseFloat(item.distance).toFixed(1)} km` : '—';
-  const departure = formatClock(item?.start_time, t) || '—';
+  const departure = clock(item?.start_time, t) || '—';
   const busType = item?.bus_type?.type || '';
+  const journey = item?.journey;
+  const routeTimes = [clock(item?.start_time, t), clock(item?.end_time, t)]
+    .filter(Boolean)
+    .join(' – ');
 
   return (
     <TouchableOpacity
@@ -200,38 +271,64 @@ const RouteCard = ({item, onPress, t}) => {
         <Text style={s.cardTypeBarText}>{busType}</Text>
       </View>
 
-      {/* ── Card body ── */}
-      <View style={s.cardBody}>
-        {/* Bus icon + route name */}
-        <View style={s.cardHeader}>
-          <View style={s.busIconWrap}>
-            <View style={s.busIconBg} />
-            <Image source={busImage} style={s.busIcon} resizeMode="contain" />
-          </View>
-          <Text style={s.cardRouteName} numberOfLines={2}>{routeName}</Text>
-        </View>
-
-        {/* Divider */}
-        <View style={s.cardDivider} />
-
-        {/* Stats row */}
-        <View style={s.statsRow}>
-          <View style={s.statItem}>
-            <Text style={s.statValue}>{distance}</Text>
-            <Text style={s.statLabel}>{t('ALL_ROUTES_SCREEN.DISTANCE')}</Text>
-          </View>
-          <View style={s.statDivider} />
-          <View style={s.statItem}>
-            <Text style={s.statValue}>{stopsCount}</Text>
-            <Text style={s.statLabel}>{t('ALL_ROUTES_SCREEN.STOPS')}</Text>
-          </View>
-          <View style={s.statDivider} />
-          <View style={s.statItem}>
-            <Text style={s.statValue}>{departure}</Text>
-            <Text style={s.statLabel}>{t('ALL_ROUTES_SCREEN.DEPARTURE')}</Text>
+      {/* ── Searched between two stops: their ride first, the whole route below ── */}
+      {journey ? (
+        <View style={s.cardBody}>
+          <Journey journey={journey} t={t} />
+          <View style={s.fullRoute}>
+            <Image source={busImage} style={s.fullRouteIcon} resizeMode="contain" />
+            <View style={s.fullRouteText}>
+              <Text style={s.fullRouteLabel}>{t('ALL_ROUTES_SCREEN.FULL_ROUTE')}</Text>
+              <Text style={s.fullRouteName} numberOfLines={2}>
+                {routeName}
+              </Text>
+              <Text style={s.fullRouteMeta} numberOfLines={1}>
+                {[
+                  routeTimes,
+                  distance !== '—' ? distance : null,
+                  stopsCount === 1
+                    ? t('ALL_ROUTES_SCREEN.ONE_STOP', {count: 1})
+                    : t('ALL_ROUTES_SCREEN.N_STOPS', {count: stopsCount}),
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
+              </Text>
+            </View>
           </View>
         </View>
-      </View>
+      ) : (
+        <View style={s.cardBody}>
+          {/* Bus icon + route name */}
+          <View style={s.cardHeader}>
+            <View style={s.busIconWrap}>
+              <View style={s.busIconBg} />
+              <Image source={busImage} style={s.busIcon} resizeMode="contain" />
+            </View>
+            <Text style={s.cardRouteName} numberOfLines={2}>{routeName}</Text>
+          </View>
+
+          {/* Divider */}
+          <View style={s.cardDivider} />
+
+          {/* Stats row */}
+          <View style={s.statsRow}>
+            <View style={s.statItem}>
+              <Text style={s.statValue}>{distance}</Text>
+              <Text style={s.statLabel}>{t('ALL_ROUTES_SCREEN.DISTANCE')}</Text>
+            </View>
+            <View style={s.statDivider} />
+            <View style={s.statItem}>
+              <Text style={s.statValue}>{stopsCount}</Text>
+              <Text style={s.statLabel}>{t('ALL_ROUTES_SCREEN.STOPS')}</Text>
+            </View>
+            <View style={s.statDivider} />
+            <View style={s.statItem}>
+              <Text style={s.statValue}>{departure}</Text>
+              <Text style={s.statLabel}>{t('ALL_ROUTES_SCREEN.DEPARTURE')}</Text>
+            </View>
+          </View>
+        </View>
+      )}
     </TouchableOpacity>
   );
 };
@@ -777,6 +874,74 @@ const s = StyleSheet.create(scaleFontSizes({
     color: C.oceanMid,
     marginBottom: 2,
   },
+  // ── The traveller's ride (searched between two stops) ──
+  journey: {
+    backgroundColor: 'rgba(27,107,123,0.07)',
+    borderRadius: 14,
+    paddingHorizontal: 12,
+    paddingTop: 10,
+    paddingBottom: 12,
+  },
+  journeyEyebrow: {
+    fontSize: 10,
+    fontWeight: '800',
+    color: C.oceanMid,
+    textTransform: 'uppercase',
+    letterSpacing: 0.6,
+    marginBottom: 8,
+    textAlign: 'left',
+  },
+  journeyRow: {flexDirection: 'row', alignItems: 'flex-start', gap: 8},
+  journeyEnd: {flex: 1, minWidth: 0},
+  journeyEndRight: {alignItems: 'flex-end'},
+  journeyTime: {
+    fontSize: 19,
+    fontWeight: '800',
+    color: C.textDark,
+    lineHeight: 26,
+    textAlign: 'left',
+  },
+  journeyStop: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: C.textMid,
+    lineHeight: 18,
+    marginTop: 2,
+    textAlign: 'left',
+  },
+  textRight: {textAlign: 'right'},
+  journeyMid: {flex: 1.1, alignItems: 'center', paddingTop: 8},
+  journeyTrack: {flexDirection: 'row', alignItems: 'center', alignSelf: 'stretch', gap: 3},
+  journeyDot: {width: 7, height: 7, borderRadius: 4, backgroundColor: C.oceanMid},
+  journeyDotEnd: {backgroundColor: C.white, borderWidth: 2, borderColor: C.oceanMid},
+  journeyLine: {flex: 1, height: 2, borderRadius: 1, backgroundColor: 'rgba(27,107,123,0.35)'},
+  journeyBetween: {
+    fontSize: 11.5,
+    fontWeight: '600',
+    color: C.textMid,
+    lineHeight: 16,
+    marginTop: 6,
+    textAlign: 'center',
+  },
+  // ── The whole route, under the ride ──
+  fullRoute: {flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 10, paddingHorizontal: 2},
+  fullRouteIcon: {width: 44, height: 44, flexShrink: 0},
+  fullRouteText: {flex: 1, minWidth: 0},
+  fullRouteLabel: {
+    fontSize: 10,
+    color: C.textLight,
+    textTransform: 'uppercase',
+    letterSpacing: 0.3,
+    textAlign: 'left',
+  },
+  fullRouteName: {
+    fontSize: 13.5,
+    fontWeight: '600',
+    color: C.textDark,
+    lineHeight: 19,
+    textAlign: 'left',
+  },
+  fullRouteMeta: {fontSize: 11.5, color: C.textLight, lineHeight: 16, marginTop: 1, textAlign: 'left'},
   statLabel: {
     fontSize: 10,
     color: C.textLight,

@@ -759,7 +759,14 @@
     "STOPS": "थांबे",
     "DEPARTURE": "निघण्याची वेळ",
     "OFFLINE_MSG": "तुम्ही ऑफलाइन आहात. कॅश डेटा दाखवत आहे.",
-    "LOADING_MORE": "अधिक लोड होत आहे..."
+    "LOADING_MORE": "अधिक लोड होत आहे...",
+    "YOUR_JOURNEY": "तुमचा प्रवास",
+    "FULL_ROUTE": "पूर्ण मार्ग",
+    "ONE_STOP": "{{count}} थांबा",
+    "N_STOPS": "{{count}} थांबे",
+    "DURATION_HM": "{{h}} तास {{m}} मि.",
+    "DURATION_H": "{{h}} तास",
+    "DURATION_M": "{{m}} मि."
   },
   "ROUTES_LIST_SCREEN": {
     "TITLE": "मार्गाचे थांबे",
