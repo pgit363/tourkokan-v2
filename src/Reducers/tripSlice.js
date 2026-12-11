@@ -69,6 +69,16 @@ const initialState = {
   /** The last answer to "what would this filter set give me". Free to ask. */
   quote: null,
   quoting: false,
+
+  // ── Adding to a plan already made ─────────────────────────────────────────
+  /**
+   * Places near a generated trip's towns, for its edit mode. Apart from
+   * `browse` on purpose: that is step 2's list for the trip being built, and
+   * searching here must not change what step 2 shows.
+   */
+  addable: [],
+  addableLoading: false,
+  addableFailed: false,
 };
 
 const trip = createSlice({
@@ -149,6 +159,18 @@ const trip = createSlice({
     },
 
     /**
+     * The traveller saved their own changes to a plan. Replaces the plan in
+     * state only when it is the same trip: a plan reopened from My Trips is
+     * carried in the screen's params, and must not overwrite another trip's.
+     */
+    itineraryEdited(state, action) {
+      const d = action.payload || {};
+      if (d.trip_id != null && d.trip_id === state.itineraryTripId) {
+        state.itinerary = d.itinerary ?? state.itinerary;
+      }
+    },
+
+    /**
      * Payload is the server's `reason`, not a sentence. Copy is chosen in the
      * screen so the same reason can read differently in different places.
      */
@@ -194,6 +216,18 @@ const trip = createSlice({
       state.credits = action.payload?.credits ?? state.credits;
     },
 
+    addableStarted(state) {
+      state.addableLoading = true;
+      state.addableFailed = false;
+    },
+
+    /** Null when the search failed: the sheet says so, rather than "none". */
+    addableReceived(state, action) {
+      state.addableLoading = false;
+      state.addableFailed = action.payload == null;
+      state.addable = Array.isArray(action.payload?.places) ? action.payload.places : [];
+    },
+
     quoteStarted(state) {
       state.quoting = true;
     },
@@ -221,12 +255,15 @@ export const {
   generateStarted,
   generateSucceeded,
   generateFailed,
+  itineraryEdited,
   browseStarted,
   browseReceived,
   optionsStarted,
   optionsReceived,
   quoteStarted,
   quoteReceived,
+  addableStarted,
+  addableReceived,
 } = trip.actions;
 
 // ── Selectors ───────────────────────────────────────────────────────────────

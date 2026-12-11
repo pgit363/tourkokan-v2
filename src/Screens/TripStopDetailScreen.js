@@ -6,10 +6,9 @@
  * the stop the traveller already has, given room to breathe.
  *
  * That also decides what it does NOT show. The design sketches "Move to Day 2"
- * and "Remove stop", but a generated itinerary has no edit endpoint — the cart
- * operations work on drafts, not on a plan that has been produced. Rendering
- * those buttons would mean two controls that cannot do anything, so they are
- * left out until the server can honour them.
+ * and "Remove stop" here; they live in the plan screen's edit mode instead
+ * (ItineraryScreen, Components/Trip/PlanEditor), where every change is held
+ * as a draft and saved together, so this screen stays read-only.
  *
  * Opening hours and a street address are likewise absent from the site row, so
  * the design's "Open today" line has nothing truthful behind it yet.

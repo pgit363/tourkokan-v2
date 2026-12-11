@@ -26,6 +26,7 @@ import {
   reorderCart,
   tripQuestionSet,
   updateCart,
+  updatePlan,
 } from './Api/TripServices';
 import {
   cartCleared,
@@ -38,6 +39,9 @@ import {
   generateFailed,
   generateStarted,
   generateSucceeded,
+  itineraryEdited,
+  addableReceived,
+  addableStarted,
   optionsReceived,
   optionsStarted,
   quoteReceived,
@@ -320,6 +324,83 @@ export const useTripPlanner = () => {
     picked: places,
     generate,
   };
+};
+
+/**
+ * Saving the traveller's own changes to a generated plan.
+ *
+ * The draft is the screen's while it is being edited — it is the traveller's
+ * unsaved work, not server data. What the server sends back is: it goes into
+ * the store, and the screen draws the plan from there (or from its params,
+ * for a trip reopened from My Trips, which the caller updates).
+ *
+ * Resolves `{ok: true, data}` with `{trip_id, itinerary, credits}`, or
+ * `{ok: false, reason}` with the server's reason code, `network` or `timeout`.
+ */
+export const useTripEditor = () => {
+  const dispatch = useDispatch();
+
+  const save = useCallback(
+    async (tripId, days, navigation) => {
+      try {
+        const res = await updatePlan(tripId, days, navigation);
+        if (ok(res)) {
+          dispatch(itineraryEdited(res.data.data));
+          return {ok: true, data: res.data.data};
+        }
+        if (res?.timedOut) {
+          return {ok: false, reason: 'timeout'};
+        }
+        return {ok: false, reason: res?.data?.data?.reason || 'save_failed'};
+      } catch (e) {
+        log.error('saving plan edits failed', {tripId, message: e?.message});
+        return {ok: false, reason: 'network'};
+      }
+    },
+    [dispatch],
+  );
+
+  return {save};
+};
+
+/** Numbers each search for places to add, so only the newest answer is kept. */
+let addableSeq = 0;
+
+/**
+ * Places that can be added to a generated trip: those around the trip's own
+ * towns, as the planner would offer them, narrowed by name as the traveller
+ * types. The server finds the towns from the trip id.
+ */
+export const useTripAddable = () => {
+  const dispatch = useDispatch();
+  const {addable, addableLoading, addableFailed} = useSelector(selectCart);
+
+  const search = useCallback(
+    async (tripId, text, navigation) => {
+      const seq = ++addableSeq;
+      dispatch(addableStarted());
+      try {
+        const term = (text || '').trim();
+        const res = await browsePlaces(
+          term ? {trip_id: tripId, search: term} : {trip_id: tripId},
+          navigation,
+        );
+        if (seq !== addableSeq) {
+          return;
+        }
+        dispatch(addableReceived(ok(res) ? res.data.data : null));
+      } catch (e) {
+        if (seq !== addableSeq) {
+          return;
+        }
+        log.error('places to add failed', {tripId, message: e?.message});
+        dispatch(addableReceived(null));
+      }
+    },
+    [dispatch],
+  );
+
+  return {places: addable, loading: addableLoading, failed: addableFailed, search};
 };
 
 /**

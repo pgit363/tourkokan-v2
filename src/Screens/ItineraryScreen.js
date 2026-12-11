@@ -9,10 +9,16 @@
  * Every fact rendered here came from our own rows. The model chose the order
  * and wrote the notes; names, phone numbers and bus times were attached by the
  * server afterwards, so nothing on this screen is something a model said.
+ *
+ * A plan can be edited here too: the pencil turns the days into a list the
+ * traveller rearranges — move up or down, to another day, remove, add, set
+ * times — held as a draft on the phone and saved in one request. The server
+ * rebuilds the legs and bus times from the saved order (see tripEdit.js).
  */
 import React, {useCallback, useEffect, useMemo, useState} from 'react';
 import {
   ActivityIndicator,
+  Alert,
   ScrollView,
   StyleSheet,
   TouchableOpacity,
@@ -24,9 +30,41 @@ import Ionicons from 'react-native-vector-icons/Ionicons';
 import {useTranslation} from 'react-i18next';
 import GlobalText from '../Components/Customs/Text';
 import TripStopCard from '../Components/Trip/TripStopCard';
+import {
+  AddPlaceSheet,
+  EditStopRow,
+  StopActionsSheet,
+  TimesSheet,
+} from '../Components/Trip/PlanEditor';
 import {C} from '../Components/Marketplace/theme';
 import {formatClock, navigateTo} from '../Services/CommonMethods';
-import {isShortWalk, useTripPlanner} from '../Services/trip';
+import {
+  isShortWalk,
+  useTripAddable,
+  useTripEditor,
+  useTripPlanner,
+} from '../Services/trip';
+import {
+  addStop,
+  canAdd,
+  canMoveTo,
+  canRemove,
+  canShift,
+  dayPastMidnight,
+  daysByPlace,
+  earliestArrive,
+  isChanged,
+  moveToDay,
+  removeStop,
+  setTimes,
+  shiftStop,
+  sightCount,
+  toDraft,
+  toPayload,
+} from '../Services/tripEdit';
+
+/** Waiting for one sheet to close before the next opens; iOS drops a second modal presented mid-dismiss. */
+const SHEET_HANDOFF_MS = 350;
 
 // ── Pieces ──────────────────────────────────────────────────────────────────
 
@@ -384,6 +422,115 @@ const ItineraryScreen = ({navigation, route}) => {
   }, []);
   const edit = useCallback(() => navigation.goBack(), [navigation]);
 
+  // ── Editing the plan ──────────────────────────────────────────────────────
+  const {save} = useTripEditor();
+  const addable = useTripAddable();
+  /** Null while the plan is only being read; the traveller's unsaved changes while editing. */
+  const [draft, setDraft] = useState(null);
+  const editing = draft !== null;
+  const [saving, setSaving] = useState(false);
+  const [justSaved, setJustSaved] = useState(false);
+  /** Index, in the day on screen, of the stop whose sheet is open. */
+  const [actionsFor, setActionsFor] = useState(null);
+  const [timesFor, setTimesFor] = useState(null);
+  const [adding, setAdding] = useState(false);
+
+  /** The trip this plan is saved as. A plan reopened from My Trips carries its own. */
+  const planTripId = saved?.trip_id ?? (mine ? itineraryTripId : null);
+  const changed = useMemo(
+    () => editing && !!shown && isChanged(draft, shown),
+    [editing, draft, shown],
+  );
+
+  const startEditing = useCallback(() => {
+    setJustSaved(false);
+    setDraft(toDraft(shown));
+  }, [shown]);
+
+  const stopEditing = useCallback(() => {
+    setActionsFor(null);
+    setTimesFor(null);
+    setAdding(false);
+    setDraft(null);
+  }, []);
+
+  /** Leaving edit mode loses the changes, so it asks first when there are any. */
+  const cancelEditing = useCallback(() => {
+    if (!changed) {
+      stopEditing();
+      return;
+    }
+    Alert.alert(t('TRIP.EDIT_DISCARD_TITLE'), t('TRIP.EDIT_DISCARD_BODY'), [
+      {text: t('TRIP.EDIT_KEEP_EDITING'), style: 'cancel'},
+      {text: t('TRIP.EDIT_DISCARD'), style: 'destructive', onPress: stopEditing},
+    ]);
+  }, [changed, stopEditing, t]);
+
+  // Back — the button, the gesture or Android's own — ends editing first,
+  // rather than leaving the screen with the changes in it.
+  useEffect(() => {
+    if (!editing) {
+      return undefined;
+    }
+    return navigation.addListener('beforeRemove', e => {
+      e.preventDefault();
+      cancelEditing();
+    });
+  }, [editing, navigation, cancelEditing]);
+
+  useEffect(() => {
+    if (!justSaved) {
+      return undefined;
+    }
+    const hide = setTimeout(() => setJustSaved(false), 4000);
+    return () => clearTimeout(hide);
+  }, [justSaved]);
+
+  const saveEditing = useCallback(async () => {
+    const late = dayPastMidnight(draft);
+    if (late !== -1) {
+      setDay(late);
+      Alert.alert(
+        t('TRIP.EDIT_PAST_MIDNIGHT_TITLE'),
+        t('TRIP.EDIT_PAST_MIDNIGHT', {n: draft[late].day}),
+      );
+      return;
+    }
+    if (!changed) {
+      stopEditing();
+      return;
+    }
+
+    setSaving(true);
+    const result = await save(planTripId, toPayload(draft), navigation);
+    setSaving(false);
+
+    if (result.ok) {
+      // A reopened trip is drawn from the params; a fresh one from the
+      // store, which the save has already updated.
+      if (saved) {
+        navigation.setParams({saved: {...saved, ...result.data}});
+      }
+      stopEditing();
+      setJustSaved(true);
+      return;
+    }
+
+    Alert.alert(
+      t('TRIP.EDIT_SAVE_FAILED_TITLE'),
+      t(`TRIP.EDIT_ERR_${String(result.reason).toUpperCase()}`, {
+        defaultValue: t('TRIP.EDIT_ERR_GENERIC'),
+      }),
+    );
+  }, [draft, changed, save, planTripId, navigation, saved, stopEditing, t]);
+
+  /** Hand one sheet to the next once the first has gone. */
+  const openTimesFromActions = useCallback(() => {
+    const index = actionsFor;
+    setActionsFor(null);
+    setTimeout(() => setTimesFor(index), SHEET_HANDOFF_MS);
+  }, [actionsFor]);
+
   // A reopened trip is already whole; a generation still in flight from an
   // earlier screen must not replace it with a spinner.
   if (generating && !saved) {
@@ -414,6 +561,7 @@ const ItineraryScreen = ({navigation, route}) => {
   const days = shown.days || [];
   const current = days[day] || days[0] || {stops: [], legs: []};
   const legs = current.legs || [];
+  const draftDay = editing ? draft[day] || draft[0] : null;
 
   return (
     <View style={s.screen}>
@@ -424,25 +572,54 @@ const ItineraryScreen = ({navigation, route}) => {
           <TouchableOpacity
             style={s.back}
             accessibilityRole="button"
-            accessibilityLabel={t('TRIP.BACK')}
-            onPress={() => navigation.goBack()}>
-            <Ionicons name="chevron-back" size={20} color={C.white} />
+            accessibilityLabel={t(editing ? 'TRIP.EDIT_CANCEL' : 'TRIP.BACK')}
+            onPress={editing ? cancelEditing : () => navigation.goBack()}>
+            <Ionicons
+              name={editing ? 'close' : 'chevron-back'}
+              size={20}
+              color={C.white}
+            />
           </TouchableOpacity>
           <View style={s.headerText}>
             <GlobalText
-              text={shown.trip?.title || t('TRIP.MY_TRIP')}
+              text={
+                editing
+                  ? t('TRIP.EDIT_TITLE')
+                  : shown.trip?.title || t('TRIP.MY_TRIP')
+              }
               style={s.headerTitle}
             />
-            {credits != null && (
+            {editing ? (
               <GlobalText
-                text={t('TRIP.PLANS_LEFT', {count: credits})}
+                text={shown.trip?.title || t('TRIP.MY_TRIP')}
                 style={s.headerMeta}
               />
+            ) : (
+              credits != null && (
+                <GlobalText
+                  text={t('TRIP.PLANS_LEFT', {count: credits})}
+                  style={s.headerMeta}
+                />
+              )
             )}
           </View>
+          {/* Rearranging the plan, setting its times. Only a plan saved as a
+              trip can be edited; that is every plan shown here. */}
+          {!editing && !!planTripId && (
+            <TouchableOpacity
+              style={s.headerAction}
+              accessibilityRole="button"
+              accessibilityLabel={t('TRIP.EDIT_PLAN')}
+              onPress={startEditing}
+              activeOpacity={0.8}
+              hitSlop={{top: 8, bottom: 8, left: 8, right: 8}}>
+              <Ionicons name="create-outline" size={18} color={C.white} />
+            </TouchableOpacity>
+          )}
           {/* Every number on the trip in one place — what you want on the
               road, rather than scrolling a day to find the one stop that
               takes bookings. */}
+          {!editing && (
           <TouchableOpacity
             style={s.headerAction}
             accessibilityRole="button"
@@ -454,6 +631,7 @@ const ItineraryScreen = ({navigation, route}) => {
             hitSlop={{top: 8, bottom: 8, left: 8, right: 8}}>
             <Ionicons name="call-outline" size={18} color={C.white} />
           </TouchableOpacity>
+          )}
         </View>
 
         <View style={s.tabs}>
@@ -473,7 +651,46 @@ const ItineraryScreen = ({navigation, route}) => {
         </View>
       </View>
 
+      {editing ? (
+        <ScrollView contentContainerStyle={s.body}>
+          <View style={s.editNote}>
+            <Ionicons name="information-circle-outline" size={17} color={C.oceanMid} />
+            <GlobalText text={t('TRIP.EDIT_HINT')} style={s.editNoteTxt} />
+          </View>
+
+          {draftDay.stops.map((stop, i) => (
+            <EditStopRow
+              key={stop.key}
+              stop={stop}
+              index={i}
+              canUp={canShift(draftDay, i, -1)}
+              canDown={canShift(draftDay, i, 1)}
+              onUp={() => setDraft(d => shiftStop(d, day, i, -1))}
+              onDown={() => setDraft(d => shiftStop(d, day, i, 1))}
+              onTimes={() => setTimesFor(i)}
+              onMore={() => setActionsFor(i)}
+            />
+          ))}
+
+          <TouchableOpacity
+            style={[s.addPlace, !canAdd(draft, day) && s.addPlaceOff]}
+            onPress={() => setAdding(true)}
+            accessibilityRole="button">
+            <Ionicons name="add-circle-outline" size={19} color={C.oceanMid} />
+            <GlobalText
+              text={t('TRIP.EDIT_ADD_PLACE', {n: draftDay.day})}
+              style={s.addPlaceTxt}
+            />
+          </TouchableOpacity>
+        </ScrollView>
+      ) : (
       <ScrollView contentContainerStyle={s.body}>
+        {justSaved && (
+          <View style={s.savedNote}>
+            <Ionicons name="checkmark-circle" size={17} color={C.forestMid} />
+            <GlobalText text={t('TRIP.EDIT_SAVED')} style={s.savedNoteTxt} />
+          </View>
+        )}
         <View style={s.dayHead}>
           {!!current.theme && (
             <GlobalText text={current.theme} style={s.theme} />
@@ -556,7 +773,30 @@ const ItineraryScreen = ({navigation, route}) => {
           </View>
         ))}
       </ScrollView>
+      )}
 
+      {editing ? (
+        <View style={[s.footer, s.editFooter]}>
+          <TouchableOpacity
+            style={s.footerGhost}
+            accessibilityRole="button"
+            disabled={saving}
+            onPress={cancelEditing}>
+            <GlobalText text={t('TRIP.EDIT_CANCEL')} style={s.footerGhostTxt} />
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={[s.footerBtn, s.footerFlex]}
+            accessibilityRole="button"
+            disabled={saving}
+            onPress={saveEditing}>
+            {saving ? (
+              <ActivityIndicator color={C.white} />
+            ) : (
+              <GlobalText text={t('TRIP.EDIT_SAVE')} style={s.footerTxt} />
+            )}
+          </TouchableOpacity>
+        </View>
+      ) : (
       <View style={s.footer}>
         {/*
           The plan is already saved — the server persisted it when it was
@@ -579,6 +819,66 @@ const ItineraryScreen = ({navigation, route}) => {
           <GlobalText text={t('TRIP.SAVE_TRIP')} style={s.footerTxt} />
         </TouchableOpacity>
       </View>
+      )}
+
+      {editing && (
+        <>
+          <StopActionsSheet
+            stop={actionsFor != null ? draftDay.stops[actionsFor] : null}
+            days={draft
+              .map((d, index) => ({index, day: d.day}))
+              .filter(d => d.index !== day)
+              .map(d => ({
+                ...d,
+                allowed:
+                  actionsFor != null && canMoveTo(draft, day, actionsFor, d.index),
+                why:
+                  sightCount(draftDay) <= 1
+                    ? t('TRIP.EDIT_LAST_PLACE')
+                    : t('TRIP.EDIT_DAY_FULL_SHORT'),
+              }))}
+            canRemove={actionsFor != null && canRemove(draftDay, actionsFor)}
+            onTimes={openTimesFromActions}
+            onMove={target => {
+              const index = actionsFor;
+              setActionsFor(null);
+              setDraft(d => moveToDay(d, day, index, target));
+            }}
+            onRemove={() => {
+              const index = actionsFor;
+              setActionsFor(null);
+              setDraft(d => removeStop(d, day, index));
+            }}
+            onClose={() => setActionsFor(null)}
+          />
+          <TimesSheet
+            stop={timesFor != null ? draftDay.stops[timesFor] : null}
+            earliest={timesFor != null ? earliestArrive(draftDay, timesFor) : null}
+            earliestPlace={timesFor > 0 ? draftDay.stops[timesFor - 1].site : null}
+            onSave={(arrive, depart) => {
+              const index = timesFor;
+              setTimesFor(null);
+              setDraft(d => setTimes(d, day, index, arrive, depart));
+            }}
+            onClose={() => setTimesFor(null)}
+          />
+          <AddPlaceSheet
+            visible={adding}
+            day={draftDay.day}
+            full={!canAdd(draft, day)}
+            places={addable.places}
+            loading={addable.loading}
+            failed={addable.failed}
+            onSearch={q => addable.search(planTripId, q, navigation)}
+            inPlan={daysByPlace(draft)}
+            onPick={site => {
+              setAdding(false);
+              setDraft(d => addStop(d, day, site));
+            }}
+            onClose={() => setAdding(false)}
+          />
+        </>
+      )}
     </View>
   );
 };
@@ -714,6 +1014,60 @@ const s = StyleSheet.create({
     justifyContent: 'center',
   },
   footerTxt: {fontSize: 15, fontWeight: '700', color: C.white},
+  editFooter: {flexDirection: 'row', gap: 10},
+  footerFlex: {flex: 1},
+  footerGhost: {
+    flex: 1,
+    height: 50,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: C.line,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  footerGhostTxt: {fontSize: 15, fontWeight: '700', color: C.textMid},
+
+  editNote: {
+    flexDirection: 'row',
+    gap: 9,
+    alignItems: 'flex-start',
+    backgroundColor: 'rgba(27,107,123,0.08)',
+    borderRadius: 14,
+    padding: 12,
+    marginBottom: 12,
+  },
+  editNoteTxt: {
+    flex: 1,
+    fontSize: 12.5,
+    lineHeight: 18,
+    color: C.oceanDeep,
+    textAlign: 'left',
+  },
+  addPlace: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    height: 48,
+    borderRadius: 14,
+    borderWidth: 1.5,
+    borderStyle: 'dashed',
+    borderColor: 'rgba(27,107,123,0.4)',
+    marginTop: 4,
+  },
+  addPlaceOff: {opacity: 0.5},
+  addPlaceTxt: {fontSize: 14, fontWeight: '700', color: C.oceanMid},
+  savedNote: {
+    flexDirection: 'row',
+    gap: 8,
+    alignItems: 'center',
+    backgroundColor: 'rgba(46,92,58,0.1)',
+    borderRadius: 12,
+    paddingVertical: 9,
+    paddingHorizontal: 12,
+    marginBottom: 12,
+  },
+  savedNoteTxt: {fontSize: 13, fontWeight: '700', color: C.forestMid},
 
   center: {
     flex: 1,

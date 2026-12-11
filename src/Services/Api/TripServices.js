@@ -132,6 +132,14 @@ export const getSavedTrip = (trip_id, navigation) =>
   comnPost('v2/trip/getTrip', {trip_id}, navigation);
 
 /**
+ * Save the traveller's own arrangement of a generated plan: every day's
+ * places in order, with times. Free. Answers like getTrip, with the plan
+ * rebuilt by the server — or `{reason}` when it refused the arrangement.
+ */
+export const updatePlan = (trip_id, days, navigation) =>
+  comnPost('v2/trip/updatePlan', {trip_id, days}, navigation);
+
+/**
  * Resolve a Google Maps link the traveller pasted.
  *
  * Server-side because a maps.app.goo.gl link carries no coordinates — only a
