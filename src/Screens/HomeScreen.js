@@ -24,7 +24,6 @@ import {
 } from 'react-native';
 import {SystemBars} from 'react-native-edge-to-edge';
 import {SafeAreaView, useSafeAreaInsets} from 'react-native-safe-area-context';
-import LinearGradient from 'react-native-linear-gradient';
 import {useFocusEffect} from '@react-navigation/native';
 import {connect, useSelector} from 'react-redux';
 import {useTranslation} from 'react-i18next';
@@ -76,9 +75,10 @@ import {exitApp, navigateTo} from '../Services/CommonMethods';
 import {useConnectivityGate} from '../Components/Common/useConnectivityGate';
 import {useResponsive} from '../Services/responsive';
 import {UpdateContext} from '../Context/UpdateContext';
-import HotPlaces from '../Components/Sections/HotPlaces';
-import VendorCTA from '../Components/Sections/VendorCTA';
 import SharePlaceCTA from '../Components/Sections/SharePlaceCTA';
+import GetAround from '../Components/Sections/GetAround';
+import NextBuses from '../Components/Sections/NextBuses';
+import TrendingPlaces from '../Components/Sections/TrendingPlaces';
 // TripCTA retired from Home — the AI trip planner now lives in the center tab (CustomTabBar).
 import STRING from '../Services/Constants/STRINGS';
 import DIMENSIONS from '../Services/Constants/DIMENSIONS';
@@ -115,7 +115,7 @@ const RADIUS = 18;
 
 // ─── Sub-components ────────────────────────────────────────────────────────────
 
-// Taluka card (glassmorphism)
+// Taluka card (glassmorphism): photo (or the town's art), name, tag line.
 const TalukaCard = ({item, onPress, cardWidth, imgHeight}) => {
   // Tablet: moderate bump for the card's fixed-px text and heart.
   const {isTablet, ms} = useResponsive();
@@ -164,8 +164,8 @@ const TalukaCard = ({item, onPress, cardWidth, imgHeight}) => {
       </View>
       <View style={ts.talukaInfo}>
         <Text style={[ts.talukaName, isTablet && {fontSize: ms(15)}]} numberOfLines={1}>{item.name}</Text>
-        {item.description ? (
-          <Text style={[ts.talukaDesc, isTablet && {fontSize: ms(11), lineHeight: ms(16)}]} numberOfLines={2}>{item.description}</Text>
+        {item.tag_line || item.description ? (
+          <Text style={[ts.talukaDesc, isTablet && {fontSize: ms(11), lineHeight: ms(16)}]} numberOfLines={2}>{item.tag_line || item.description}</Text>
         ) : item.places_count != null ? (
           <Text style={ts.talukaDesc}>{item.places_count} places to explore</Text>
         ) : null}
@@ -241,6 +241,15 @@ const AdBanner = ({bannerImages, label, size, bannerHeight, minHeight}) => {
 let LANDING_CALL_COUNT = 0;
 let LANDING_HIT_COUNT = 0;
 
+/**
+ * The phone's date and time, "YYYY-MM-DD HH:mm:ss". Sent with the landing
+ * request, it makes the page's `routes` the next buses leaving (NextBuses).
+ */
+const localDateTime = (d = new Date()) => {
+  const pad = n => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+};
+
 const HomeScreen = ({navigation, route, ...props}) => {
   const {t, i18n} = useTranslation();
   const insets = useSafeAreaInsets();
@@ -255,6 +264,8 @@ const HomeScreen = ({navigation, route, ...props}) => {
   // ── State ──
   const [offline, setOffline] = useState(false);
   const [currentCity, setCurrentCity] = useState(null);
+  /** The taluka picked in the header; null for all of Sindhudurg. */
+  const [selectedCityId, setSelectedCityId] = useState(null);
   const [sindhudurg, setSindh] = useState({});
   const [refreshing, setRefreshing] = useState(false);
   const [modePopup, setModePopup] = useState(false);
@@ -262,9 +273,6 @@ const HomeScreen = ({navigation, route, ...props}) => {
   const [alertMessage, setAlertMessage] = useState('');
   const [isInitialLoad, setIsInitialLoad] = useState(true);
   const [isLandingDataFetched, setIsLandingDataFetched] = useState(false);
-  // Roles straight off the landing response. VendorCTA needs these before the
-  // offline cache is written (that write is deferred), so it cannot read them itself.
-  const [landingRoles, setLandingRoles] = useState(null);
   const [activeTab, setActiveTab] = useState(null);
   const [showCityDropdown, setShowCityDropdown] = useState(false);
   const [showSplash, setShowSplash] = useState(false);
@@ -312,7 +320,7 @@ const HomeScreen = ({navigation, route, ...props}) => {
     },
     {cities: [], routes: [], bannerObject: {}, trending: {}, hot_sites: [], isLoading: true, isFetching: true},
   );
-  const {cities, bannerObject, trending, hot_sites, isLoading} = state;
+  const {cities, routes, bannerObject, trending, isLoading} = state;
 
 
   const topComponentCities = useMemo(
@@ -613,7 +621,10 @@ const HomeScreen = ({navigation, route, ...props}) => {
       }
 
       const selectedCity = await getSelectedCity();
-      const data = selectedCity ? {site_id: selectedCity.id} : {site_id};
+      const data = {
+        ...(selectedCity ? {site_id: selectedCity.id} : {site_id}),
+        datetime: localDateTime(),
+      };
 
       // Only show skeleton on initial load (no cached data).
       // When called as background refresh, update data silently.
@@ -627,6 +638,7 @@ const HomeScreen = ({navigation, route, ...props}) => {
 
         setSindh({id: 0, name: t('CITY.SINDHUDURG')});
 
+        setSelectedCityId(selectedCity?.id ? Number(selectedCity.id) : null);
         if (selectedCity?.id !== 0) {
           const foundCity = res.data.data.cities.find(c => c.id === selectedCity?.id);
           if (foundCity) {
@@ -678,9 +690,6 @@ const HomeScreen = ({navigation, route, ...props}) => {
         }
 
         setRefreshing(false);
-        // Straight off the wire — the cache write below is deferred, and
-        // dataSync can hand back a previous session's cached user.
-        setLandingRoles(res.data.data.user?.roles || []);
         setTimeout(() => setOfflineData(res.data.data), 2000);
       }
 
@@ -756,6 +765,7 @@ const HomeScreen = ({navigation, route, ...props}) => {
 
     setShowCityDropdown(false);
     setCurrentCity(city.name);
+    setSelectedCityId(city.id ? Number(city.id) : null);
     isFetchingRef.current = false;
     dispatch({type: 'SET_LOADING', payload: true});
 
@@ -771,6 +781,10 @@ const HomeScreen = ({navigation, route, ...props}) => {
       callLandingPageAPI(city.id);
     }
   };
+
+  // The home's sections are memoised; this keeps their town picker on the latest.
+  const onCitySelectRef = useRef(onCitySelect);
+  onCitySelectRef.current = onCitySelect;
 
   const openProfile = () => navigateTo(navigation, t('SCREEN.PROFILE_VIEW'));
   const getSiteDetails = site => navigateTo(navigation, t('SCREEN.SITE_DETAIL'), {city: site});
@@ -798,9 +812,12 @@ const HomeScreen = ({navigation, route, ...props}) => {
   };
 
   // ── Memoized list content — won't re-render on dropdown toggle ──
+  // The order is the home screen design's: sponsored hero with the search on
+  // its foot, shortcuts, talukas, the next buses from your town, a sponsored
+  // banner, trending places, events, and sharing a place.
   const listHeader = useMemo(() => (
     <>
-      {/* ── BANNER ── */}
+      {/* ── HERO (sponsored) ── */}
       <View style={[s.bannerWrap, {height: heroHeight}]}>
         {bannerObject?.HOME_HERO?.length > 0 ? (
           <Banner
@@ -813,17 +830,17 @@ const HomeScreen = ({navigation, route, ...props}) => {
           />
         ) : (
           <View style={[s.heroPlaceholder, {height: heroHeight}]}>
-            <View style={ts.adLabelBadge}>
-              <Text style={ts.adLabelText}>{t('HOME.AD_LABEL')}</Text>
-            </View>
             <Text style={ts.adIcon}>📢</Text>
             <Text style={ts.adText}>{t('HOME.AD_SPACE')}</Text>
             <Text style={ts.adSize}>{t('HOME.AD_TAP')}</Text>
           </View>
         )}
+        <View style={s.sponsoredTag} pointerEvents="none">
+          <Text style={s.sponsoredText}>{t('HOME.SPONSORED')}</Text>
+        </View>
       </View>
 
-      {/* ── SEARCH ── */}
+      {/* ── SEARCH ── on the foot of the hero */}
       <View style={s.searchSection}>
         <TouchableOpacity
           style={s.searchBox}
@@ -834,42 +851,12 @@ const HomeScreen = ({navigation, route, ...props}) => {
         </TouchableOpacity>
       </View>
 
-      {/* ── LOCAL BUSES ── promoted to the hero slot under search. The AI trip
-           planner moved to the center tab, so Local Buses now leads the home. */}
-      <Text style={s.sectionTitle}>{t('HOME.BUS_SECTION')}</Text>
-      <View style={s.sectionPad}>
-        <TouchableOpacity
-          activeOpacity={0.85}
-          onPress={() => ensureOnline(() => navigateTo(navigation, STRING.SCREEN.BUS_ROUTE_LIST))}
-          style={s.busCardWrap}>
-          <LinearGradient
-            colors={['rgba(196,151,42,0.9)', 'rgba(107,66,38,0.9)']}
-            start={{x: 0, y: 0}}
-            end={{x: 1, y: 1}}
-            style={[s.busCard, isTablet && {padding: 28}]}>
-            <Image
-              source={require('../Assets/Images/Bus1_png_high.png')}
-              style={[s.busIcon, isTablet && {width: 68, height: 68}]}
-              resizeMode="contain"
-            />
-            <View style={s.busInfo}>
-              <Text style={[s.busTitle, isTablet && {fontSize: 21}]}>{t('HOME.BUS_TITLE')}</Text>
-              <Text style={[s.busSubtitle, isTablet && {fontSize: 14}]}>{t('HOME.BUS_SUBTITLE')}</Text>
-            </View>
-            <Ionicons name="arrow-forward" size={isTablet ? 26 : 22} color="rgba(255,255,255,0.7)" />
-          </LinearGradient>
-        </TouchableOpacity>
-      </View>
+      {/* ── GET AROUND ── */}
+      <GetAround navigation={navigation} ensureOnline={ensureOnline} />
 
-      {/* ── BECOME A VENDOR CTA (M1) ── */}
-      <VendorCTA navigation={navigation} roles={landingRoles} />
-
-      {/* ── SHARE YOUR PLACE CTA ── public places only locals know */}
-      <SharePlaceCTA navigation={navigation} />
-
-      {/* ── EXPLORE TALUKAS ── */}
-      <View style={s.section}>
-        <Text style={s.sectionTitle}>{t('HOME.EXPLORE_TALUKAS')}</Text>
+      {/* ── TALUKAS ── */}
+      <View style={s.talukaSection}>
+        <Text style={s.sectionTitle}>{t('HOME.TALUKAS')}</Text>
         <FlatList
           horizontal
           data={sortedCities}
@@ -888,10 +875,21 @@ const HomeScreen = ({navigation, route, ...props}) => {
         />
       </View>
 
-      {/* Local Buses card now leads the home screen (promoted above, under search). */}
+      {/* ── NEXT BUSES ── from the picked town */}
+      {cities.length > 0 && (
+        <NextBuses
+          navigation={navigation}
+          routes={routes}
+          townName={currentCity || t('CITY.SINDHUDURG')}
+          towns={topComponentCities.filter(c => c?.name)}
+          selectedCityId={selectedCityId}
+          onPickTown={city => onCitySelectRef.current(city)}
+          ensureOnline={ensureOnline}
+        />
+      )}
 
       {/* ── MID AD BANNER ── */}
-      <View style={s.sectionPad}>
+      <View style={[s.sectionPad, s.afterSection]}>
         <AdBanner
           bannerImages={bannerObject?.HOME_MIDDLE}
           label={t('HOME.AD_LABEL')}
@@ -899,26 +897,24 @@ const HomeScreen = ({navigation, route, ...props}) => {
         />
       </View>
 
-      {/* ── POPULAR SPOTS ── (hidden: implementation pending) */}
-
-      {/* ── HOT PLACES ── */}
-      <HotPlaces
-        hot_sites={hot_sites}
-        onCardPress={getSiteDetails}
+      {/* ── TRENDING ── */}
+      <TrendingPlaces
+        trending={trending}
+        place={currentCity || t('CITY.SINDHUDURG')}
+        navigation={navigation}
       />
 
       {/* ── EVENTS ── */}
-      <Text style={s.sectionTitle}>{t('HOME.EVENTS_SECTION')}</Text>
-      <View style={s.section}>
+      <View style={s.afterSection}>
         <TouchableOpacity
           style={[
             s.eventsBanner,
-            {minHeight: isTablet ? 124 : 94},
+            {minHeight: isTablet ? 124 : 88},
             isTablet && {padding: 28},
           ]}
           onPress={() => ensureOnline(() => navigation.navigate(STRING.SCREEN.EVENTS_LIST))}
           activeOpacity={0.85}>
-          <Ionicons name="calendar" size={isTablet ? 44 : 36} color="#FFFFFF" />
+          <Ionicons name="calendar" size={isTablet ? 44 : 32} color="#FFFFFF" />
           <View style={{flex: 1}}>
             <Text style={[s.eventsBannerTitle, {fontSize: isTablet ? 21 : 17}]}>{t('HOME.EVENTS_TITLE')}</Text>
             <Text style={[s.eventsBannerSub, isTablet && {fontSize: 14}]}>{t('HOME.EVENTS_SUBTITLE')}</Text>
@@ -926,9 +922,12 @@ const HomeScreen = ({navigation, route, ...props}) => {
           <Ionicons name="arrow-forward-circle" size={isTablet ? 32 : 26} color="rgba(255,255,255,0.8)" />
         </TouchableOpacity>
       </View>
+
+      {/* ── SHARE A PLACE ── */}
+      <SharePlaceCTA navigation={navigation} />
     </>
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  ), [bannerObject, cities, trending, hot_sites, offline, navigation, isTablet, rWidth, heroHeight, cardWidth, cardImgH, ensureOnline]);
+  ), [bannerObject, cities, sortedCities, routes, topComponentCities, trending, offline, navigation, isTablet, rWidth, heroHeight, cardWidth, cardImgH, ensureOnline, selectedCityId, currentCity, t]);
 
   // Clears the floating tab bar, which CustomTabBar lifts by the bottom
   // inset: without it, on 3-button navigation the last 48dp of the page
@@ -937,6 +936,7 @@ const HomeScreen = ({navigation, route, ...props}) => {
     <View
       style={[
         s.sectionPad,
+        s.afterSection,
         {paddingBottom: (isTablet ? 150 : 100) + insets.bottom},
       ]}>
       <AdBanner
@@ -1171,23 +1171,45 @@ const s = StyleSheet.create({
   },
 
   // ── Search ──
+  // The search sits on the foot of the hero, over its last 28dp.
   searchSection: {
     paddingHorizontal: 20,
-    paddingVertical: 16,
-    backgroundColor: 'rgba(250,247,240,0.95)',
-    marginBottom: 24,
+    marginTop: -28,
+    zIndex: 2,
   },
   searchBox: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
+    minHeight: 56,
     backgroundColor: C.white,
-    borderRadius: 20,
-    paddingHorizontal: 18,
-    paddingVertical: 14,
-    borderWidth: 2,
-    borderColor: 'rgba(27,107,123,0.22)',
+    borderRadius: 18,
+    paddingHorizontal: 16,
+    shadowColor: C.oceanDeep,
+    shadowOffset: {width: 0, height: 10},
+    shadowOpacity: 0.18,
+    shadowRadius: 13,
+    elevation: 6,
   },
+  sponsoredTag: {
+    position: 'absolute',
+    left: 12,
+    top: 12,
+    height: 22,
+    paddingHorizontal: 8,
+    borderRadius: 11,
+    backgroundColor: 'rgba(28,25,23,0.72)',
+    justifyContent: 'center',
+  },
+  sponsoredText: {
+    fontSize: 10.5,
+    fontWeight: '700',
+    letterSpacing: 0.8,
+    color: C.white,
+  },
+  talukaSection: {marginTop: 26},
+  // Between sections that have no margin of their own.
+  afterSection: {marginTop: 26, marginBottom: 0},
   searchPlaceholder: {
     flex: 1,
     fontSize: 15,
@@ -1206,8 +1228,8 @@ const s = StyleSheet.create({
   },
   sectionTitle: {
     fontFamily: undefined,
-    fontSize: 20,
-    fontWeight: '700',
+    fontSize: 19,
+    fontWeight: '800',
     color: C.textDark,
     paddingHorizontal: 20,
     marginBottom: 14,
@@ -1223,7 +1245,7 @@ const s = StyleSheet.create({
   seeAllText: {fontSize: 13, color: C.oceanMid, fontWeight: '600'},
   eventsBanner: {
     flexDirection: 'row', alignItems: 'center', gap: 14,
-    marginHorizontal: 20, borderRadius: 16,
+    marginHorizontal: 20, borderRadius: 18,
     backgroundColor: C.oceanMid,
     paddingHorizontal: 18, paddingVertical: 18,
   },
@@ -1231,7 +1253,7 @@ const s = StyleSheet.create({
   eventsBannerSub: {fontSize: 12, color: 'rgba(255,255,255,0.8)'},
 
   // ── Talukas ──
-  talukasList: {paddingHorizontal: 20, paddingBottom: 8},
+  talukasList: {paddingHorizontal: 20},
 
   // ── Bus card ──
   busCardWrap: {
