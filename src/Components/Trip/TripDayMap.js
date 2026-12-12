@@ -51,6 +51,7 @@ import {
   metresBetween,
   navigateUrl,
   needsRoute,
+  roadPieces,
 } from '../../Services/tripMap';
 
 /** Sindhudurg, for the moment before the map has fitted the day. */
@@ -172,11 +173,15 @@ const TripDayMap = ({
     }
   }, [asked, canAsk, fetchRoad]);
 
-  const roadLine = useMemo(
-    () => (allowRoad ? decodePolyline(road?.polyline) : []),
+  // The road in pieces: one for a day driven end to end; roads and dashed
+  // crossings for a day with an island fort in it.
+  const pieces = useMemo(
+    () => (allowRoad ? roadPieces(road) : []),
     [allowRoad, road],
   );
-  const onRoad = roadLine.length >= 2;
+  const roadLine = useMemo(() => pieces.flatMap(p => p.coordinates), [pieces]);
+  const onRoad = pieces.some(p => p.byRoad);
+  const partByRoad = onRoad && pieces.some(p => !p.byRoad);
   const straight = useMemo(
     () => points.map(({latitude, longitude}) => ({latitude, longitude})),
     [points],
@@ -192,7 +197,7 @@ const TripDayMap = ({
     () => points.map(p => `${p.key}@${p.latitude},${p.longitude}`).join('|'),
     [points],
   );
-  const roadKey = onRoad ? road?.polyline : '';
+  const roadKey = onRoad ? String(road?.key ?? road?.polyline ?? '') : '';
 
   // A pin from another day, or one a drag has renumbered, is not this one.
   useEffect(() => {
@@ -416,10 +421,13 @@ const TripDayMap = ({
   if (!allowRoad) {
     summary = t('TRIP.PLAN_MAP_UNSAVED');
   } else if (onRoad) {
-    summary = t('TRIP.PLAN_MAP_BY_ROAD', {
-      km: road.distance_km,
-      time: formatDuration(road.minutes, t),
-    });
+    summary = t(
+      partByRoad ? 'TRIP.PLAN_MAP_PART_ROAD' : 'TRIP.PLAN_MAP_BY_ROAD',
+      {
+        km: road.distance_km,
+        time: formatDuration(road.minutes, t),
+      },
+    );
   }
 
   const stopTime = stop => {
@@ -482,14 +490,28 @@ const TripDayMap = ({
             )
           )
         ) : onRoad ? (
-          <Polyline
-            key={`road-${dayNumber}`}
-            coordinates={roadLine}
-            strokeColor={C.oceanMid}
-            strokeWidth={5}
-            lineJoin="round"
-            lineCap="round"
-          />
+          // Kinds in the key too: a dashed piece must never be reconciled
+          // into a road one (see above).
+          pieces.map((piece, i) =>
+            piece.byRoad ? (
+              <Polyline
+                key={`road-${dayNumber}-${i}`}
+                coordinates={piece.coordinates}
+                strokeColor={C.oceanMid}
+                strokeWidth={5}
+                lineJoin="round"
+                lineCap="round"
+              />
+            ) : (
+              <Polyline
+                key={`crossing-${dayNumber}-${i}`}
+                coordinates={piece.coordinates}
+                strokeColor={C.oceanMid}
+                strokeWidth={3}
+                lineDashPattern={[10, 8]}
+              />
+            ),
+          )
         ) : (
           straight.length >= 2 && (
             <Polyline
