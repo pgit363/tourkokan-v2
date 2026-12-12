@@ -241,6 +241,13 @@ const AdBanner = ({bannerImages, label, size, bannerHeight, minHeight}) => {
 let LANDING_CALL_COUNT = 0;
 let LANDING_HIT_COUNT = 0;
 
+// The spotlight ad covers the screen and nothing scrolls behind it, so a
+// swipe that starts and ends on it would count as a tap. It opens only on a
+// real tap (the finger moved less than TAP_SLOP) once it has been up for
+// SPLASH_ARM_MS, so a scroll or a touch already on its way is not a click.
+const SPLASH_ARM_MS = 700;
+const TAP_SLOP = 12;
+
 /**
  * The phone's date and time, "YYYY-MM-DD HH:mm:ss". Sent with the landing
  * request, it makes the page's `routes` the next buses leaving (NextBuses).
@@ -286,8 +293,13 @@ const HomeScreen = ({navigation, route, ...props}) => {
   const pendingSplashRef = useRef(false);
   const modePopupOpenRef = useRef(false);
   const showSplashRef = useRef(false);
+  const splashShownAtRef = useRef(0);
+  const splashTouchRef = useRef(null);
   useEffect(() => {
     showSplashRef.current = showSplash;
+    if (showSplash) {
+      splashShownAtRef.current = Date.now();
+    }
   }, [showSplash]);
   const splashShownRef = useRef(false);
   const isFetchingRef = useRef(false);
@@ -1082,7 +1094,17 @@ const HomeScreen = ({navigation, route, ...props}) => {
           {splashBanner[0] && (
             <TouchableOpacity
               activeOpacity={1}
-              onPress={() => {
+              onPressIn={e => {
+                splashTouchRef.current = {x: e.nativeEvent.pageX, y: e.nativeEvent.pageY};
+              }}
+              onPress={e => {
+                const start = splashTouchRef.current;
+                const moved =
+                  !start ||
+                  Math.hypot(e.nativeEvent.pageX - start.x, e.nativeEvent.pageY - start.y) > TAP_SLOP;
+                if (moved || Date.now() - splashShownAtRef.current < SPLASH_ARM_MS) {
+                  return;
+                }
                 if (splashBanner[0]?.id) recordBannerClick(splashBanner[0].id, 'APP_SPLASH');
                 if (splashBanner[0].redirect_url) {
                   Linking.openURL(splashBanner[0].redirect_url);
