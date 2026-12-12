@@ -34,6 +34,17 @@ const LIMIT = 4;
 const nameOf = (place, lang) =>
   (lang === 'mr' && place?.mr_name) || place?.name || '';
 
+/**
+ * Whether two place names are the same town: "Kudal", "Kudal St Depot".
+ * A bus leaving Kudal "via Kudal" says nothing, so that via is not shown.
+ */
+const sameTown = (a, b) => {
+  const norm = v => (v || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+  const x = norm(a);
+  const y = norm(b);
+  return !!x && !!y && (x === y || x.startsWith(`${y} `) || y.startsWith(`${x} `));
+};
+
 /** "HH:MM" on the phone's clock, comparable with a departure's `time`. */
 const clock = () => {
   const now = new Date();
@@ -111,7 +122,9 @@ const NextBuses = ({
             const dep = route.departure;
             const to = nameOf(route.destination_place, i18n.language) || '—';
             const meta = [
-              dep.via ? t('HOME.VIA', {place: dep.via}) : null,
+              dep.via && !sameTown(dep.via, dep.from?.name)
+                ? t('HOME.VIA', {place: dep.via})
+                : null,
               formatDuration(dep.minutes, t),
               dep.distance_km != null
                 ? t('HOME.KM', {km: Math.round(dep.distance_km)})
