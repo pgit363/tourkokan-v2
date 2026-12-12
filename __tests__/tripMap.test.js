@@ -1,9 +1,13 @@
 import {
+  REROUTE_MIN_MS,
+  arrivedAt,
   decodePolyline,
   directionsUrl,
   formatDuration,
   mapStops,
+  metresBetween,
   navigateUrl,
+  needsRoute,
   withRoadKm,
 } from '../src/Services/tripMap';
 
@@ -113,5 +117,32 @@ describe('withRoadKm', () => {
   it('leaves the plan alone without a road', () => {
     expect(withRoadKm(legs, null)).toBe(legs);
     expect(withRoadKm(undefined, null)).toEqual([]);
+  });
+});
+
+describe('navigating inside the app', () => {
+  const beach = {latitude: 16.056, longitude: 73.47};
+
+  it('measures metres and knows when you have arrived', () => {
+    expect(
+      Math.round(metresBetween(beach, {latitude: 16.0569, longitude: 73.47})),
+    ).toBe(100);
+    expect(arrivedAt({latitude: 16.0565, longitude: 73.47}, beach)).toBe(true);
+    expect(arrivedAt({latitude: 16.0575, longitude: 73.47}, beach)).toBe(false);
+    expect(arrivedAt(null, beach)).toBe(false);
+  });
+
+  it('asks for the road again for a new stop, or far from where it last asked', () => {
+    const here = {latitude: 16.0, longitude: 73.4};
+    const last = {targetKey: 'a', origin: here, at: 0};
+
+    expect(needsRoute(null, here, 'a', 0)).toBe(true);
+    expect(needsRoute(last, here, 'b', 1)).toBe(true);
+    expect(needsRoute(last, here, 'a', REROUTE_MIN_MS)).toBe(false);
+
+    const away = {latitude: 16.005, longitude: 73.4}; // ~550 m
+    expect(needsRoute(last, away, 'a', REROUTE_MIN_MS - 1)).toBe(false);
+    expect(needsRoute(last, away, 'a', REROUTE_MIN_MS)).toBe(true);
+    expect(needsRoute(last, null, 'a', REROUTE_MIN_MS)).toBe(false);
   });
 });

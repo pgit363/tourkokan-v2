@@ -93,6 +93,11 @@ const initialState = {
    * draws straight lines; an absent key means not asked yet.
    */
   roads: {},
+  /**
+   * In-app navigation: the road last asked for to the next stop —
+   * {targetKey, origin, at, road}; `road` null means a straight line.
+   */
+  nav: null,
 };
 
 const trip = createSlice({
@@ -275,6 +280,10 @@ const trip = createSlice({
       state.roads[`${tripId}:${day}`] = road ?? null;
     },
 
+    navRouteReceived(state, action) {
+      state.nav = action.payload ?? null;
+    },
+
     quoteStarted(state) {
       state.quoting = true;
     },
@@ -313,6 +322,7 @@ export const {
   addableStarted,
   addableReceived,
   roadReceived,
+  navRouteReceived,
 } = trip.actions;
 
 // ── Selectors ───────────────────────────────────────────────────────────────

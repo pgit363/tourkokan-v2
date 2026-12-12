@@ -166,3 +166,51 @@ export const formatDuration = (minutes, t) => {
     ? t('ALL_ROUTES_SCREEN.DURATION_HM', {h, m})
     : t('ALL_ROUTES_SCREEN.DURATION_H', {h});
 };
+
+// ── Navigating inside the app ───────────────────────────────────────────────
+
+/** Within this of a stop, the traveller has arrived. */
+export const ARRIVE_M = 75;
+/** Moved this far from where the route was asked from: ask again. */
+export const REROUTE_M = 400;
+/** …but not more often than this, so a fast drive is not a request a minute. */
+export const REROUTE_MIN_MS = 45000;
+
+/** Metres between two {latitude, longitude}. */
+export const metresBetween = (a, b) => {
+  if (!a || !b) {
+    return Infinity;
+  }
+  const rad = d => (d * Math.PI) / 180;
+  const dLat = rad(b.latitude - a.latitude);
+  const dLng = rad(b.longitude - a.longitude);
+  const h =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(rad(a.latitude)) *
+      Math.cos(rad(b.latitude)) *
+      Math.sin(dLng / 2) ** 2;
+  return 6371000 * 2 * Math.asin(Math.min(1, Math.sqrt(h)));
+};
+
+/** Is the traveller at this stop? */
+export const arrivedAt = (pos, point) =>
+  !!pos && !!point && metresBetween(pos, point) <= ARRIVE_M;
+
+/**
+ * Should the road to the next stop be asked for again? Yes for a new stop,
+ * and once the traveller has moved well away from where it was asked from —
+ * but not more often than REROUTE_MIN_MS. `route` is what was last asked:
+ * {targetKey, origin, at}.
+ */
+export const needsRoute = (route, pos, targetKey, now) => {
+  if (!pos || targetKey == null) {
+    return false;
+  }
+  if (!route || route.targetKey !== targetKey) {
+    return true;
+  }
+  return (
+    metresBetween(route.origin, pos) > REROUTE_M &&
+    now - route.at >= REROUTE_MIN_MS
+  );
+};

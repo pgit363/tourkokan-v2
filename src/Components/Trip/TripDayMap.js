@@ -6,8 +6,13 @@
  * by the road the day takes, or by dashed straight lines when there is no
  * road route to give: none stored yet, no Routes key on the server (see
  * DayRoute on the backend), or the day has unsaved changes, whose order the
- * stored road no longer follows. Tapping a pin brings up that stop;
- * "Navigate Day N" hands the day to Google Maps for turn-by-turn driving.
+ * stored road no longer follows. Tapping a pin brings up that stop.
+ *
+ * "Navigate Day N" navigates inside this same map: the traveller's live
+ * position, the road from there to the next stop (asked of the server,
+ * trip/navRoute — a straight line when it has none), how far and how long,
+ * and the day stepped through stop by stop, noticing when they arrive.
+ * Google Maps stays one tap away in that card for spoken directions.
  *
  * Nothing is fetched to draw the pins: they come with the plan. Only the road
  * line is asked for, once per saved day, and the map is usable before it
@@ -16,11 +21,16 @@
 import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {
   ActivityIndicator,
+  Alert,
   Linking,
+  PermissionsAndroid,
+  Platform,
   StyleSheet,
   TouchableOpacity,
   View,
 } from 'react-native';
+import Geolocation from '@react-native-community/geolocation';
+import * as LocationEnabler from 'react-native-android-location-enabler';
 import MapView, {Marker, Polyline} from 'react-native-maps';
 import Ionicons from 'react-native-vector-icons/Ionicons';
 import {useTranslation} from 'react-i18next';
@@ -30,14 +40,17 @@ import {shortName} from './PlaceMarker';
 import {placeName} from './PlanEditor';
 import {C} from '../Marketplace/theme';
 import {formatClock, navigateTo} from '../../Services/CommonMethods';
-import {useDayRoad} from '../../Services/trip';
+import {useDayRoad, useNavRoute} from '../../Services/trip';
 import {
   MAX_NAV_POINTS,
+  arrivedAt,
   decodePolyline,
   directionsUrl,
   formatDuration,
   mapStops,
+  metresBetween,
   navigateUrl,
+  needsRoute,
 } from '../../Services/tripMap';
 
 /** Sindhudurg, for the moment before the map has fitted the day. */
@@ -49,6 +62,9 @@ const DISTRICT = {
 };
 
 const NO_STOPS = {stops: []};
+
+/** Nearer than this to the next stop, the map follows the traveller. */
+const FOLLOW_WITHIN_M = 3000;
 
 const open = url => {
   if (url) {
@@ -166,10 +182,22 @@ const TripDayMap = ({
     [points],
   );
 
+  /**
+   * What the day's pins are, as a string. The plan screen redraws for many
+   * reasons and hands over a new day object each time; comparing this
+   * instead of the object keeps the map from refitting (and dropping the
+   * tapped pin) on every redraw, and does it only when the stops change.
+   */
+  const pointsKey = useMemo(
+    () => points.map(p => `${p.key}@${p.latitude},${p.longitude}`).join('|'),
+    [points],
+  );
+  const roadKey = onRoad ? road?.polyline : '';
+
   // A pin from another day, or one a drag has renumbered, is not this one.
   useEffect(() => {
     setSelectedKey(null);
-  }, [dayNumber, points]);
+  }, [dayNumber, pointsKey]);
 
   const fit = useCallback(() => {
     const coords = [...straight, ...roadLine];
@@ -193,12 +221,15 @@ const TripDayMap = ({
   }, [straight, roadLine]);
 
   // Again when the day changes or its road arrives: the road can run wider
-  // than the stops it joins.
+  // than the stops it joins. Not while navigating — the camera is the
+  // traveller's then.
+  const fitRef = useRef(fit);
+  fitRef.current = fit;
   useEffect(() => {
     if (ready) {
-      fit();
+      fitRef.current();
     }
-  }, [ready, fit]);
+  }, [ready, pointsKey, roadKey]);
 
   const selected = points.find(p => p.key === selectedKey) || null;
 
@@ -214,6 +245,172 @@ const TripDayMap = ({
       });
     }
   };
+
+  // ── Navigating inside the map ────────────────────────────────────────────
+  const [navigating, setNavigating] = useState(false);
+  const [targetIndex, setTargetIndex] = useState(0);
+  const [pos, setPos] = useState(null);
+  /** The map keeps the traveller in view until they pan it themselves. */
+  const [follow, setFollow] = useState(true);
+  const watchId = useRef(null);
+  const {nav, fetchNavRoute, endNav} = useNavRoute(tripId, navigation);
+
+  const stopWatching = useCallback(() => {
+    if (watchId.current != null) {
+      Geolocation.clearWatch(watchId.current);
+      watchId.current = null;
+    }
+  }, []);
+
+  const endNavigation = useCallback(() => {
+    stopWatching();
+    setNavigating(false);
+    setPos(null);
+    endNav();
+  }, [stopWatching, endNav]);
+
+  // Leaving the map, or another day: the traveller is no longer navigating
+  // this one, and the phone stops reporting where it is.
+  useEffect(() => endNavigation, [endNavigation]);
+  useEffect(() => {
+    endNavigation();
+  }, [dayNumber, endNavigation]);
+
+  const offerGoogle = useCallback(() => {
+    Alert.alert(t('TRIP.NAV_NO_LOCATION_TITLE'), t('TRIP.NAV_NO_LOCATION'), [
+      {text: t('TRIP.NAV_CANCEL'), style: 'cancel'},
+      {
+        text: t('TRIP.NAV_OPEN_GOOGLE'),
+        onPress: () => open(navigateUrl(points)),
+      },
+    ]);
+  }, [points, t]);
+
+  const startNavigation = useCallback(
+    async (index = 0) => {
+      if (points.length === 0) {
+        return;
+      }
+      if (Platform.OS === 'android') {
+        try {
+          const granted = await PermissionsAndroid.request(
+            PermissionsAndroid.PERMISSIONS.ACCESS_FINE_LOCATION,
+          );
+          if (granted !== PermissionsAndroid.RESULTS.GRANTED) {
+            offerGoogle();
+            return;
+          }
+          if (!(await LocationEnabler.isLocationEnabled())) {
+            await LocationEnabler.promptForEnableLocationIfNeeded();
+          }
+        } catch (e) {
+          offerGoogle();
+          return;
+        }
+      } else {
+        Geolocation.requestAuthorization?.();
+      }
+
+      stopWatching();
+      setSelectedKey(null);
+      setTargetIndex(Math.min(Math.max(index, 0), points.length - 1));
+      setFollow(true);
+      setNavigating(true);
+      // A rough position first, from Wi-Fi or the cell network, so the
+      // traveller sees where they are at once: on Android the precise watch
+      // below asks the GPS alone, which can take minutes indoors or under a
+      // roof. It never replaces a GPS fix that has already come in.
+      Geolocation.getCurrentPosition(
+        p =>
+          setPos(
+            prev =>
+              prev ?? {
+                latitude: p.coords.latitude,
+                longitude: p.coords.longitude,
+              },
+          ),
+        () => {},
+        {enableHighAccuracy: false, maximumAge: 60000, timeout: 20000},
+      );
+      watchId.current = Geolocation.watchPosition(
+        p =>
+          setPos({
+            latitude: p.coords.latitude,
+            longitude: p.coords.longitude,
+          }),
+        () => {},
+        // A fix every few seconds, and only for a real move: a car at the
+        // lights should not redraw the route.
+        {
+          enableHighAccuracy: true,
+          distanceFilter: 15,
+          interval: 5000,
+          fastestInterval: 3000,
+        },
+      );
+    },
+    [points, offerGoogle, stopWatching],
+  );
+
+  const target = navigating
+    ? points[Math.min(targetIndex, points.length - 1)] || null
+    : null;
+  const targetKey = target ? `${dayNumber}:${target.key}` : null;
+  const navRoad = nav && nav.targetKey === targetKey ? nav.road : null;
+  const navLine = useMemo(() => decodePolyline(navRoad?.polyline), [navRoad]);
+  const arrived = arrivedAt(pos, target);
+  const isLastStop = navigating && targetIndex >= points.length - 1;
+
+  // The road to the next stop: asked for a new stop, and again once the
+  // traveller is well away from where it was asked (see needsRoute).
+  useEffect(() => {
+    if (!navigating || !pos || !target) {
+      return;
+    }
+    if (needsRoute(nav, pos, targetKey, Date.now())) {
+      fetchNavRoute(targetKey, target.stop?.site?.id, pos);
+    }
+  }, [navigating, pos, target, targetKey, nav, fetchNavRoute]);
+
+  // Keep the traveller in view, unless they have moved the map themselves:
+  // far from the next stop, both of them; close to it, follow the traveller.
+  useEffect(() => {
+    if (!navigating || !follow || !pos || !target || !mapRef.current) {
+      return;
+    }
+    if (metresBetween(pos, target) > FOLLOW_WITHIN_M) {
+      mapRef.current.fitToCoordinates(
+        [pos, {latitude: target.latitude, longitude: target.longitude}],
+        {
+          edgePadding: {top: 70, right: 70, bottom: 240, left: 70},
+          animated: true,
+        },
+      );
+    } else {
+      mapRef.current.animateCamera({center: pos, zoom: 16}, {duration: 600});
+    }
+  }, [navigating, follow, pos, target]);
+
+  const goTo = index => {
+    setTargetIndex(Math.min(Math.max(index, 0), points.length - 1));
+    setFollow(true);
+  };
+
+  let navMeta = t('TRIP.NAV_LOCATING');
+  if (pos && target) {
+    if (arrived) {
+      navMeta = isLastStop ? t('TRIP.NAV_DAY_DONE') : '';
+    } else if (navRoad) {
+      navMeta = t('TRIP.NAV_BY_ROAD', {
+        km: navRoad.distance_km,
+        time: formatDuration(navRoad.minutes, t),
+      });
+    } else {
+      navMeta = t('TRIP.NAV_STRAIGHT', {
+        km: (metresBetween(pos, target) / 1000).toFixed(1),
+      });
+    }
+  }
 
   let summary = t('TRIP.PLAN_MAP_STRAIGHT');
   if (!allowRoad) {
@@ -246,6 +443,9 @@ const TripDayMap = ({
         }
         onMapReady={() => setReady(true)}
         onPress={() => setSelectedKey(null)}
+        showsUserLocation={navigating}
+        showsMyLocationButton={false}
+        onPanDrag={() => navigating && setFollow(false)}
         // Android pans to a tapped pin by default, which can slide the
         // day out of view and the pin under the card. The day stays put.
         moveOnMarkerPress={false}
@@ -256,7 +456,32 @@ const TripDayMap = ({
         toolbarEnabled={false}>
         {/* Keyed apart: reconciled as one line, the road kept the straight
             line's dash pattern when the day switched to it. */}
-        {onRoad ? (
+        {navigating ? (
+          navLine.length >= 2 ? (
+            <Polyline
+              key={`nav-road-${targetKey}`}
+              coordinates={navLine}
+              strokeColor={C.oceanMid}
+              strokeWidth={6}
+              lineJoin="round"
+              lineCap="round"
+            />
+          ) : (
+            !!pos &&
+            !!target && (
+              <Polyline
+                key={`nav-straight-${targetKey}`}
+                coordinates={[
+                  pos,
+                  {latitude: target.latitude, longitude: target.longitude},
+                ]}
+                strokeColor={C.oceanMid}
+                strokeWidth={3}
+                lineDashPattern={[10, 8]}
+              />
+            )
+          )
+        ) : onRoad ? (
           <Polyline
             key={`road-${dayNumber}`}
             coordinates={roadLine}
@@ -276,12 +501,13 @@ const TripDayMap = ({
             />
           )
         )}
-        {points.map(p => (
+        {points.map((p, i) => (
           <StopPin
             key={`${dayNumber}-${p.key}-${p.number}`}
             point={p}
-            selected={p.key === selectedKey}
-            onPress={setSelectedKey}
+            selected={navigating ? i === targetIndex : p.key === selectedKey}
+            // While navigating, a tap makes that stop the next one.
+            onPress={navigating ? () => goTo(i) : setSelectedKey}
           />
         ))}
       </MapView>
@@ -293,8 +519,89 @@ const TripDayMap = ({
         </View>
       )}
 
+      {navigating && !follow && (
+        <TouchableOpacity
+          style={[s.recenter, {bottom: bottomOffset + 196}]}
+          onPress={() => setFollow(true)}
+          accessibilityRole="button"
+          accessibilityLabel={t('TRIP.NAV_RECENTER')}>
+          <Ionicons name="locate" size={20} color={C.oceanMid} />
+        </TouchableOpacity>
+      )}
+
       <View style={[s.card, {bottom: bottomOffset}]}>
-        {selected ? (
+        {navigating && target ? (
+          <>
+            <View style={s.cardHead}>
+              <View style={[s.cardBadge, target.stop?.stay && s.cardBadgeStay]}>
+                {target.stop?.stay ? (
+                  <Ionicons name="bed" size={14} color={C.white} />
+                ) : (
+                  <GlobalText
+                    text={String(target.number)}
+                    style={s.cardBadgeTxt}
+                  />
+                )}
+              </View>
+              <View style={s.cardText}>
+                <GlobalText
+                  text={t('TRIP.NAV_STOP_OF', {
+                    n: targetIndex + 1,
+                    count: points.length,
+                  })}
+                  style={s.navEyebrow}
+                />
+                <GlobalText
+                  text={t(arrived ? 'TRIP.NAV_ARRIVED' : 'TRIP.NAV_NEXT_TO', {
+                    name: placeName(target.stop?.site, i18n.language),
+                  })}
+                  style={s.cardName}
+                  numberOfLines={2}
+                />
+                {!!navMeta && (
+                  <View style={s.summaryRow}>
+                    {!pos && (
+                      <ActivityIndicator size="small" color={C.oceanMid} />
+                    )}
+                    <GlobalText text={navMeta} style={s.cardMeta} />
+                  </View>
+                )}
+              </View>
+              <TouchableOpacity
+                onPress={endNavigation}
+                hitSlop={{top: 10, bottom: 10, left: 10, right: 10}}
+                accessibilityRole="button"
+                accessibilityLabel={t('TRIP.NAV_END')}>
+                <Ionicons name="close" size={20} color={C.textLight} />
+              </TouchableOpacity>
+            </View>
+            <View style={s.cardActions}>
+              <TouchableOpacity
+                style={[s.iconBtn, targetIndex === 0 && s.btnOff]}
+                disabled={targetIndex === 0}
+                onPress={() => goTo(targetIndex - 1)}
+                accessibilityRole="button"
+                accessibilityLabel={t('TRIP.NAV_PREV')}>
+                <Ionicons name="chevron-back" size={20} color={C.oceanMid} />
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={s.ghostBtn}
+                accessibilityRole="button"
+                onPress={() => open(directionsUrl(target))}>
+                <Ionicons name="logo-google" size={15} color={C.oceanMid} />
+                <GlobalText text={t('TRIP.NAV_GOOGLE')} style={s.ghostTxt} />
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[s.mainBtn, isLastStop && s.btnOff]}
+                disabled={isLastStop}
+                accessibilityRole="button"
+                onPress={() => goTo(targetIndex + 1)}>
+                <GlobalText text={t('TRIP.NAV_NEXT')} style={s.mainTxt} />
+                <Ionicons name="chevron-forward" size={16} color={C.white} />
+              </TouchableOpacity>
+            </View>
+          </>
+        ) : selected ? (
           <>
             <View style={s.cardHead}>
               <View
@@ -347,7 +654,9 @@ const TripDayMap = ({
               <TouchableOpacity
                 style={s.mainBtn}
                 accessibilityRole="button"
-                onPress={() => open(directionsUrl(selected))}>
+                onPress={() =>
+                  startNavigation(points.findIndex(p => p.key === selected.key))
+                }>
                 <Ionicons name="navigate" size={16} color={C.white} />
                 <GlobalText
                   text={t('TRIP.PLAN_MAP_DIRECTIONS')}
@@ -397,7 +706,7 @@ const TripDayMap = ({
               ]}
               accessibilityRole="button"
               disabled={points.length === 0}
-              onPress={() => open(navigateUrl(points))}>
+              onPress={() => startNavigation(0)}>
               <Ionicons name="navigate" size={17} color={C.white} />
               <GlobalText
                 text={t('TRIP.PLAN_MAP_NAVIGATE', {
@@ -534,6 +843,35 @@ const s = StyleSheet.create({
   },
   ghostTxt: {fontSize: 14.5, fontWeight: '700', color: C.oceanMid},
   btnOff: {opacity: 0.45},
+  navEyebrow: {
+    fontSize: 11,
+    fontWeight: '800',
+    color: C.oceanMid,
+    textTransform: 'uppercase',
+    letterSpacing: 0.6,
+    textAlign: 'left',
+  },
+  iconBtn: {
+    width: 46,
+    height: 46,
+    borderRadius: 23,
+    borderWidth: 1,
+    borderColor: C.line,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  recenter: {
+    position: 'absolute',
+    right: 14,
+    width: 46,
+    height: 46,
+    borderRadius: 23,
+    backgroundColor: C.white,
+    borderWidth: 1,
+    borderColor: C.line,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
 });
 
 export default TripDayMap;
