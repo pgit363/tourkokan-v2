@@ -19,6 +19,7 @@ import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {
   ActivityIndicator,
   Alert,
+  ScrollView,
   StyleSheet,
   TouchableOpacity,
   View,
@@ -35,6 +36,8 @@ import {useSelector} from 'react-redux';
 import GlobalText from '../Components/Customs/Text';
 import TripStopCard from '../Components/Trip/TripStopCard';
 import TripDayMap from '../Components/Trip/TripDayMap';
+import TripWholeList from '../Components/Trip/TripWholeList';
+import TripWholeMap from '../Components/Trip/TripWholeMap';
 import {
   AddPlaceSheet,
   StopActionsSheet,
@@ -47,6 +50,7 @@ import {
   useTripAddable,
   useTripEditor,
   useTripPlanner,
+  useTripRoads,
 } from '../Services/trip';
 import {
   addStop,
@@ -116,7 +120,6 @@ const Arrival = ({arrival}) => {
     </View>
   );
 };
-
 
 /**
  * Travel between two stops. A bus line is only drawn when the server found a
@@ -414,6 +417,23 @@ const ItineraryScreen = ({navigation, route}) => {
    */
   const fresh = route?.params?.fresh;
   const [day, setDay] = useState(0);
+  /**
+   * The Full trip tab: every day on one page, and on one map. It is where a
+   * plan opens; a day tab shows one day to rearrange or navigate.
+   */
+  const [whole, setWhole] = useState(true);
+  /** Where each tab sits in the strip, to bring an opened day into view. */
+  const tabsRef = useRef(null);
+  const tabX = useRef({});
+
+  const showDay = useCallback(index => {
+    setWhole(false);
+    setDay(index);
+    const x = tabX.current[index];
+    if (x != null) {
+      tabsRef.current?.scrollTo({x: Math.max(0, x - 48), animated: true});
+    }
+  }, []);
 
   /**
    * Ids the traveller ticked themselves, to badge inside the plan.
@@ -482,6 +502,13 @@ const ItineraryScreen = ({navigation, route}) => {
   const [draft, setDraft] = useState(null);
   /** The cards, or the same day on a map in their place. */
   const [view, setView] = useState('list');
+  // Every day's road for the whole-trip map, asked only while it is on screen.
+  const {roads: tripRoads, loading: roadsLoading} = useTripRoads(
+    planTripId,
+    shown?.days,
+    navigation,
+    whole && view === 'map',
+  );
   const [saving, setSaving] = useState(false);
   const [justSaved, setJustSaved] = useState(false);
   /** Index, in the day on screen, of the stop whose sheet is open. */
@@ -545,7 +572,7 @@ const ItineraryScreen = ({navigation, route}) => {
   const saveChanges = useCallback(async () => {
     const late = dayPastMidnight(draft);
     if (late !== -1) {
-      setDay(late);
+      showDay(late);
       Alert.alert(
         t('TRIP.EDIT_PAST_MIDNIGHT_TITLE'),
         t('TRIP.EDIT_PAST_MIDNIGHT', {n: draft[late].day}),
@@ -577,7 +604,7 @@ const ItineraryScreen = ({navigation, route}) => {
         defaultValue: t('TRIP.EDIT_ERR_GENERIC'),
       }),
     );
-  }, [draft, changed, save, planTripId, navigation, saved, t]);
+  }, [draft, changed, save, planTripId, navigation, saved, t, showDay]);
 
   /** Hand one sheet to the next once the first has gone. */
   const openTimesFromActions = useCallback(() => {
@@ -631,6 +658,17 @@ const ItineraryScreen = ({navigation, route}) => {
   // lines on the map until it is saved.
   const roadFits = !draftDay || sameOrder(draftDay, current);
 
+  // The whole trip as it is now, unsaved changes and all; a day's road only
+  // where it still fits the day's order.
+  const wholeDays = days.map((d, i) => viewOf(draft?.[i] ?? null, d));
+  const wholeRoads = {};
+  days.forEach((d, i) => {
+    if (!draft?.[i] || sameOrder(draft[i], d)) {
+      wholeRoads[d.day] = tripRoads[d.day];
+    }
+  });
+  const wholeStops = wholeDays.reduce((n, d) => n + (d.stops?.length || 0), 0);
+
   const openStop = stop => {
     // A listed place opens its own page, as it does from a list; a pasted
     // pin has no page, so it opens the stop's details.
@@ -651,7 +689,9 @@ const ItineraryScreen = ({navigation, route}) => {
     // thing a trip reopened from My Trips can go on. The cart stays last as
     // a fallback, so an app update ahead of the backend keeps its badges.
     const isPicked =
-      !!stop.site?.picked || !!stop.site?.custom || pickedIds.has(stop.site?.id);
+      !!stop.site?.picked ||
+      !!stop.site?.custom ||
+      pickedIds.has(stop.site?.id);
     const draggable = editable && canDrag(draftDay, i);
 
     return (
@@ -703,23 +743,8 @@ const ItineraryScreen = ({navigation, route}) => {
     </>
   );
 
-  const listFooter = (
+  const tripNotes = (
     <>
-      {/* The draft arrives an effect after the plan, so the first frame
-          has a plan and no draft: no editing controls until it is there. */}
-      {editable && !!draftDay && (
-        <TouchableOpacity
-          style={[s.addPlace, !canAdd(draft, day) && s.addPlaceOff]}
-          onPress={() => setAdding(true)}
-          accessibilityRole="button">
-          <Ionicons name="add-circle-outline" size={19} color={C.oceanMid} />
-          <GlobalText
-            text={t('TRIP.EDIT_ADD_PLACE', {n: shownDay.day})}
-            style={s.addPlaceTxt}
-          />
-        </TouchableOpacity>
-      )}
-
       {/* Codes from the server, so they are said in the reader's language;
           the model's own warnings below arrive as English prose. */}
       {(shown.notices || []).includes('no_stay_nearby') && (
@@ -739,6 +764,27 @@ const ItineraryScreen = ({navigation, route}) => {
           <GlobalText text={w} style={s.warningTxt} />
         </View>
       ))}
+    </>
+  );
+
+  const listFooter = (
+    <>
+      {/* The draft arrives an effect after the plan, so the first frame
+          has a plan and no draft: no editing controls until it is there. */}
+      {editable && !!draftDay && (
+        <TouchableOpacity
+          style={[s.addPlace, !canAdd(draft, day) && s.addPlaceOff]}
+          onPress={() => setAdding(true)}
+          accessibilityRole="button">
+          <Ionicons name="add-circle-outline" size={19} color={C.oceanMid} />
+          <GlobalText
+            text={t('TRIP.EDIT_ADD_PLACE', {n: shownDay.day})}
+            style={s.addPlaceTxt}
+          />
+        </TouchableOpacity>
+      )}
+
+      {tripNotes}
     </>
   );
 
@@ -783,28 +829,57 @@ const ItineraryScreen = ({navigation, route}) => {
           </TouchableOpacity>
         </View>
 
-        <View style={s.tabs}>
-          {days.map((d, i) => (
-            <TouchableOpacity
-              key={d.day}
-              accessibilityRole="tab"
-              accessibilityState={{selected: i === day}}
-              style={[s.tab, i === day && s.tabOn]}
-              onPress={() => setDay(i)}>
-              <GlobalText
-                text={t('TRIP.DAY_N', {n: d.day})}
-                style={[s.tabTxt, i === day && s.tabTxtOn]}
-              />
-            </TouchableOpacity>
-          ))}
-        </View>
+        {/* Scrolls sideways: a week of days is wider than a phone. */}
+        <ScrollView
+          ref={tabsRef}
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          style={s.tabsScroll}
+          contentContainerStyle={s.tabs}>
+          <TouchableOpacity
+            accessibilityRole="tab"
+            accessibilityState={{selected: whole}}
+            style={[s.tab, whole && s.tabOn]}
+            onPress={() => setWhole(true)}>
+            <GlobalText
+              text={t('TRIP.WHOLE_TAB')}
+              style={[s.tabTxt, whole && s.tabTxtOn]}
+            />
+          </TouchableOpacity>
+          {days.map((d, i) => {
+            const on = !whole && i === day;
+            return (
+              <TouchableOpacity
+                key={d.day}
+                accessibilityRole="tab"
+                accessibilityState={{selected: on}}
+                style={[s.tab, on && s.tabOn]}
+                onLayout={e => {
+                  tabX.current[i] = e.nativeEvent.layout.x;
+                }}
+                onPress={() => showDay(i)}>
+                <GlobalText
+                  text={t('TRIP.DAY_N', {n: d.day})}
+                  style={[s.tabTxt, on && s.tabTxtOn]}
+                />
+              </TouchableOpacity>
+            );
+          })}
+        </ScrollView>
       </View>
 
       {/* The day's place count, and the switch between its cards and the
           same day on a map — as the place-picking step offers. */}
       <View style={s.bar}>
         <GlobalText
-          text={t('TRIP.STOPS_COUNT', {count: shownDay.stops.length})}
+          text={
+            whole
+              ? `${t('TRIP.WHOLE_DAYS', {count: days.length})} · ${t(
+                  'TRIP.STOPS_COUNT',
+                  {count: wholeStops},
+                )}`
+              : t('TRIP.STOPS_COUNT', {count: shownDay.stops.length})
+          }
           style={s.dayCount}
         />
         <View style={s.seg} accessibilityRole="tablist">
@@ -836,7 +911,41 @@ const ItineraryScreen = ({navigation, route}) => {
       </View>
 
       <GestureHandlerRootView style={s.flex}>
-        {view === 'map' ? (
+        {whole ? (
+          view === 'map' ? (
+            <TripWholeMap
+              days={wholeDays}
+              roads={wholeRoads}
+              loading={roadsLoading}
+              onOpenDay={showDay}
+            />
+          ) : (
+            <TripWholeList
+              days={wholeDays}
+              roads={wholeRoads}
+              header={
+                <>
+                  {justSaved && (
+                    <View style={s.savedNote}>
+                      <Ionicons
+                        name="checkmark-circle"
+                        size={17}
+                        color={C.forestMid}
+                      />
+                      <GlobalText
+                        text={t('TRIP.EDIT_SAVED')}
+                        style={s.savedNoteTxt}
+                      />
+                    </View>
+                  )}
+                  {shown.arrival ? <Arrival arrival={shown.arrival} /> : null}
+                </>
+              }
+              footer={tripNotes}
+              onOpenDay={showDay}
+            />
+          )
+        ) : view === 'map' ? (
           <TripDayMap
             day={shownDay}
             tripId={planTripId}
@@ -885,7 +994,10 @@ const ItineraryScreen = ({navigation, route}) => {
             {saving ? (
               <ActivityIndicator color={C.white} />
             ) : (
-              <GlobalText text={t('TRIP.EDIT_SAVE_SHORT')} style={s.footerTxt} />
+              <GlobalText
+                text={t('TRIP.EDIT_SAVE_SHORT')}
+                style={s.footerTxt}
+              />
             )}
           </TouchableOpacity>
         </View>
@@ -1018,6 +1130,7 @@ const s = StyleSheet.create({
   },
   headerMeta: {fontSize: 11.5, color: C.oceanFoam, textAlign: 'left'},
 
+  tabsScroll: {flexGrow: 0},
   tabs: {flexDirection: 'row', gap: 6},
   tab: {
     paddingVertical: 9,
@@ -1062,7 +1175,6 @@ const s = StyleSheet.create({
     marginTop: 2,
     textAlign: 'left',
   },
-
 
   leg: {
     flexDirection: 'row',
