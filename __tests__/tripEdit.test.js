@@ -1,12 +1,15 @@
 import {
   addStop,
+  canDrag,
   canMoveTo,
   canRemove,
   dayPastMidnight,
   daysByPlace,
   isChanged,
   moveToDay,
+  moveWithin,
   removeStop,
+  sameOrder,
   setTimes,
   shiftStop,
   toClock,
@@ -14,6 +17,7 @@ import {
   toMinutes,
   toPayload,
   travelMinutes,
+  viewOf,
 } from '../src/Services/tripEdit';
 
 // Places about 1-2 km apart around Malvan, and one 300 m from the fort.
@@ -172,5 +176,66 @@ describe('trip edit', () => {
         setTimes(draft, 0, 0, toMinutes('09:00'), toMinutes('23:00')),
       ),
     ).toBe(0);
+  });
+
+  it('drops a dragged place where it lands and re-flows from there', () => {
+    const plan3 = {
+      days: [
+        {
+          day: 1,
+          theme: '',
+          stops: [
+            {site: fort, arrive: '09:00', depart: '10:00', note: '', stay: false},
+            {site: beach, arrive: '10:30', depart: '11:30', note: '', stay: false},
+            {site: temple, arrive: '12:00', depart: '13:00', note: '', stay: false},
+            {site: homestay, arrive: '18:00', depart: null, note: '', stay: true},
+          ],
+        },
+      ],
+    };
+    const draft = toDraft(plan3);
+
+    // Temple to the top: the day still starts at 09:00, visits keep their length.
+    const moved = moveWithin(draft, 0, 2, 0);
+    expect(names(moved[0])).toEqual(['Temple', 'Fort', 'Beach', 'Homestay']);
+    expect(times(moved[0])[0]).toEqual(['09:00', '10:00']);
+    expect(moved[0].stops[1].visit).toBe(60);
+
+    // A drop on or after the stay lands just before it.
+    expect(names(moveWithin(draft, 0, 0, 3)[0])).toEqual([
+      'Beach',
+      'Temple',
+      'Fort',
+      'Homestay',
+    ]);
+
+    // The stay never moves, and a no-op returns the same draft.
+    expect(canDrag(draft[0], 3)).toBe(false);
+    expect(moveWithin(draft, 0, 3, 0)).toBe(draft);
+    expect(moveWithin(draft, 0, 1, 1)).toBe(draft);
+    expect(isChanged(moveWithin(draft, 0, 2, 0), plan3)).toBe(true);
+  });
+
+  it('draws a draft day in the plan shape, keeping known legs and estimating new ones', () => {
+    const saved = {
+      ...plan.days[0],
+      legs: [
+        {from_site_id: 1, to_site_id: 2, distance_km: 2, bus: [], mode: 'road'},
+        {from_site_id: 2, to_site_id: 3, distance_km: 1, bus: [], mode: 'road'},
+      ],
+    };
+    const draft = toDraft({days: [saved]});
+    const same = viewOf(draft[0], saved);
+    expect(same.stops.map(s => s.arrive)).toEqual(['09:00', '13:00', '18:00']);
+    expect(same.legs).toEqual(saved.legs);
+    expect(sameOrder(draft[0], saved)).toBe(true);
+
+    const swapped = viewOf(shiftStop(draft, 0, 0, 1)[0], saved);
+    expect(swapped.stops.map(s => s.site.name)).toEqual(['Beach', 'Fort', 'Homestay']);
+    expect(swapped.legs[0]).toMatchObject({from_site_id: 2, to_site_id: 1, estimate: true});
+    expect(swapped.legs[0].minutes).toBeGreaterThan(0);
+    expect(swapped.legs[1].estimate).toBe(true);
+    expect(sameOrder(shiftStop(draft, 0, 0, 1)[0], saved)).toBe(false);
+    expect(viewOf(null, saved)).toBe(saved);
   });
 });

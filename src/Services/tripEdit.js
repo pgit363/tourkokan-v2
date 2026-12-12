@@ -206,6 +206,37 @@ export const shiftStop = (draft, dayIndex, index, by) => {
   );
 };
 
+/**
+ * Where a dragged place may land: anywhere before the night's stay. The stay
+ * itself does not move — it closes the day.
+ */
+export const canDrag = (day, index) => !!day?.stops[index] && !day.stops[index].stay;
+
+/**
+ * Move a place from one position in its day to another, as a drag drops it.
+ * A drop on or after the stay lands just before it. Times are worked out
+ * again from the first position that changed.
+ */
+export const moveWithin = (draft, dayIndex, from, to) => {
+  const day = draft[dayIndex];
+  if (!day || !canDrag(day, from) || from === to) {
+    return draft;
+  }
+  const last = stayIndex(day) - 1;
+  const target = Math.max(0, Math.min(to, last));
+  if (target === from) {
+    return draft;
+  }
+  const stops = [...day.stops];
+  const [moved] = stops.splice(from, 1);
+  stops.splice(target, 0, moved);
+  return replaceDay(
+    draft,
+    dayIndex,
+    reflow({...day, stops}, Math.min(from, target)),
+  );
+};
+
 /** A day keeps at least one place to visit. */
 export const canRemove = (day, index) =>
   !!day.stops[index] && (day.stops[index].stay || sightCount(day) > 1);
@@ -345,3 +376,52 @@ export const dayPastMidnight = draft =>
       s => (s.arrive ?? 0) > LAST_MINUTE || (s.depart ?? 0) > LAST_MINUTE,
     ),
   );
+
+/**
+ * A draft day in the plan's own shape — times as "HH:MM", stops with their
+ * site — so the plan screen draws the traveller's arrangement with the same
+ * cards, rows and map it uses for the saved plan.
+ *
+ * Legs come from the saved plan wherever the same two places still follow
+ * each other, so bus times and road distances stay. A pair the edit has made
+ * new gets an estimate ({estimate: true, minutes}) until the plan is saved
+ * and the server works it out.
+ */
+export const viewOf = (draftDay, savedDay) => {
+  if (!draftDay) {
+    return savedDay;
+  }
+  const saved = new Map(
+    (savedDay?.legs || []).map(l => [`${l.from_site_id}-${l.to_site_id}`, l]),
+  );
+  const stops = draftDay.stops.map(s => ({
+    key: s.key,
+    site: s.site,
+    note: s.note,
+    stay: s.stay,
+    arrive: toClock(s.arrive),
+    depart: toClock(s.depart),
+  }));
+  const legs = [];
+  for (let i = 0; i < draftDay.stops.length - 1; i++) {
+    const from = draftDay.stops[i].site;
+    const to = draftDay.stops[i + 1].site;
+    legs.push(
+      saved.get(`${from?.id}-${to?.id}`) || {
+        from_site_id: from?.id,
+        to_site_id: to?.id,
+        estimate: true,
+        minutes: travelMinutes(from, to),
+      },
+    );
+  }
+  return {...savedDay, day: draftDay.day, theme: draftDay.theme, stops, legs};
+};
+
+/** Do the two days visit the same places in the same order? (Times aside.) */
+export const sameOrder = (draftDay, savedDay) => {
+  const a = (draftDay?.stops || []).map(s => s.site?.id);
+  const b = (savedDay?.stops || []).map(s => s.site?.id);
+  return a.length === b.length && a.every((id, i) => id === b[i]);
+};
+

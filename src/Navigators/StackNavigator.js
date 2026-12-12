@@ -73,7 +73,6 @@ import MyTripsScreen from '../Screens/MyTripsScreen';
 import TripStopDetailScreen from '../Screens/TripStopDetailScreen';
 import TripContactsScreen from '../Screens/TripContactsScreen';
 import TripLegScreen from '../Screens/TripLegScreen';
-import TripMapScreen from '../Screens/TripMapScreen';
 import SampleTripScreen from '../Screens/SampleTripScreen';
 import AddFromLinkScreen from '../Screens/AddFromLinkScreen';
 import SharePlaceScreen from '../Screens/SharePlaceScreen';
@@ -311,7 +310,6 @@ const StackNavigator = ({initialRoute}) => {
           <Stack.Screen name={t('SCREEN.STOP_DETAIL_TRIP')} component={TripStopDetailScreen} />
           <Stack.Screen name={t('SCREEN.TRIP_CONTACTS')} component={TripContactsScreen} />
           <Stack.Screen name={t('SCREEN.TRIP_LEG')} component={TripLegScreen} />
-          <Stack.Screen name={t('SCREEN.TRIP_MAP')} component={TripMapScreen} />
           <Stack.Screen name={t('SCREEN.SAMPLE_TRIP')} component={SampleTripScreen} />
           <Stack.Screen name={t('SCREEN.ADD_FROM_LINK')} component={AddFromLinkScreen} />
           {/* The stepper: where & what -> pick -> arrange -> review. */}

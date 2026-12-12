@@ -15,15 +15,18 @@
  * times — held as a draft on the phone and saved in one request. The server
  * rebuilds the legs and bus times from the saved order (see tripEdit.js).
  */
-import React, {useCallback, useEffect, useMemo, useState} from 'react';
+import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {
   ActivityIndicator,
   Alert,
-  ScrollView,
   StyleSheet,
   TouchableOpacity,
   View,
 } from 'react-native';
+import {GestureHandlerRootView} from 'react-native-gesture-handler';
+import DraggableFlatList, {
+  ScaleDecorator,
+} from 'react-native-draggable-flatlist';
 import {SystemBars} from 'react-native-edge-to-edge';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import Ionicons from 'react-native-vector-icons/Ionicons';
@@ -31,9 +34,9 @@ import {useTranslation} from 'react-i18next';
 import {useSelector} from 'react-redux';
 import GlobalText from '../Components/Customs/Text';
 import TripStopCard from '../Components/Trip/TripStopCard';
+import TripDayMap from '../Components/Trip/TripDayMap';
 import {
   AddPlaceSheet,
-  EditStopRow,
   StopActionsSheet,
   TimesSheet,
 } from '../Components/Trip/PlanEditor';
@@ -48,22 +51,24 @@ import {
 import {
   addStop,
   canAdd,
+  canDrag,
   canMoveTo,
   canRemove,
-  canShift,
   dayPastMidnight,
   daysByPlace,
   earliestArrive,
   isChanged,
   moveToDay,
+  moveWithin,
   removeStop,
+  sameOrder,
   setTimes,
-  shiftStop,
   sightCount,
   toDraft,
   toPayload,
+  viewOf,
 } from '../Services/tripEdit';
-import {withRoadKm} from '../Services/tripMap';
+import {formatDuration, withRoadKm} from '../Services/tripMap';
 import {tripReturn} from '../Services/tripAccount';
 
 /** Waiting for one sheet to close before the next opens; iOS drops a second modal presented mid-dismiss. */
@@ -120,6 +125,23 @@ const Arrival = ({arrival}) => {
  */
 const Leg = ({leg, onOpen}) => {
   const {t} = useTranslation();
+
+  // Two places the traveller has just put next to each other: a road
+  // estimate until the plan is saved and the server finds the buses.
+  if (leg.estimate) {
+    return (
+      <View style={s.leg}>
+        <Ionicons name="time-outline" size={16} color={C.textLight} />
+        <GlobalText
+          style={[s.legTxt, s.legTxtEstimate]}
+          text={t('TRIP.EDIT_LEG_ESTIMATE', {
+            time: formatDuration(leg.minutes, t),
+          })}
+        />
+      </View>
+    );
+  }
+
   const bus = leg.bus && leg.bus.length ? leg.bus[0] : null;
   const walk = isShortWalk(leg);
 
@@ -445,12 +467,21 @@ const ItineraryScreen = ({navigation, route}) => {
   }, []);
   const edit = useCallback(() => navigation.goBack(), [navigation]);
 
-  // ── Editing the plan ──────────────────────────────────────────────────────
+  // ── Rearranging the plan, where it is read ───────────────────────────────
   const {save} = useTripEditor();
   const addable = useTripAddable();
-  /** Null while the plan is only being read; the traveller's unsaved changes while editing. */
+  /** The trip this plan is saved as. A plan reopened from My Trips carries its own. */
+  const planTripId = saved?.trip_id ?? (mine ? itineraryTripId : null);
+  /** A plan saved as a trip is edited in place; a sample is only read. */
+  const editable = !!planTripId;
+  /**
+   * The traveller's arrangement of the plan, in minutes (see tripEdit.js).
+   * It starts as the plan itself and every card edits it; nothing reaches the
+   * server until Save, so Undo is just starting again from the plan.
+   */
   const [draft, setDraft] = useState(null);
-  const editing = draft !== null;
+  /** The cards, or the same day on a map in their place. */
+  const [view, setView] = useState('list');
   const [saving, setSaving] = useState(false);
   const [justSaved, setJustSaved] = useState(false);
   /** Index, in the day on screen, of the stop whose sheet is open. */
@@ -458,48 +489,50 @@ const ItineraryScreen = ({navigation, route}) => {
   const [timesFor, setTimesFor] = useState(null);
   const [adding, setAdding] = useState(false);
 
-  /** The trip this plan is saved as. A plan reopened from My Trips carries its own. */
-  const planTripId = saved?.trip_id ?? (mine ? itineraryTripId : null);
-  const changed = useMemo(
-    () => editing && !!shown && isChanged(draft, shown),
-    [editing, draft, shown],
-  );
-
-  const startEditing = useCallback(() => {
-    setJustSaved(false);
-    setDraft(toDraft(shown));
-  }, [shown]);
-
-  const stopEditing = useCallback(() => {
+  // A fresh draft whenever the plan itself changes: first shown, saved, or
+  // planned again — the saved plan is the new starting point.
+  useEffect(() => {
+    setDraft(editable && shown ? toDraft(shown) : null);
     setActionsFor(null);
     setTimesFor(null);
-    setAdding(false);
-    setDraft(null);
-  }, []);
+  }, [editable, shown]);
 
-  /** Leaving edit mode loses the changes, so it asks first when there are any. */
-  const cancelEditing = useCallback(() => {
-    if (!changed) {
-      stopEditing();
-      return;
-    }
-    Alert.alert(t('TRIP.EDIT_DISCARD_TITLE'), t('TRIP.EDIT_DISCARD_BODY'), [
-      {text: t('TRIP.EDIT_KEEP_EDITING'), style: 'cancel'},
-      {text: t('TRIP.EDIT_DISCARD'), style: 'destructive', onPress: stopEditing},
-    ]);
-  }, [changed, stopEditing, t]);
+  const changed = useMemo(
+    () => !!draft && !!shown && isChanged(draft, shown),
+    [draft, shown],
+  );
 
-  // Back — the button, the gesture or Android's own — ends editing first,
-  // rather than leaving the screen with the changes in it.
+  const undo = useCallback(() => {
+    setDraft(shown ? toDraft(shown) : null);
+  }, [shown]);
+
+  /** Set once the traveller has agreed to lose their changes and leave. */
+  const leaving = useRef(false);
+
+  // Leaving — the button, the gesture or Android's own Back — with unsaved
+  // changes asks first, rather than dropping them without a word.
   useEffect(() => {
-    if (!editing) {
+    if (!changed) {
       return undefined;
     }
     return navigation.addListener('beforeRemove', e => {
+      if (leaving.current) {
+        return;
+      }
       e.preventDefault();
-      cancelEditing();
+      Alert.alert(t('TRIP.EDIT_DISCARD_TITLE'), t('TRIP.EDIT_DISCARD_BODY'), [
+        {text: t('TRIP.EDIT_KEEP_EDITING'), style: 'cancel'},
+        {
+          text: t('TRIP.EDIT_DISCARD'),
+          style: 'destructive',
+          onPress: () => {
+            leaving.current = true;
+            navigation.dispatch(e.data.action);
+          },
+        },
+      ]);
     });
-  }, [editing, navigation, cancelEditing]);
+  }, [changed, navigation, t]);
 
   useEffect(() => {
     if (!justSaved) {
@@ -509,7 +542,7 @@ const ItineraryScreen = ({navigation, route}) => {
     return () => clearTimeout(hide);
   }, [justSaved]);
 
-  const saveEditing = useCallback(async () => {
+  const saveChanges = useCallback(async () => {
     const late = dayPastMidnight(draft);
     if (late !== -1) {
       setDay(late);
@@ -520,7 +553,6 @@ const ItineraryScreen = ({navigation, route}) => {
       return;
     }
     if (!changed) {
-      stopEditing();
       return;
     }
 
@@ -530,11 +562,11 @@ const ItineraryScreen = ({navigation, route}) => {
 
     if (result.ok) {
       // A reopened trip is drawn from the params; a fresh one from the
-      // store, which the save has already updated.
+      // store, which the save has already updated. Either way the plan
+      // changes, and the draft starts again from it.
       if (saved) {
         navigation.setParams({saved: {...saved, ...result.data}});
       }
-      stopEditing();
       setJustSaved(true);
       return;
     }
@@ -545,7 +577,7 @@ const ItineraryScreen = ({navigation, route}) => {
         defaultValue: t('TRIP.EDIT_ERR_GENERIC'),
       }),
     );
-  }, [draft, changed, save, planTripId, navigation, saved, stopEditing, t]);
+  }, [draft, changed, save, planTripId, navigation, saved, t]);
 
   /** Hand one sheet to the next once the first has gone. */
   const openTimesFromActions = useCallback(() => {
@@ -584,13 +616,131 @@ const ItineraryScreen = ({navigation, route}) => {
 
   const days = shown.days || [];
   const current = days[day] || days[0] || {stops: [], legs: []};
+  const draftDay = draft ? draft[day] || draft[0] : null;
+  // The day as it is now — the traveller's order and times when they have
+  // changed anything — in the plan's own shape, so the same cards draw it.
+  const shownDay = viewOf(draftDay, current);
   // Road distances once the day's road is known (stored on the plan, or
-  // fetched by the map this session); straight-line until then.
+  // fetched by the map this session); straight-line until then. A pair the
+  // edit made new keeps its estimate.
   const legs = withRoadKm(
-    current.legs,
+    shownDay.legs,
     current.road ?? roads[`${planTripId}:${current.day}`],
   );
-  const draftDay = editing ? draft[day] || draft[0] : null;
+  // The stored road follows the saved order; a reordered day gets straight
+  // lines on the map until it is saved.
+  const roadFits = !draftDay || sameOrder(draftDay, current);
+
+  const openStop = stop => {
+    // A listed place opens its own page, as it does from a list; a pasted
+    // pin has no page, so it opens the stop's details.
+    const isPlace = Number(stop.site?.id) > 0 && !stop.site?.custom;
+    if (isPlace) {
+      navigateTo(navigation, t('SCREEN.SITE_DETAIL'), {city: stop.site});
+    } else {
+      navigateTo(navigation, t('SCREEN.STOP_DETAIL_TRIP'), {
+        stop,
+        day: current.day,
+      });
+    }
+  };
+
+  const renderStop = ({item: stop, getIndex, drag, isActive}) => {
+    const i = getIndex();
+    // The stored plan says whose choice each stop was, which is the only
+    // thing a trip reopened from My Trips can go on. The cart stays last as
+    // a fallback, so an app update ahead of the backend keeps its badges.
+    const isPicked =
+      !!stop.site?.picked || !!stop.site?.custom || pickedIds.has(stop.site?.id);
+    const draggable = editable && canDrag(draftDay, i);
+
+    return (
+      <ScaleDecorator activeScale={1.03}>
+        <View style={s.stopRow}>
+          <TripStopCard
+            stop={stop}
+            picked={isPicked}
+            isActive={isActive}
+            onPress={() => openStop(stop)}
+            onLongPress={draggable ? drag : undefined}
+            onTimePress={editable ? () => setTimesFor(i) : undefined}
+            onMore={editable ? () => setActionsFor(i) : undefined}
+          />
+          {!!legs[i] && !isActive && (
+            <Leg
+              leg={legs[i]}
+              onOpen={() =>
+                navigateTo(navigation, t('SCREEN.TRIP_LEG'), {
+                  leg: legs[i],
+                  day: current.day,
+                  fromName: stop.site?.name,
+                  toName: shownDay.stops?.[i + 1]?.site?.name,
+                })
+              }
+            />
+          )}
+        </View>
+      </ScaleDecorator>
+    );
+  };
+
+  const listHeader = (
+    <>
+      {justSaved && (
+        <View style={s.savedNote}>
+          <Ionicons name="checkmark-circle" size={17} color={C.forestMid} />
+          <GlobalText text={t('TRIP.EDIT_SAVED')} style={s.savedNoteTxt} />
+        </View>
+      )}
+      {!!current.theme && <GlobalText text={current.theme} style={s.theme} />}
+      {editable && (
+        <View style={s.editHint}>
+          <Ionicons name="hand-left-outline" size={15} color={C.oceanMid} />
+          <GlobalText text={t('TRIP.EDIT_INLINE_HINT')} style={s.editHintTxt} />
+        </View>
+      )}
+      {day === 0 && shown.arrival ? <Arrival arrival={shown.arrival} /> : null}
+    </>
+  );
+
+  const listFooter = (
+    <>
+      {/* The draft arrives an effect after the plan, so the first frame
+          has a plan and no draft: no editing controls until it is there. */}
+      {editable && !!draftDay && (
+        <TouchableOpacity
+          style={[s.addPlace, !canAdd(draft, day) && s.addPlaceOff]}
+          onPress={() => setAdding(true)}
+          accessibilityRole="button">
+          <Ionicons name="add-circle-outline" size={19} color={C.oceanMid} />
+          <GlobalText
+            text={t('TRIP.EDIT_ADD_PLACE', {n: shownDay.day})}
+            style={s.addPlaceTxt}
+          />
+        </TouchableOpacity>
+      )}
+
+      {/* Codes from the server, so they are said in the reader's language;
+          the model's own warnings below arrive as English prose. */}
+      {(shown.notices || []).includes('no_stay_nearby') && (
+        <View style={s.warning}>
+          <Ionicons name="bed-outline" size={17} color="#8A6A12" />
+          <GlobalText text={t('TRIP.NOTICE_NO_STAY')} style={s.warningTxt} />
+        </View>
+      )}
+
+      {(shown.warnings || []).map(w => (
+        <View key={w} style={s.warning}>
+          <Ionicons
+            name="information-circle-outline"
+            size={17}
+            color="#8A6A12"
+          />
+          <GlobalText text={w} style={s.warningTxt} />
+        </View>
+      ))}
+    </>
+  );
 
   return (
     <View style={s.screen}>
@@ -601,74 +751,25 @@ const ItineraryScreen = ({navigation, route}) => {
           <TouchableOpacity
             style={s.back}
             accessibilityRole="button"
-            accessibilityLabel={t(editing ? 'TRIP.EDIT_CANCEL' : 'TRIP.BACK')}
-            onPress={editing ? cancelEditing : () => navigation.goBack()}>
-            <Ionicons
-              name={editing ? 'close' : 'chevron-back'}
-              size={20}
-              color={C.white}
-            />
+            accessibilityLabel={t('TRIP.BACK')}
+            onPress={() => navigation.goBack()}>
+            <Ionicons name="chevron-back" size={20} color={C.white} />
           </TouchableOpacity>
           <View style={s.headerText}>
             <GlobalText
-              text={
-                editing
-                  ? t('TRIP.EDIT_TITLE')
-                  : shown.trip?.title || t('TRIP.MY_TRIP')
-              }
+              text={shown.trip?.title || t('TRIP.MY_TRIP')}
               style={s.headerTitle}
             />
-            {editing ? (
+            {credits != null && (
               <GlobalText
-                text={shown.trip?.title || t('TRIP.MY_TRIP')}
+                text={t('TRIP.PLANS_LEFT', {count: credits})}
                 style={s.headerMeta}
               />
-            ) : (
-              credits != null && (
-                <GlobalText
-                  text={t('TRIP.PLANS_LEFT', {count: credits})}
-                  style={s.headerMeta}
-                />
-              )
             )}
           </View>
-          {/* Rearranging the plan, setting its times. Only a plan saved as a
-              trip can be edited; that is every plan shown here. */}
-          {!editing && !!planTripId && (
-            <TouchableOpacity
-              style={s.headerAction}
-              accessibilityRole="button"
-              accessibilityLabel={t('TRIP.EDIT_PLAN')}
-              onPress={startEditing}
-              activeOpacity={0.8}
-              hitSlop={{top: 8, bottom: 8, left: 8, right: 8}}>
-              <Ionicons name="create-outline" size={18} color={C.white} />
-            </TouchableOpacity>
-          )}
-          {/* Where the day goes: numbered pins along the road, and the day
-              handed to Google Maps for driving. */}
-          {!editing && (
-            <TouchableOpacity
-              style={s.headerAction}
-              accessibilityRole="button"
-              accessibilityLabel={t('TRIP.PLAN_MAP_OPEN')}
-              onPress={() =>
-                navigateTo(navigation, t('SCREEN.TRIP_MAP'), {
-                  days,
-                  day,
-                  tripId: planTripId,
-                  title: shown.trip?.title,
-                })
-              }
-              activeOpacity={0.8}
-              hitSlop={{top: 8, bottom: 8, left: 8, right: 8}}>
-              <Ionicons name="map-outline" size={18} color={C.white} />
-            </TouchableOpacity>
-          )}
           {/* Every number on the trip in one place — what you want on the
               road, rather than scrolling a day to find the one stop that
               takes bookings. */}
-          {!editing && (
           <TouchableOpacity
             style={s.headerAction}
             accessibilityRole="button"
@@ -680,7 +781,6 @@ const ItineraryScreen = ({navigation, route}) => {
             hitSlop={{top: 8, bottom: 8, left: 8, right: 8}}>
             <Ionicons name="call-outline" size={18} color={C.white} />
           </TouchableOpacity>
-          )}
         </View>
 
         <View style={s.tabs}>
@@ -700,180 +800,121 @@ const ItineraryScreen = ({navigation, route}) => {
         </View>
       </View>
 
-      {editing ? (
-        <ScrollView contentContainerStyle={s.body}>
-          <View style={s.editNote}>
-            <Ionicons name="information-circle-outline" size={17} color={C.oceanMid} />
-            <GlobalText text={t('TRIP.EDIT_HINT')} style={s.editNoteTxt} />
-          </View>
-
-          {draftDay.stops.map((stop, i) => (
-            <EditStopRow
-              key={stop.key}
-              stop={stop}
-              index={i}
-              canUp={canShift(draftDay, i, -1)}
-              canDown={canShift(draftDay, i, 1)}
-              onUp={() => setDraft(d => shiftStop(d, day, i, -1))}
-              onDown={() => setDraft(d => shiftStop(d, day, i, 1))}
-              onTimes={() => setTimesFor(i)}
-              onMore={() => setActionsFor(i)}
-            />
-          ))}
-
-          <TouchableOpacity
-            style={[s.addPlace, !canAdd(draft, day) && s.addPlaceOff]}
-            onPress={() => setAdding(true)}
-            accessibilityRole="button">
-            <Ionicons name="add-circle-outline" size={19} color={C.oceanMid} />
-            <GlobalText
-              text={t('TRIP.EDIT_ADD_PLACE', {n: draftDay.day})}
-              style={s.addPlaceTxt}
-            />
-          </TouchableOpacity>
-        </ScrollView>
-      ) : (
-      <ScrollView contentContainerStyle={s.body}>
-        {justSaved && (
-          <View style={s.savedNote}>
-            <Ionicons name="checkmark-circle" size={17} color={C.forestMid} />
-            <GlobalText text={t('TRIP.EDIT_SAVED')} style={s.savedNoteTxt} />
-          </View>
-        )}
-        <View style={s.dayHead}>
-          {!!current.theme && (
-            <GlobalText text={current.theme} style={s.theme} />
-          )}
-          <GlobalText
-            text={t('TRIP.STOPS_COUNT', {count: (current.stops || []).length})}
-            style={s.dayCount}
-          />
+      {/* The day's place count, and the switch between its cards and the
+          same day on a map — as the place-picking step offers. */}
+      <View style={s.bar}>
+        <GlobalText
+          text={t('TRIP.STOPS_COUNT', {count: shownDay.stops.length})}
+          style={s.dayCount}
+        />
+        <View style={s.seg} accessibilityRole="tablist">
+          {[
+            {key: 'list', icon: 'list', label: t('TRIP.STEP2_TAB_LIST')},
+            {key: 'map', icon: 'map-outline', label: t('TRIP.STEP2_TAB_MAP')},
+          ].map(opt => {
+            const on = view === opt.key;
+            return (
+              <TouchableOpacity
+                key={opt.key}
+                style={[s.segBtn, on && s.segOn]}
+                onPress={() => setView(opt.key)}
+                accessibilityRole="tab"
+                accessibilityState={{selected: on}}>
+                <Ionicons
+                  name={opt.icon}
+                  size={15}
+                  color={on ? C.white : C.oceanMid}
+                />
+                <GlobalText
+                  text={opt.label}
+                  style={[s.segTxt, on && s.segTxtOn]}
+                />
+              </TouchableOpacity>
+            );
+          })}
         </View>
+      </View>
 
-        {day === 0 && shown.arrival ? (
-          <Arrival arrival={shown.arrival} />
-        ) : null}
-
-        {(current.stops || []).map((stop, i) => {
-          // The stored plan now says whose choice each stop was, which is the
-          // only thing a trip reopened from My Trips can go on — its cart is
-          // long gone, so reading the live one lost every badge. The cart
-          // stays last as a fallback, so an app update that lands ahead of
-          // the backend keeps the badges it has.
-          const isPicked =
-            !!stop.site?.picked ||
-            !!stop.site?.custom ||
-            pickedIds.has(stop.site?.id);
-          // A place we list has a positive id; a pasted pin is negative.
-          const isPlace = Number(stop.site?.id) > 0 && !stop.site?.custom;
-
-          return (
-          <View key={`${stop.site?.id}-${i}`}>
-            {/* A listed place opens its own page, as it does from a list; a
-                pasted pin has no page, so it opens the stop's details. */}
-            <TripStopCard
-              stop={stop}
-              picked={isPicked}
-              onPress={() =>
-                isPlace
-                  ? navigateTo(navigation, t('SCREEN.SITE_DETAIL'), {
-                      city: stop.site,
-                    })
-                  : navigateTo(navigation, t('SCREEN.STOP_DETAIL_TRIP'), {
-                      stop,
-                      day: current.day,
-                    })
-              }
-            />
-            {!!legs[i] && (
-              <Leg
-                leg={legs[i]}
-                onOpen={() =>
-                  navigateTo(navigation, t('SCREEN.TRIP_LEG'), {
-                    leg: legs[i],
-                    day: current.day,
-                    fromName: stop.site?.name,
-                    toName: current.stops?.[i + 1]?.site?.name,
-                  })
-                }
-              />
-            )}
-          </View>
-          );
-        })}
-
-        {/* Codes from the server, so they are said in the reader's language;
-            the model's own warnings below arrive as English prose. */}
-        {(shown.notices || []).includes('no_stay_nearby') && (
-          <View style={s.warning}>
-            <Ionicons name="bed-outline" size={17} color="#8A6A12" />
-            <GlobalText text={t('TRIP.NOTICE_NO_STAY')} style={s.warningTxt} />
-          </View>
+      <GestureHandlerRootView style={s.flex}>
+        {view === 'map' ? (
+          <TripDayMap
+            day={shownDay}
+            tripId={planTripId}
+            allowRoad={roadFits}
+            navigation={navigation}
+          />
+        ) : (
+          <DraggableFlatList
+            data={shownDay.stops}
+            keyExtractor={(stop, i) => stop.key ?? `${stop.site?.id}-${i}`}
+            renderItem={renderStop}
+            onDragEnd={({from, to}) =>
+              setDraft(d => (d ? moveWithin(d, day, from, to) : d))
+            }
+            ListHeaderComponent={listHeader}
+            ListFooterComponent={listFooter}
+            containerStyle={s.flex}
+            contentContainerStyle={s.body}
+            activationDistance={12}
+          />
         )}
-
-        {(shown.warnings || []).map(w => (
-          <View key={w} style={s.warning}>
-            <Ionicons
-              name="information-circle-outline"
-              size={17}
-              color="#8A6A12"
-            />
-            <GlobalText text={w} style={s.warningTxt} />
-          </View>
-        ))}
-      </ScrollView>
-      )}
+      </GestureHandlerRootView>
 
       {/* Both footers add the bottom inset: the app draws under the system
           bars, and a 3-button navigation bar would sit over the buttons. */}
-      {editing ? (
+      {changed ? (
         <View
           style={[s.footer, s.editFooter, {paddingBottom: 20 + insets.bottom}]}>
+          <View style={s.unsaved}>
+            <View style={s.unsavedDot} />
+            <GlobalText text={t('TRIP.EDIT_UNSAVED')} style={s.unsavedTxt} />
+          </View>
           <TouchableOpacity
             style={s.footerGhost}
             accessibilityRole="button"
             disabled={saving}
-            onPress={cancelEditing}>
-            <GlobalText text={t('TRIP.EDIT_CANCEL')} style={s.footerGhostTxt} />
+            onPress={undo}>
+            <Ionicons name="arrow-undo-outline" size={16} color={C.textMid} />
+            <GlobalText text={t('TRIP.EDIT_UNDO')} style={s.footerGhostTxt} />
           </TouchableOpacity>
           <TouchableOpacity
-            style={[s.footerBtn, s.footerFlex]}
+            style={[s.footerBtn, s.footerSave]}
             accessibilityRole="button"
             disabled={saving}
-            onPress={saveEditing}>
+            onPress={saveChanges}>
             {saving ? (
               <ActivityIndicator color={C.white} />
             ) : (
-              <GlobalText text={t('TRIP.EDIT_SAVE')} style={s.footerTxt} />
+              <GlobalText text={t('TRIP.EDIT_SAVE_SHORT')} style={s.footerTxt} />
             )}
           </TouchableOpacity>
         </View>
       ) : (
-      <View style={[s.footer, {paddingBottom: 20 + insets.bottom}]}>
-        {/*
-          The plan is already saved — the server persisted it when it was
-          generated. This button ends the flow, and it used to call goBack(),
-          which dropped the traveller back onto the review screen they had
-          just come through. It now lands them where the trip actually lives,
-          with Home underneath so Back does not re-enter the stepper.
-        */}
-        <TouchableOpacity
-          style={s.footerBtn}
-          accessibilityRole="button"
-          onPress={() => {
-            // popToTop rather than reset with named routes: the drawer is
-            // mounted as SCREEN.MAIN for a guest and SCREEN.HOME once signed
-            // in, so naming either one breaks the other. This drops the
-            // whole stepper and leaves home underneath My trips.
-            navigation.popToTop();
-            navigation.navigate(t('SCREEN.MY_TRIPS'));
-          }}>
-          <GlobalText text={t('TRIP.SAVE_TRIP')} style={s.footerTxt} />
-        </TouchableOpacity>
-      </View>
+        <View style={[s.footer, {paddingBottom: 20 + insets.bottom}]}>
+          {/*
+            The plan is already saved — the server persisted it when it was
+            generated. This button ends the flow, and it used to call goBack(),
+            which dropped the traveller back onto the review screen they had
+            just come through. It now lands them where the trip actually lives,
+            with Home underneath so Back does not re-enter the stepper.
+          */}
+          <TouchableOpacity
+            style={s.footerBtn}
+            accessibilityRole="button"
+            onPress={() => {
+              // popToTop rather than reset with named routes: the drawer is
+              // mounted as SCREEN.MAIN for a guest and SCREEN.HOME once signed
+              // in, so naming either one breaks the other. This drops the
+              // whole stepper and leaves home underneath My trips.
+              navigation.popToTop();
+              navigation.navigate(t('SCREEN.MY_TRIPS'));
+            }}>
+            <GlobalText text={t('TRIP.SAVE_TRIP')} style={s.footerTxt} />
+          </TouchableOpacity>
+        </View>
       )}
 
-      {editing && (
+      {!!draftDay && (
         <>
           <StopActionsSheet
             stop={actionsFor != null ? draftDay.stops[actionsFor] : null}
@@ -883,7 +924,8 @@ const ItineraryScreen = ({navigation, route}) => {
               .map(d => ({
                 ...d,
                 allowed:
-                  actionsFor != null && canMoveTo(draft, day, actionsFor, d.index),
+                  actionsFor != null &&
+                  canMoveTo(draft, day, actionsFor, d.index),
                 why:
                   sightCount(draftDay) <= 1
                     ? t('TRIP.EDIT_LAST_PLACE')
@@ -905,8 +947,12 @@ const ItineraryScreen = ({navigation, route}) => {
           />
           <TimesSheet
             stop={timesFor != null ? draftDay.stops[timesFor] : null}
-            earliest={timesFor != null ? earliestArrive(draftDay, timesFor) : null}
-            earliestPlace={timesFor > 0 ? draftDay.stops[timesFor - 1].site : null}
+            earliest={
+              timesFor != null ? earliestArrive(draftDay, timesFor) : null
+            }
+            earliestPlace={
+              timesFor > 0 ? draftDay.stops[timesFor - 1].site : null
+            }
             onSave={(arrive, depart) => {
               const index = timesFor;
               setTimesFor(null);
@@ -985,18 +1031,12 @@ const s = StyleSheet.create({
   tabTxtOn: {color: C.oceanDeep, fontWeight: '800'},
 
   body: {padding: 16, paddingBottom: 8},
-  dayHead: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 12,
-  },
   theme: {
-    flex: 1,
     fontSize: 13,
     fontWeight: '700',
     color: C.oceanMid,
     textAlign: 'left',
+    marginBottom: 10,
   },
   dayCount: {fontSize: 12, color: C.textLight},
 
@@ -1033,6 +1073,7 @@ const s = StyleSheet.create({
   },
   legTxt: {fontSize: 12.5, fontWeight: '600', color: C.textLight},
   legTxtBus: {color: C.oceanMid},
+  legTxtEstimate: {fontWeight: '500', fontStyle: 'italic'},
 
   warning: {
     flexDirection: 'row',
@@ -1066,35 +1107,20 @@ const s = StyleSheet.create({
     justifyContent: 'center',
   },
   footerTxt: {fontSize: 15, fontWeight: '700', color: C.white},
-  editFooter: {flexDirection: 'row', gap: 10},
-  footerFlex: {flex: 1},
+  editFooter: {flexDirection: 'row', alignItems: 'center', gap: 10},
   footerGhost: {
-    flex: 1,
-    height: 50,
+    height: 46,
+    paddingHorizontal: 14,
     borderRadius: 999,
     borderWidth: 1,
     borderColor: C.line,
+    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
+    gap: 6,
   },
   footerGhostTxt: {fontSize: 15, fontWeight: '700', color: C.textMid},
 
-  editNote: {
-    flexDirection: 'row',
-    gap: 9,
-    alignItems: 'flex-start',
-    backgroundColor: 'rgba(27,107,123,0.08)',
-    borderRadius: 14,
-    padding: 12,
-    marginBottom: 12,
-  },
-  editNoteTxt: {
-    flex: 1,
-    fontSize: 12.5,
-    lineHeight: 18,
-    color: C.oceanDeep,
-    textAlign: 'left',
-  },
   addPlace: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1218,6 +1244,73 @@ const s = StyleSheet.create({
   primaryTxt: {fontSize: 16, fontWeight: '700', color: C.white},
   linkBtn: {marginTop: 14, padding: 8},
   linkTxt: {fontSize: 14.5, fontWeight: '600', color: C.oceanMid},
+  flex: {flex: 1},
+  stopRow: {backgroundColor: C.cream},
+
+  // Count on the left, List | Map on the right — the place picker's switch.
+  bar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+    paddingHorizontal: 16,
+    paddingTop: 12,
+    paddingBottom: 4,
+    backgroundColor: C.cream,
+  },
+  seg: {
+    flexDirection: 'row',
+    padding: 3,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: C.line,
+    backgroundColor: C.white,
+  },
+  segBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    height: 34,
+    paddingHorizontal: 13,
+    borderRadius: 999,
+  },
+  segOn: {backgroundColor: C.oceanMid},
+  segTxt: {fontSize: 13, fontWeight: '700', color: C.oceanMid},
+  segTxtOn: {color: C.white},
+
+  editHint: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: 'rgba(27,107,123,0.08)',
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+    marginBottom: 12,
+  },
+  editHintTxt: {
+    flex: 1,
+    fontSize: 12.5,
+    color: C.oceanMid,
+    lineHeight: 17,
+    textAlign: 'left',
+  },
+
+  unsaved: {flex: 1, flexDirection: 'row', alignItems: 'center', gap: 7},
+  unsavedDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: C.sandMid,
+  },
+  unsavedTxt: {
+    flexShrink: 1,
+    fontSize: 13,
+    fontWeight: '700',
+    color: C.textDark,
+    textAlign: 'left',
+  },
+  footerSave: {height: 46, paddingHorizontal: 20},
 });
 
 export default ItineraryScreen;

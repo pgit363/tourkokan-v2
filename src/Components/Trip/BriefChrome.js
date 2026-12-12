@@ -390,7 +390,7 @@ OptionTile.propTypes = {
   onPress: PropTypes.func.isRequired,
 };
 
-export const OptionGrid = ({items, columns}) => (
+export const OptionGrid = ({items, columns = 2}) => (
   <View style={og.grid}>
     {items.map(({key, ...item}) => (
       <View key={key} style={[og.cell, {width: `${100 / columns}%`}]}>
@@ -405,7 +405,6 @@ OptionGrid.propTypes = {
   columns: PropTypes.number,
 };
 
-OptionGrid.defaultProps = {columns: 2};
 
 // ── Intro and running summary ────────────────────────────────────────────────
 

@@ -39,7 +39,21 @@ const photoOf = site => {
   return path ? `${AWS_URL}${path}` : null;
 };
 
-const TripStopCard = ({stop, picked, onPress}) => {
+/**
+ * In an editable plan the same card also takes the edits, so the plan is
+ * rearranged where it is read: hold it to drag (`onLongPress`), tap its time
+ * to change it (`onTimePress`), or ⋮ for the rest (`onMore`). `isActive` is
+ * the card being dragged.
+ */
+const TripStopCard = ({
+  stop,
+  picked,
+  onPress,
+  onLongPress,
+  onTimePress,
+  onMore,
+  isActive,
+}) => {
   const {t, i18n} = useTranslation();
   const {ms} = useResponsive();
   const site = stop.site || {};
@@ -81,8 +95,11 @@ const TripStopCard = ({stop, picked, onPress}) => {
 
   return (
     <TouchableOpacity
-      style={[s.card, stop.stay && s.cardStay]}
+      style={[s.card, stop.stay && s.cardStay, isActive && s.cardActive]}
       onPress={onPress}
+      onLongPress={onLongPress}
+      delayLongPress={250}
+      disabled={isActive}
       activeOpacity={0.8}
       accessibilityRole="button"
       accessibilityLabel={[time, name].filter(Boolean).join(', ')}>
@@ -105,12 +122,24 @@ const TripStopCard = ({stop, picked, onPress}) => {
 
         <View style={s.info}>
           <View style={s.head}>
-            {!!time && (
-              <View style={s.timeChip}>
-                <Ionicons name="time-outline" size={12} color={C.oceanMid} />
-                <GlobalText text={time} style={s.timeTxt} />
-              </View>
-            )}
+            {!!time &&
+              (onTimePress ? (
+                <TouchableOpacity
+                  style={[s.timeChip, s.timeChipEdit]}
+                  onPress={onTimePress}
+                  accessibilityRole="button"
+                  accessibilityLabel={t('TRIP.EDIT_CHANGE_TIMES')}
+                  hitSlop={{top: 6, bottom: 6, left: 4, right: 4}}>
+                  <Ionicons name="time-outline" size={12} color={C.oceanMid} />
+                  <GlobalText text={time} style={s.timeTxt} />
+                  <Ionicons name="pencil" size={10} color={C.oceanMid} />
+                </TouchableOpacity>
+              ) : (
+                <View style={s.timeChip}>
+                  <Ionicons name="time-outline" size={12} color={C.oceanMid} />
+                  <GlobalText text={time} style={s.timeTxt} />
+                </View>
+              ))}
             {/* Where they sleep that night — the server closes each night
                 with one when they asked for a stay. */}
             {!!stop.stay && (
@@ -168,16 +197,34 @@ const TripStopCard = ({stop, picked, onPress}) => {
           )}
         </View>
 
-        {/* The live number from the row, so a traveller can ring ahead. */}
-        {!!site.phone && (
-          <TouchableOpacity
-            style={s.call}
-            accessibilityRole="button"
-            accessibilityLabel={t('TRIP.CALL')}
-            hitSlop={{top: 6, bottom: 6, left: 6, right: 6}}
-            onPress={() => Linking.openURL(`tel:${site.phone}`)}>
-            <Ionicons name="call-outline" size={16} color={C.oceanMid} />
-          </TouchableOpacity>
+        {(!!site.phone || !!onMore) && (
+          <View style={s.side}>
+            {/* The live number from the row, so a traveller can ring ahead. */}
+            {!!site.phone && (
+              <TouchableOpacity
+                style={s.call}
+                accessibilityRole="button"
+                accessibilityLabel={t('TRIP.CALL')}
+                hitSlop={{top: 6, bottom: 6, left: 6, right: 6}}
+                onPress={() => Linking.openURL(`tel:${site.phone}`)}>
+                <Ionicons name="call-outline" size={16} color={C.oceanMid} />
+              </TouchableOpacity>
+            )}
+            {!!onMore && (
+              <TouchableOpacity
+                style={s.more}
+                accessibilityRole="button"
+                accessibilityLabel={t('TRIP.EDIT_MORE_FOR', {place: name})}
+                hitSlop={{top: 6, bottom: 6, left: 6, right: 6}}
+                onPress={onMore}>
+                <Ionicons
+                  name="ellipsis-vertical"
+                  size={16}
+                  color={C.textMid}
+                />
+              </TouchableOpacity>
+            )}
+          </View>
         )}
       </View>
 
@@ -190,6 +237,10 @@ TripStopCard.propTypes = {
   stop: PropTypes.object.isRequired,
   picked: PropTypes.bool,
   onPress: PropTypes.func,
+  onLongPress: PropTypes.func,
+  onTimePress: PropTypes.func,
+  onMore: PropTypes.func,
+  isActive: PropTypes.bool,
 };
 
 const s = StyleSheet.create({
@@ -204,6 +255,19 @@ const s = StyleSheet.create({
   // The night's stay: the same card on a warmer edge, so the end of each day
   // reads at a glance.
   cardStay: {borderColor: 'rgba(196,151,42,0.45)'},
+  // Lifted while it is being dragged: a stronger edge and a shadow, with no
+  // border+elevation pair on the same view (that draws a square on Android).
+  cardActive: {borderColor: C.oceanMid, borderWidth: 1.5, opacity: 0.96},
+  timeChipEdit: {borderWidth: 1, borderColor: 'rgba(27,107,123,0.25)'},
+  side: {alignItems: 'center', gap: 8},
+  more: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(0,0,0,0.04)',
+  },
   top: {flexDirection: 'row', alignItems: 'flex-start', gap: 12},
   thumb: {borderRadius: 12, overflow: 'hidden', backgroundColor: C.cream},
   info: {flex: 1, minWidth: 0, gap: 4},
