@@ -1561,6 +1561,7 @@
     "EDIT_ERR_STAY_NOT_LAST": "Where you sleep has to be the last stop of the day.",
     "EDIT_ERR_TIMES_OUT_OF_ORDER": "Some times overlap. Each place has to start after you leave the one before it.",
     "PLAN_MAP_BY_ROAD": "{{km}} km by road · about {{time}} driving",
+    "PLAN_MAP_PART_ROAD": "{{km}} km by road · about {{time}} driving. Dashed: no road, by boat or on foot.",
     "PLAN_MAP_STRAIGHT": "Lines show the order, not the road. Navigate guides you from where you are.",
     "PLAN_MAP_DAY_PLACES_one": "Day {{n}} · {{count}} place",
     "PLAN_MAP_DAY_PLACES": "Day {{n}} · {{count}} places",

@@ -8,6 +8,7 @@ import {
   metresBetween,
   navigateUrl,
   needsRoute,
+  roadPieces,
   withRoadKm,
 } from '../src/Services/tripMap';
 
@@ -49,6 +50,41 @@ describe('decodePolyline', () => {
     expect(decodePolyline('_p~iF~ps|U_ulL')).toEqual([
       {latitude: 38.5, longitude: -120.2},
     ]);
+  });
+});
+
+describe('roadPieces', () => {
+  const GOOGLE = '_p~iF~ps|U_ulLnnqC_mqNvxq`@';
+  const TWO = '_p~iF~ps|U_ulLnnqC';
+
+  it('draws a day driven end to end as one road', () => {
+    const pieces = roadPieces({polyline: GOOGLE, legs: []});
+    expect(pieces).toHaveLength(1);
+    expect(pieces[0].byRoad).toBe(true);
+    expect(pieces[0].coordinates).toHaveLength(3);
+  });
+
+  it('draws an island day as roads and crossings, in order', () => {
+    const pieces = roadPieces({
+      polyline: null,
+      pieces: [
+        {by_road: false, polyline: TWO},
+        {by_road: true, polyline: GOOGLE},
+      ],
+    });
+    expect(pieces.map(p => p.byRoad)).toEqual([false, true]);
+    expect(pieces[0].coordinates).toEqual([
+      {latitude: 38.5, longitude: -120.2},
+      {latitude: 40.7, longitude: -120.95},
+    ]);
+  });
+
+  it('leaves out what cannot be drawn, and has nothing for no road', () => {
+    expect(
+      roadPieces({pieces: [{by_road: true, polyline: '_p~iF~ps|U'}, {}]}),
+    ).toEqual([]);
+    expect(roadPieces(null)).toEqual([]);
+    expect(roadPieces({polyline: null})).toEqual([]);
   });
 });
 

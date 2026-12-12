@@ -130,6 +130,27 @@ export const navigateUrl = points => {
 export const directionsUrl = point => (point ? navigateUrl([point]) : null);
 
 /**
+ * The day's road as lines to draw, in order: `{byRoad, coordinates}`.
+ *
+ * A day Google drove end to end is one road. A day it could not all drive —
+ * a fort on an island — comes in pieces from the server: roads on land, and
+ * straight pieces where there is no road (over the water to the fort, or on
+ * foot inside it), which the map dashes. Nothing to draw: an empty list.
+ */
+export const roadPieces = road => {
+  const whole = decodePolyline(road?.polyline);
+  if (whole.length >= 2) {
+    return [{byRoad: true, coordinates: whole}];
+  }
+  return (Array.isArray(road?.pieces) ? road.pieces : [])
+    .map(piece => ({
+      byRoad: piece?.by_road === true,
+      coordinates: decodePolyline(piece?.polyline),
+    }))
+    .filter(piece => piece.coordinates.length >= 2);
+};
+
+/**
  * The plan's legs with road distances where the day's road route is known.
  *
  * A plan measures legs as the crow flies; once the map has fetched the road,
