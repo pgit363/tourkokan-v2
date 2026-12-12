@@ -140,6 +140,15 @@ export const updatePlan = (trip_id, days, navigation) =>
   comnPost('v2/trip/updatePlan', {trip_id, days}, navigation);
 
 /**
+ * One day of a saved plan along the roads, for the trip map:
+ * `{trip_id, day, road}`, where `road` is `{polyline, distance_km, minutes,
+ * legs}` or null when the server has none to give (the map then draws
+ * straight lines).
+ */
+export const dayRoute = (trip_id, day, navigation) =>
+  comnPost('v2/trip/dayRoute', {trip_id, day}, navigation);
+
+/**
  * Resolve a Google Maps link the traveller pasted.
  *
  * Server-side because a maps.app.goo.gl link carries no coordinates — only a

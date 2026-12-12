@@ -28,6 +28,7 @@ import {SystemBars} from 'react-native-edge-to-edge';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import Ionicons from 'react-native-vector-icons/Ionicons';
 import {useTranslation} from 'react-i18next';
+import {useSelector} from 'react-redux';
 import GlobalText from '../Components/Customs/Text';
 import TripStopCard from '../Components/Trip/TripStopCard';
 import {
@@ -62,6 +63,7 @@ import {
   toDraft,
   toPayload,
 } from '../Services/tripEdit';
+import {withRoadKm} from '../Services/tripMap';
 
 /** Waiting for one sheet to close before the next opens; iOS drops a second modal presented mid-dismiss. */
 const SHEET_HANDOFF_MS = 350;
@@ -349,6 +351,9 @@ const ItineraryScreen = ({navigation, route}) => {
     generate,
   } = useTripPlanner();
 
+  // Road routes the trip map has fetched, so a leg can give road km.
+  const roads = useSelector(state => state.trip.roads);
+
   const tripId = route?.params?.tripId;
   // The form's filters, when the traveller came that way instead of the cart.
   const filters = route?.params?.filters;
@@ -560,7 +565,12 @@ const ItineraryScreen = ({navigation, route}) => {
 
   const days = shown.days || [];
   const current = days[day] || days[0] || {stops: [], legs: []};
-  const legs = current.legs || [];
+  // Road distances once the day's road is known (stored on the plan, or
+  // fetched by the map this session); straight-line until then.
+  const legs = withRoadKm(
+    current.legs,
+    current.road ?? roads[`${planTripId}:${current.day}`],
+  );
   const draftDay = editing ? draft[day] || draft[0] : null;
 
   return (
@@ -614,6 +624,26 @@ const ItineraryScreen = ({navigation, route}) => {
               activeOpacity={0.8}
               hitSlop={{top: 8, bottom: 8, left: 8, right: 8}}>
               <Ionicons name="create-outline" size={18} color={C.white} />
+            </TouchableOpacity>
+          )}
+          {/* Where the day goes: numbered pins along the road, and the day
+              handed to Google Maps for driving. */}
+          {!editing && (
+            <TouchableOpacity
+              style={s.headerAction}
+              accessibilityRole="button"
+              accessibilityLabel={t('TRIP.PLAN_MAP_OPEN')}
+              onPress={() =>
+                navigateTo(navigation, t('SCREEN.TRIP_MAP'), {
+                  days,
+                  day,
+                  tripId: planTripId,
+                  title: shown.trip?.title,
+                })
+              }
+              activeOpacity={0.8}
+              hitSlop={{top: 8, bottom: 8, left: 8, right: 8}}>
+              <Ionicons name="map-outline" size={18} color={C.white} />
             </TouchableOpacity>
           )}
           {/* Every number on the trip in one place — what you want on the

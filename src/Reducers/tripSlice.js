@@ -79,6 +79,14 @@ const initialState = {
   addable: [],
   addableLoading: false,
   addableFailed: false,
+
+  // ── The trip map ──────────────────────────────────────────────────────────
+  /**
+   * Road routes by `${tripId}:${day}`. A value of null means the server had
+   * none to give (no routing key, or Google did not answer), and the map
+   * draws straight lines; an absent key means not asked yet.
+   */
+  roads: {},
 };
 
 const trip = createSlice({
@@ -168,6 +176,11 @@ const trip = createSlice({
       if (d.trip_id != null && d.trip_id === state.itineraryTripId) {
         state.itinerary = d.itinerary ?? state.itinerary;
       }
+      if (d.trip_id != null) {
+        Object.keys(state.roads)
+          .filter(k => k.startsWith(`${d.trip_id}:`))
+          .forEach(k => delete state.roads[k]);
+      }
     },
 
     /**
@@ -228,6 +241,16 @@ const trip = createSlice({
       state.addable = Array.isArray(action.payload?.places) ? action.payload.places : [];
     },
 
+    /**
+     * A day's road route from the server, or null for straight lines. Any
+     * saved edit to the plan clears them, as the stops they ran through may
+     * have moved.
+     */
+    roadReceived(state, action) {
+      const {tripId, day, road} = action.payload || {};
+      state.roads[`${tripId}:${day}`] = road ?? null;
+    },
+
     quoteStarted(state) {
       state.quoting = true;
     },
@@ -264,6 +287,7 @@ export const {
   quoteReceived,
   addableStarted,
   addableReceived,
+  roadReceived,
 } = trip.actions;
 
 // ── Selectors ───────────────────────────────────────────────────────────────

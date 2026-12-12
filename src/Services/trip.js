@@ -17,6 +17,7 @@ import {createLogger} from './Logger';
 import {
   addToCart,
   browsePlaces,
+  dayRoute,
   getCart,
   planFromCart,
   planTrip,
@@ -46,6 +47,7 @@ import {
   optionsStarted,
   quoteReceived,
   quoteStarted,
+  roadReceived,
   selectCart,
   selectCartPending,
   selectInCart,
@@ -401,6 +403,40 @@ export const useTripAddable = () => {
   );
 
   return {places: addable, loading: addableLoading, failed: addableFailed, search};
+};
+
+/**
+ * A day of a saved plan along the roads, for the trip map.
+ *
+ * `road` is undefined until the server answers, then the route or null —
+ * null meaning straight lines, which is a full answer and not an error: the
+ * server has no routing key, or Google did not reply. A route already stored
+ * on the plan (`stored`, from the itinerary's day) is used as it is.
+ *
+ * A failed request is kept as null too, so a map with no signal still draws
+ * its lines instead of waiting.
+ */
+export const useDayRoad = (tripId, dayNumber, stored, navigation) => {
+  const dispatch = useDispatch();
+  const key = `${tripId}:${dayNumber}`;
+  const asked = useSelector(state => state.trip.roads[key]);
+  const known = stored ?? asked;
+
+  const fetchRoad = useCallback(async () => {
+    if (tripId == null || dayNumber == null) {
+      return;
+    }
+    let road = null;
+    try {
+      const res = await dayRoute(tripId, dayNumber, navigation);
+      road = ok(res) ? res.data.data?.road ?? null : null;
+    } catch (e) {
+      log.warn('day route failed', {tripId, dayNumber, message: e?.message});
+    }
+    dispatch(roadReceived({tripId, day: dayNumber, road}));
+  }, [dispatch, tripId, dayNumber, navigation]);
+
+  return {road: known, asked: known !== undefined, fetchRoad};
 };
 
 /**
