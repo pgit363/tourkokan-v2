@@ -12,6 +12,7 @@ import {
 } from 'react-native';
 import {SystemBars} from 'react-native-edge-to-edge';
 import {useFocusEffect} from '@react-navigation/native';
+import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import Ionicons from 'react-native-vector-icons/Ionicons';
 import {useTranslation} from 'react-i18next';
 import CachedImage from '../../Components/Customs/CachedImage';
@@ -38,6 +39,7 @@ const TABS = [
 const MyProductsScreen = ({navigation}) => {
   useMarketBack(navigation);
   const {t, i18n} = useTranslation();
+  const insets = useSafeAreaInsets();
   const [tab, setTab] = useState('');
   const [sites, setSites] = useState([]);
   const [siteId, setSiteId] = useState('');
@@ -118,7 +120,7 @@ const MyProductsScreen = ({navigation}) => {
         <FlatList
           data={rows}
           keyExtractor={(item, i) => `${item.id}_${i}`}
-          contentContainerStyle={s.list}
+          contentContainerStyle={[s.list, {paddingBottom: 90 + insets.bottom}]}
           renderItem={({item}) => {
             const cover = productCoverUri(item);
             return (
@@ -162,7 +164,7 @@ const MyProductsScreen = ({navigation}) => {
       )}
 
       <TouchableOpacity
-        style={s.fab}
+        style={[s.fab, {bottom: 18 + insets.bottom}]}
         activeOpacity={0.9}
         onPress={() => navigateTo(navigation, t('SCREEN.ADD_PRODUCT'))}>
         <Ionicons name="add" size={20} color="#fff" />

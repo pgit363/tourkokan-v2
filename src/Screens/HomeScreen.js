@@ -370,12 +370,27 @@ const HomeScreen = ({navigation, route, ...props}) => {
     }
   }, [isUpdatePending]);
 
+  // Read by the back handler below, which is registered once per focus and
+  // so cannot see a later render's state.
+  const cityDropdownOpen = useRef(false);
+  useEffect(() => {
+    cityDropdownOpen.current = showCityDropdown;
+  }, [showCityDropdown]);
+
   // ── Back handler — only active when HomeScreen is focused ──
+  // The city dropdown is a plain view, not a Modal, so Back closes it here
+  // first; it used to go straight to "press again to exit" with it still open.
   useFocusEffect(
     useCallback(() => {
       const backHandler = BackHandler.addEventListener(
         t('EVENT.HARDWARE_BACK_PRESS'),
-        () => exitApp(),
+        () => {
+          if (cityDropdownOpen.current) {
+            setShowCityDropdown(false);
+            return true;
+          }
+          return exitApp();
+        },
       );
       return () => backHandler.remove();
     }, [t]),
@@ -915,8 +930,15 @@ const HomeScreen = ({navigation, route, ...props}) => {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   ), [bannerObject, cities, trending, hot_sites, offline, navigation, isTablet, rWidth, heroHeight, cardWidth, cardImgH, ensureOnline]);
 
+  // Clears the floating tab bar, which CustomTabBar lifts by the bottom
+  // inset: without it, on 3-button navigation the last 48dp of the page
+  // stayed under the tab bar.
   const listFooter = useMemo(() => (
-    <View style={[s.sectionPad, {paddingBottom: isTablet ? 150 : 100}]}>
+    <View
+      style={[
+        s.sectionPad,
+        {paddingBottom: (isTablet ? 150 : 100) + insets.bottom},
+      ]}>
       <AdBanner
         bannerImages={bannerObject?.HOME_FOOTER}
         label={t('HOME.AD_STANDARD_LABEL')}
@@ -924,7 +946,7 @@ const HomeScreen = ({navigation, route, ...props}) => {
         minHeight={footerBannerHeight(rWidth - 40)}
       />
     </View>
-  ), [bannerObject, t, isTablet, rWidth]);
+  ), [bannerObject, t, isTablet, rWidth, insets.bottom]);
 
   // ── Render ──
   return (

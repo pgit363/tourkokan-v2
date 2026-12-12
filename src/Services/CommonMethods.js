@@ -1,7 +1,9 @@
+import {useCallback} from 'react';
 import {BackHandler, Platform, ToastAndroid} from 'react-native';
-import {CommonActions} from '@react-navigation/native';
+import {CommonActions, useFocusEffect} from '@react-navigation/native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import STRING from './Constants/STRINGS';
+import {afterSignIn} from './tripAccount';
 import {showThemedAlert} from '../Components/Common/GlobalAlert';
 import {createLogger} from './Logger';
 
@@ -12,6 +14,24 @@ let lastBackPressed = 0;
 export const goBackHandler = navigation => {
   return BackHandler.addEventListener(STRING.EVENT.HARDWARE_BACK_PRESS, () =>
     backPage(navigation),
+  );
+};
+
+/**
+ * goBackHandler for as long as the screen is focused, and no longer.
+ *
+ * Registered in a mount-only effect, the handler outlived the screen's turn
+ * on show: a tab stays mounted for the rest of the session, and a stack
+ * screen stays mounted under everything pushed on top of it. Back kept
+ * reaching that hidden screen, which popped itself out from under the one
+ * on show — so the press looked like it did nothing.
+ */
+export const useGoBackHandler = navigation => {
+  useFocusEffect(
+    useCallback(() => {
+      const handler = goBackHandler(navigation);
+      return () => handler.remove();
+    }, [navigation]),
   );
 };
 
@@ -58,11 +78,16 @@ export const afterModalDismissed = fn => {
  * Wrapped in afterModalDismissed because the login screens dispatch this while
  * an RN <Modal> (the spinner overlay or the alert Popup) is dismissing, and iOS
  * silently drops a navigation issued in that same tick.
+ *
+ * `returnTo` is the screen a sign-in was started from (the trip review, when
+ * a guest tapped "Sign in to make my plan"). It goes on top of Home rather
+ * than in place of it, so the traveller lands back on their trip. Without it
+ * this is Home alone, exactly as before.
  */
-export const resetToHome = (navigation, homeRouteName) => {
+export const resetToHome = (navigation, homeRouteName, returnTo = null) => {
   afterModalDismissed(() =>
     navigation.dispatch(
-      CommonActions.reset({index: 0, routes: [{name: homeRouteName}]}),
+      CommonActions.reset(afterSignIn(returnTo, homeRouteName)),
     ),
   );
 };

@@ -282,46 +282,52 @@ ModeTiles.propTypes = {
 
 // ── Footer ───────────────────────────────────────────────────────────────────
 
-export const WizardFooter = ({label, ready, busy, error, onBack, onPress}) => (
-  <View style={wf.footer}>
-    {!!error && (
-      <View style={wf.err}>
-        <Ionicons name="alert-circle-outline" size={15} color="#B23A2E" />
-        <GlobalText text={error} style={wf.errTxt} />
+// Adds the bottom inset itself: the app draws under the system bars, and on
+// 3-button navigation the 48dp bar covered most of Back and Continue.
+export const WizardFooter = ({label, ready, busy, error, onBack, onPress}) => {
+  const insets = useSafeAreaInsets();
+
+  return (
+    <View style={[wf.footer, {paddingBottom: 20 + insets.bottom}]}>
+      {!!error && (
+        <View style={wf.err}>
+          <Ionicons name="alert-circle-outline" size={15} color="#B23A2E" />
+          <GlobalText text={error} style={wf.errTxt} />
+        </View>
+      )}
+      <View style={wf.row}>
+        <TouchableOpacity
+          style={wf.back}
+          accessibilityRole="button"
+          onPress={onBack}>
+          <Ionicons name="chevron-back" size={22} color={C.textMid} />
+        </TouchableOpacity>
+        <TouchableOpacity
+          style={wf.contWrap}
+          activeOpacity={0.9}
+          accessibilityRole="button"
+          accessibilityState={{disabled: !ready || busy}}
+          disabled={!ready || busy}
+          onPress={onPress}>
+          <LinearGradient
+            colors={ready ? ['#2A8699', C.oceanMid] : ['#CBD3D3', '#CBD3D3']}
+            start={{x: 0, y: 0}}
+            end={{x: 1, y: 1}}
+            style={wf.cont}>
+            {busy ? (
+              <ActivityIndicator color={C.white} />
+            ) : (
+              <>
+                <GlobalText text={label} style={wf.contTxt} />
+                <Ionicons name="arrow-forward" size={18} color={C.white} />
+              </>
+            )}
+          </LinearGradient>
+        </TouchableOpacity>
       </View>
-    )}
-    <View style={wf.row}>
-      <TouchableOpacity
-        style={wf.back}
-        accessibilityRole="button"
-        onPress={onBack}>
-        <Ionicons name="chevron-back" size={22} color={C.textMid} />
-      </TouchableOpacity>
-      <TouchableOpacity
-        style={wf.contWrap}
-        activeOpacity={0.9}
-        accessibilityRole="button"
-        accessibilityState={{disabled: !ready || busy}}
-        disabled={!ready || busy}
-        onPress={onPress}>
-        <LinearGradient
-          colors={ready ? ['#2A8699', C.oceanMid] : ['#CBD3D3', '#CBD3D3']}
-          start={{x: 0, y: 0}}
-          end={{x: 1, y: 1}}
-          style={wf.cont}>
-          {busy ? (
-            <ActivityIndicator color={C.white} />
-          ) : (
-            <>
-              <GlobalText text={label} style={wf.contTxt} />
-              <Ionicons name="arrow-forward" size={18} color={C.white} />
-            </>
-          )}
-        </LinearGradient>
-      </TouchableOpacity>
     </View>
-  </View>
-);
+  );
+};
 
 WizardFooter.propTypes = {
   label: PropTypes.string.isRequired,

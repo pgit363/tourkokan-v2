@@ -162,28 +162,36 @@ StepHeader.propTypes = {
  *
  * `verdict` always says something. A disabled button with no explanation is
  * the thing people tap twice and then leave.
+ *
+ * The app draws under the system bars, so the footer adds the bottom inset
+ * itself: on 3-button navigation the bar is 48dp tall, and without this the
+ * verdict sat under it and the bar took taps meant for the button.
  */
-export const StepFooter = ({label, verdict, ready, busy, onPress}) => (
-  <View style={s.footer}>
-    <TouchableOpacity
-      style={[s.primaryBtn, !ready && s.primaryBtnOff]}
-      accessibilityRole="button"
-      accessibilityState={{disabled: !ready || busy}}
-      disabled={!ready || busy}
-      onPress={onPress}>
-      {busy ? (
-        <ActivityIndicator color={C.white} />
-      ) : (
-        <GlobalText text={label} style={s.primaryTxt} />
+export const StepFooter = ({label, verdict, ready, busy, onPress}) => {
+  const insets = useSafeAreaInsets();
+
+  return (
+    <View style={[s.footer, {paddingBottom: 20 + insets.bottom}]}>
+      <TouchableOpacity
+        style={[s.primaryBtn, !ready && s.primaryBtnOff]}
+        accessibilityRole="button"
+        accessibilityState={{disabled: !ready || busy}}
+        disabled={!ready || busy}
+        onPress={onPress}>
+        {busy ? (
+          <ActivityIndicator color={C.white} />
+        ) : (
+          <GlobalText text={label} style={s.primaryTxt} />
+        )}
+      </TouchableOpacity>
+      {!!verdict && (
+        <View style={s.verdict}>
+          <GlobalText text={verdict} style={s.verdictTxt} />
+        </View>
       )}
-    </TouchableOpacity>
-    {!!verdict && (
-      <View style={s.verdict}>
-        <GlobalText text={verdict} style={s.verdictTxt} />
-      </View>
-    )}
-  </View>
-);
+    </View>
+  );
+};
 
 StepFooter.propTypes = {
   label: PropTypes.string.isRequired,

@@ -633,7 +633,7 @@ const CityPlaceSearch = ({navigation, route}) => {
             data={pageMarkers}
             horizontal
             keyExtractor={item => String(item.id)}
-            style={s.mapCardList}
+            style={[s.mapCardList, {bottom: 12 + insets.bottom}]}
             contentContainerStyle={{
               paddingHorizontal: (winW - mapCardW) / 2,
             }}
@@ -896,7 +896,7 @@ const CityPlaceSearch = ({navigation, route}) => {
           keyExtractor={item => String(item.id)}
           extraData={`${activeView}_${isLoadingMore}_${isSearching}`}
           style={s.list}
-          contentContainerStyle={s.listContent}
+          contentContainerStyle={[s.listContent, {paddingBottom: 32 + insets.bottom}]}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
           ListHeaderComponent={ListHeaderComp}

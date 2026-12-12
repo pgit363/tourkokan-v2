@@ -18,7 +18,7 @@ import LinearGradient from 'react-native-linear-gradient';
 import Ionicons from 'react-native-vector-icons/Ionicons';
 import {useTranslation} from 'react-i18next';
 import {comnPost, getFromStorage, saveToStorage} from '../../Services/Api/CommonServices';
-import {backPage, checkLogin, formatClock, goBackHandler, navigateTo} from '../../Services/CommonMethods';
+import {backPage, checkLogin, formatClock, useGoBackHandler, navigateTo} from '../../Services/CommonMethods';
 import {useConnectivityGate} from '../../Components/Common/useConnectivityGate';
 import {createLogger} from '../../Services/Logger';
 import {scaleFontSizes} from '../../Services/responsive';
@@ -210,13 +210,13 @@ const BusRouteList = ({navigation}) => {
   const isMounted = useRef(true);
   const autoLoadedRef = useRef(false);
 
+  useGoBackHandler(navigation);
+
   useEffect(() => {
-    const backHandler = goBackHandler(navigation);
     checkLogin(navigation);
     init();
     return () => {
       isMounted.current = false;
-      backHandler.remove();
     };
   }, []);
 

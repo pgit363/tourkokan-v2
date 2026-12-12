@@ -1493,6 +1493,12 @@
     "STEP4_FREE_TITLE": "ही आखणी मोफत आहे",
     "STEP4_FREE_BODY": "आता किंवा नंतर कधीही पैसे लागणार नाहीत. आखणी झाली नाही तर तुमच्या मोफत संधी तशाच राहतात.",
     "STEP4_NEXT": "माझी आखणी करा",
+    "STEP4_SIGNIN_TITLE": "आखणी मिळवण्यासाठी साइन इन करा",
+    "STEP4_SIGNIN_BODY": "हे मोफत आहे: Google ने एका टॅपमध्ये साइन इन करा, तुम्ही निवडलेले सगळे तुमच्यासोबत येईल.",
+    "STEP4_SIGNIN_CTA": "साइन इन करून आखणी करा",
+    "STEP4_SIGNIN_VERDICT_one": "आखणीसाठी साइन इन करा · खात्यासोबत {{count}} मोफत संधी मिळते",
+    "STEP4_SIGNIN_VERDICT": "आखणीसाठी साइन इन करा · खात्यासोबत {{count}} मोफत संधी मिळतात",
+    "STEP4_SIGNIN_VERDICT_FREE": "आखणीसाठी साइन इन करा · हे मोफत आहे",
     "PLANS_LEFT_one": "{{count}} मोफत संधी शिल्लक",
     "ARRIVAL_ONWARD_TOMORROW": "तुम्ही पोहोचल्यानंतर एकही एसटी बस नाही. पुढची बस {{route}} उद्या {{depart}} वाजता आहे.",
     "BUS_LEG_TOMORROW": "पुढची एसटी बस उद्या {{depart}} · {{route}}",
@@ -1645,7 +1651,8 @@
     "CONTINUE_GOOGLE": "Google सह पुढे जा",
     "FEATURE_MAPS": "ऑफलाइन नकाशे",
     "FEATURE_BUSES": "एसटी बसेस",
-    "FEATURE_PLACES": "कोकणातील ठिकाणे"
+    "FEATURE_PLACES": "कोकणातील ठिकाणे",
+    "BACK_TO_TRIP": "माझ्या सहलीकडे परत"
   },
   "EVENT_DETAIL": {
     "TITLE": "कार्यक्रम",

@@ -7,7 +7,7 @@ import styles from './Styles';
 import {comnPost, dataSync, getFromStorage} from '../Services/Api/CommonServices';
 import {connect} from 'react-redux';
 import {setLoader} from '../Reducers/CommonActions';
-import {backPage, checkLogin, goBackHandler} from '../Services/CommonMethods';
+import {backPage, checkLogin, useGoBackHandler} from '../Services/CommonMethods';
 import NetInfo from '@react-native-community/netinfo';
 import {useTranslation} from 'react-i18next';
 import CheckNet from '../Components/Common/CheckNet';
@@ -25,9 +25,10 @@ const MapScreen = ({navigation, ...props}) => {
   const [cities, setCities] = useState([]);
   const [offline, setOffline] = useState(false);
 
+  useGoBackHandler(navigation);
+
   useEffect(() => {
     let unsubscribe;
-    const backHandler = goBackHandler(navigation);
     checkLogin(navigation);
 
     const init = async () => {
@@ -61,7 +62,6 @@ const MapScreen = ({navigation, ...props}) => {
     init();
 
     return () => {
-      backHandler.remove();
       if (unsubscribe) unsubscribe();
     };
   }, []);

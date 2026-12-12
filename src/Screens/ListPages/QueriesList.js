@@ -290,14 +290,52 @@ const QueriesList = ({navigation, route, ...props}) => {
     }, [activeTab, fetchQueries]),
   );
 
+  // ─── Back ──────────────────────────────────────────────────────────────────
+
+  // Read by the back handler, which is registered once per focus and so
+  // cannot see a later render's `step`. It used to be registered once per
+  // mount with the first render's step frozen in: after one Back from the
+  // form, every later press set a step that was already 0 and swallowed it.
+  const stepRef = useRef(step);
+  // True while the form on screen is the one this screen was opened on — a
+  // bus route's "Report" opens it straight into the form. Back from that
+  // form returns to the route; once the list has been shown, Back from a
+  // form opened with "Add query" returns to the list as usual.
+  const openedOnForm = useRef(!!route.params?.step);
+  useEffect(() => {
+    stepRef.current = step;
+    if (step === 0) {
+      openedOnForm.current = false;
+    }
+  }, [step]);
+
+  /** Leave the form: back to where the screen was opened from, or the list. */
+  const leaveForm = useCallback(() => {
+    if (openedOnForm.current) {
+      backPage(navigation);
+    } else {
+      setStep(0);
+    }
+    return true;
+  }, [navigation]);
+
+  // Only while this screen is focused. As a drawer screen it stays mounted
+  // after it is left, and a handler outliving its focus kept swallowing Back
+  // on whichever screen came next.
+  useFocusEffect(
+    useCallback(() => {
+      const backHandler = BackHandler.addEventListener(
+        STRING.EVENT.HARDWARE_BACK_PRESS,
+        () => (stepRef.current !== 0 ? leaveForm() : backPage(navigation)),
+      );
+      return () => backHandler.remove();
+    }, [leaveForm, navigation]),
+  );
+
   // ─── Lifecycle ─────────────────────────────────────────────────────────────
 
   useEffect(() => {
     let unsubscribeNetInfo;
-    const backHandler = BackHandler.addEventListener(
-      STRING.EVENT.HARDWARE_BACK_PRESS,
-      goBackStep,
-    );
 
     checkLogin(navigation);
 
@@ -380,7 +418,6 @@ const QueriesList = ({navigation, route, ...props}) => {
     init();
 
     return () => {
-      backHandler.remove();
       if (unsubscribeNetInfo) unsubscribeNetInfo();
       isMounted.current = false;
     };
@@ -391,15 +428,6 @@ const QueriesList = ({navigation, route, ...props}) => {
   const getTabStatus = tabKey => {
     const tab = TABS.find(t => t.key === tabKey);
     return tab ? tab.status : '';
-  };
-
-  const goBackStep = () => {
-    if (step === 0) {
-      backPage(navigation);
-    } else {
-      setStep(0);
-    }
-    return true;
   };
 
   // ─── API ────────────────────────────────────────────────────────────────────
@@ -566,6 +594,7 @@ const QueriesList = ({navigation, route, ...props}) => {
         navigation={navigation}
         step={step}
         setStep={setStep}
+        onBack={leaveForm}
         route_id={route.params?.route_id}
         reportContext={route.params?.reportContext}
         onQuerySubmitted={handleQuerySubmitted}

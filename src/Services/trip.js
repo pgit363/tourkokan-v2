@@ -13,10 +13,12 @@
 import {useCallback} from 'react';
 import {useDispatch, useSelector} from 'react-redux';
 import i18n from '../localization/i18n';
+import store from '../../Store';
 import {createLogger} from './Logger';
 import {
   addToCart,
   browsePlaces,
+  claimGuestTrip,
   dayRoute,
   getCart,
   planFromCart,
@@ -30,6 +32,7 @@ import {
   updatePlan,
 } from './Api/TripServices';
 import {
+  accountChanged,
   cartCleared,
   cartLoading,
   cartOpFailed,
@@ -155,6 +158,42 @@ export const useTripCart = () => {
   const clear = useCallback(() => dispatch(cartCleared()), [dispatch]);
 
   return {cart, refresh, startNew, update, reorder, clear};
+};
+
+/**
+ * After any sign-in: bring across the trip built while browsing as a guest.
+ *
+ * Every sign-in path calls this — Google, email code, password — with the
+ * token it read BEFORE storing the new one, and only AFTER the new one is
+ * stored, so the claim authenticates as the account just signed into while
+ * the old token travels as proof the cart was theirs. Only Google did this
+ * once, so a guest who signed in any other way lost every place they had
+ * picked. The server ignores a token that was not a guest's.
+ *
+ * Never throws and never blocks the sign-in: arriving with no trip is a
+ * disappointment, arriving nowhere is a broken app.
+ */
+export const carryGuestTrip = async (guestToken, navigation) => {
+  // Whether they still need an account is the server's to say again.
+  store.dispatch(accountChanged());
+
+  if (!guestToken) {
+    return;
+  }
+
+  try {
+    const res = await claimGuestTrip(guestToken, navigation);
+    const claimed = ok(res) ? res.data.data?.cart : null;
+
+    // The trip on screen, now theirs: take it as the server sends it, so
+    // the review screen shows the account's own numbers straight away. A
+    // different open trip of theirs is left for the cart to load.
+    if (claimed && claimed.trip_id === store.getState().trip.tripId) {
+      store.dispatch(cartReceived(claimed));
+    }
+  } catch (e) {
+    log.warn('could not carry the guest trip over', {message: e?.message});
+  }
 };
 
 /**

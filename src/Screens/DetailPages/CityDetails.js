@@ -25,7 +25,7 @@ import {isGuestUser} from '../../Components/Common/GuestGateModal';
 import {
   backPage,
   checkLogin,
-  goBackHandler,
+  useGoBackHandler,
   navigateTo,
 } from '../../Services/CommonMethods';
 import GlobalText from '../../Components/Customs/Text';
@@ -85,13 +85,11 @@ const CityDetails = ({navigation, route, offline, ...props}) => {
   const [refreshing, setRefreshing] = useState(false);
   const {modal: connectivityModal, ensureOnline} = useConnectivityGate();
 
+  useGoBackHandler(navigation);
+
   useEffect(() => {
-    const backHandler = goBackHandler(navigation);
     checkLogin(navigation);
     setLoader(true);
-    return () => {
-      backHandler.remove();
-    };
   }, [cityId]);
 
   useEffect(() => {

@@ -203,13 +203,20 @@ const NearbyRow = ({place, lang, t, busy, onConfirm, onOpen}) => {
     .filter(Boolean)
     .join(' · ');
   const uri = imageUrl(place.image, AWS_URL);
+  // A photo that will not load (gone from the bucket, no signal) shows the
+  // same placeholder as a place with no photo, not an empty square.
+  const [failedUri, setFailedUri] = useState(null);
   const confirmations = Number(place.confirmations) || 0;
 
   return (
     <View style={s.row}>
       <View style={s.rowTop}>
-        {uri ? (
-          <CachedImage source={{uri}} style={s.thumb} />
+        {uri && uri !== failedUri ? (
+          <CachedImage
+            source={{uri}}
+            style={s.thumb}
+            onError={() => setFailedUri(uri)}
+          />
         ) : (
           <View style={[s.thumb, s.thumbEmpty]}>
             <Ionicons name="location-outline" size={20} color={C.oceanMid} />

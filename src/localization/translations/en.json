@@ -1493,6 +1493,12 @@
     "STEP4_FREE_TITLE": "This plan is free",
     "STEP4_FREE_BODY": "Nothing is charged, now or later. If the plan fails you keep your free plans.",
     "STEP4_NEXT": "Make my plan",
+    "STEP4_SIGNIN_TITLE": "Sign in to get your plan",
+    "STEP4_SIGNIN_BODY": "It's free: one tap with Google, and everything you picked comes with you.",
+    "STEP4_SIGNIN_CTA": "Sign in to make my plan",
+    "STEP4_SIGNIN_VERDICT_one": "Sign in to plan · {{count}} free plan comes with your account",
+    "STEP4_SIGNIN_VERDICT": "Sign in to plan · {{count}} free plans come with your account",
+    "STEP4_SIGNIN_VERDICT_FREE": "Sign in to plan · it is free",
     "PLANS_LEFT_one": "{{count}} free plan left",
     "ARRIVAL_ONWARD_TOMORROW": "No ST bus leaves after you land. The next is {{route}} at {{depart}} tomorrow.",
     "BUS_LEG_TOMORROW": "Next ST bus tomorrow, {{depart}} · {{route}}",
@@ -1645,7 +1651,8 @@
     "CONTINUE_GOOGLE": "Continue with Google",
     "FEATURE_MAPS": "Offline Maps",
     "FEATURE_BUSES": "MSRTC Buses",
-    "FEATURE_PLACES": "Kokan Places"
+    "FEATURE_PLACES": "Kokan Places",
+    "BACK_TO_TRIP": "Back to my trip"
   },
   "EVENT_DETAIL": {
     "TITLE": "Event",

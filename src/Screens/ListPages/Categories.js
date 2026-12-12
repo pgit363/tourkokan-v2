@@ -14,7 +14,7 @@ import {
   UIManager,
   Image,
 } from 'react-native';
-import {SafeAreaView} from 'react-native-safe-area-context';
+import {SafeAreaView, useSafeAreaInsets} from 'react-native-safe-area-context';
 import Ionicons from 'react-native-vector-icons/Ionicons';
 import NetInfo from '@react-native-community/netinfo';
 import {connect} from 'react-redux';
@@ -30,7 +30,7 @@ import {setLoader, setMode} from '../../Reducers/CommonActions';
 import {
   backPage,
   checkLogin,
-  goBackHandler,
+  useGoBackHandler,
   navigateTo,
 } from '../../Services/CommonMethods';
 import ModePopup from '../../Components/Common/ModePopup';
@@ -210,6 +210,7 @@ const Categories = ({route, navigation, ...props}) => {
   // from elsewhere in the app, it keeps one.
   const isTabRoot = navigation.getState?.()?.type === 'tab';
   const {t, i18n} = useTranslation();
+  const insets = useSafeAreaInsets();
 
   const [categories, setCategories] = useState([]);
   const [expandedIndex, setExpandedIndex] = useState(0);
@@ -236,10 +237,11 @@ const Categories = ({route, navigation, ...props}) => {
     return () => loop.stop();
   }, [shimmer]);
 
+  useGoBackHandler(navigation);
+
   useEffect(() => {
     let isMounted = true;
     let unsubscribe;
-    const backHandler = goBackHandler(navigation);
     checkLogin(navigation);
 
     const init = async () => {
@@ -294,7 +296,6 @@ const Categories = ({route, navigation, ...props}) => {
 
     return () => {
       isMounted = false;
-      backHandler.remove();
       if (unsubscribe) unsubscribe();
     };
   }, []);
@@ -414,9 +415,11 @@ const Categories = ({route, navigation, ...props}) => {
       <View style={styles.contentWrap}>
         <ScrollView
           style={styles.scrollView}
+          // The end clears the bottom inset too: as a tab, the floating tab
+          // bar is lifted by it, and as a pushed screen it is the system bar.
           contentContainerStyle={[
             styles.scrollContent,
-            isTabletDevice() && {paddingBottom: 150},
+            {paddingBottom: (isTabletDevice() ? 150 : 100) + insets.bottom},
           ]}
           showsVerticalScrollIndicator={false}
           refreshControl={

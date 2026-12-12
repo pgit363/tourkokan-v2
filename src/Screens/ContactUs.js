@@ -1,4 +1,5 @@
-import React, {useEffect, useState, useRef} from 'react';
+import React, {useCallback, useEffect, useState, useRef} from 'react';
+import {useFocusEffect} from '@react-navigation/native';
 import {
   BackHandler,
   View,
@@ -50,6 +51,7 @@ const ContactUs = ({
   route_id,
   reportContext,
   onQuerySubmitted,
+  onBack,
   ...props
 }) => {
   const {t} = useTranslation();
@@ -79,15 +81,25 @@ const ContactUs = ({
 
   const isMounted = useRef(true);
 
-  useEffect(() => {
-    const backHandler = BackHandler.addEventListener(
-      STRING.EVENT.HARDWARE_BACK_PRESS,
-      () => {
-        goBackStep();
-        return true;
-      },
-    );
+  // Hosted inside QueriesList (it passes setStep), Back belongs to the host:
+  // it knows whether the form was opened from a bus route, and a second
+  // listener here ran first and always went to the list. Standalone, this
+  // screen leaves on Back — only while it is focused.
+  const hosted = typeof setStep === 'function';
+  useFocusEffect(
+    useCallback(() => {
+      if (hosted) {
+        return undefined;
+      }
+      const backHandler = BackHandler.addEventListener(
+        STRING.EVENT.HARDWARE_BACK_PRESS,
+        () => backPage(navigation),
+      );
+      return () => backHandler.remove();
+    }, [hosted, navigation]),
+  );
 
+  useEffect(() => {
     const init = async () => {
       const userEmail = await AsyncStorage.getItem(t('STORAGE.USER_EMAIL'));
       if (isMounted.current && userEmail) setEmail(userEmail);
@@ -103,12 +115,13 @@ const ContactUs = ({
 
     return () => {
       isMounted.current = false;
-      backHandler.remove();
     };
   }, []);
 
   const goBackStep = () => {
-    if (step == 0 || !setStep) {
+    if (typeof onBack === 'function') {
+      onBack();
+    } else if (step == 0 || !setStep) {
       backPage(navigation);
     } else {
       setStep(0);

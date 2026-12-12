@@ -500,7 +500,8 @@ const AddProductScreen = ({navigation, route}) => {
         )}
       </KeyboardAwareScrollView>
 
-      <View style={s.footer}>
+      {/* Clear of a 3-button navigation bar: the app draws under it. */}
+      <View style={[s.footer, {paddingBottom: 13 + insets.bottom}]}>
         {step < 3 ? (
           <TouchableOpacity
             style={[s.btn, !canNext() && s.btnDisabled]}

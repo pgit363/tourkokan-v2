@@ -70,6 +70,9 @@ const Row = ({item, lang, t, onOpen}) => {
   const points = pointsLine(item);
   const notAdded = notAddedLine(item);
   const uri = imageUrl(item.image, AWS_URL);
+  // A photo that will not load shows the no-photo placeholder instead of a
+  // blank square.
+  const [failedUri, setFailedUri] = useState(null);
   const confirmations = Number(item.confirmations) || 0;
   const town = item.town ? localName(item.town, lang) : '';
   const kinds = (item.categories || [])
@@ -86,8 +89,12 @@ const Row = ({item, lang, t, onOpen}) => {
       accessibilityRole={live ? 'button' : undefined}
       onPress={() => onOpen(item)}>
       <View style={s.cardTop}>
-        {uri ? (
-          <CachedImage source={{uri}} style={s.thumb} />
+        {uri && uri !== failedUri ? (
+          <CachedImage
+            source={{uri}}
+            style={s.thumb}
+            onError={() => setFailedUri(uri)}
+          />
         ) : (
           <View style={[s.thumb, s.thumbEmpty]}>
             <Ionicons name="location-outline" size={22} color={C.oceanMid} />

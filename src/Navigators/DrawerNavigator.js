@@ -13,6 +13,7 @@ import {
   Image,
 } from 'react-native';
 import Ionicons from 'react-native-vector-icons/Ionicons';
+import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import TabNavigator from './TabNavigator';
 import MapScreen from '../Screens/MapScreen';
 import Emergency from '../Screens/Emergency';
@@ -105,6 +106,9 @@ const DrawerNavigator = () => {
 
   const CustomDrawerContent = ({navigation, state}) => {
     const activeScreen = state.routes[state.index]?.name;
+    // The footer, not the list, sits on the bottom edge, so it carries the
+    // bottom inset: the app draws under a 3-button navigation bar.
+    const insets = useSafeAreaInsets();
 
     return (
       <View style={styles.sidebar}>
@@ -176,7 +180,7 @@ const DrawerNavigator = () => {
         </DrawerContentScrollView>
 
         {/* ── Footer ── */}
-        <View style={styles.footer}>
+        <View style={[styles.footer, {paddingBottom: 20 + insets.bottom}]}>
           <View style={styles.socialRow}>
             <TouchableOpacity
               onPress={() =>
@@ -244,6 +248,10 @@ const styles = StyleSheet.create({
   },
   scrollContent: {
     flexGrow: 1,
+    // DrawerContentScrollView pads its end by insets.bottom as if it reached
+    // the bottom edge. It stops at the footer, which carries the inset, so
+    // the end padding goes back to the plain 12 it uses everywhere else.
+    paddingBottom: 12,
   },
 
   // Header

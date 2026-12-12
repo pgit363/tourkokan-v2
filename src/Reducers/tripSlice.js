@@ -57,6 +57,12 @@ const initialState = {
   unavailable: 0,
   /** Free plans left, as the server last reported them. */
   credits: null,
+  /**
+   * True when the server will refuse this traveller a plan until they sign
+   * in (a guest, or an unverified account); null when it has not said — an
+   * older backend — and the screens fall back to the app's own guest flag.
+   */
+  needsAccount: null,
 
   // ── The plan form ─────────────────────────────────────────────────────────
   /**
@@ -128,6 +134,10 @@ const trip = createSlice({
       if (d.credits != null) {
         state.credits = d.credits;
       }
+      // Guarded the same way: absent means an older backend, not "no".
+      if (typeof d.needs_account === 'boolean') {
+        state.needsAccount = d.needs_account;
+      }
       // Places the traveller ticked that can no longer be planned around.
       // Almost always 0; when it is not, a row has left the list and the
       // screens say why instead of letting it vanish.
@@ -148,6 +158,17 @@ const trip = createSlice({
     /** Signing out, or starting a fresh trip. */
     cartCleared() {
       return {...initialState};
+    },
+
+    /**
+     * Someone signed in. Whether they still need an account is no longer
+     * known; the next cart or question-set response says, and until then
+     * the screens use the guest flag the sign-in has just written. Without
+     * this the review screen went on asking a signed-in traveller to sign in
+     * until its refresh came back.
+     */
+    accountChanged(state) {
+      state.needsAccount = null;
     },
 
     generateStarted(state) {
@@ -227,6 +248,9 @@ const trip = createSlice({
       state.optionsLoading = false;
       state.options = action.payload ?? null;
       state.credits = action.payload?.credits ?? state.credits;
+      if (typeof action.payload?.needs_account === 'boolean') {
+        state.needsAccount = action.payload.needs_account;
+      }
     },
 
     addableStarted(state) {
@@ -275,6 +299,7 @@ export const {
   cartReceived,
   cartOpFailed,
   cartCleared,
+  accountChanged,
   generateStarted,
   generateSucceeded,
   generateFailed,

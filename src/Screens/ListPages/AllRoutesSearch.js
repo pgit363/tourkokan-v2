@@ -31,7 +31,7 @@ import {
   backPage,
   checkLogin,
   formatClock,
-  goBackHandler,
+  useGoBackHandler,
   navigateTo,
 } from '../../Services/CommonMethods';
 import Banner, {footerBannerHeight} from '../../Components/Customs/Banner';
@@ -367,8 +367,9 @@ const AllRoutesSearch = ({navigation, route, ...props}) => {
 
   // ── Init ───────────────────────────────────────────────────────────────────
 
+  useGoBackHandler(navigation);
+
   useEffect(() => {
-    const backHandler = goBackHandler(navigation);
     checkLogin(navigation);
 
     const init = async () => {
@@ -415,7 +416,6 @@ const AllRoutesSearch = ({navigation, route, ...props}) => {
 
     return () => {
       isMounted.current = false;
-      backHandler.remove();
     };
   }, []);
 

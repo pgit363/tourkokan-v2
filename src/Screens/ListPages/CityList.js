@@ -25,7 +25,7 @@ import {setLoader, setMode} from '../../Reducers/CommonActions';
 import {
   backPage,
   checkLogin,
-  goBackHandler,
+  useGoBackHandler,
   navigateTo,
 } from '../../Services/CommonMethods';
 import CityCard from '../../Components/Cards/CityCard';
@@ -64,10 +64,11 @@ const CityList = ({navigation, route, ...props}) => {
   const [isAlert, setIsAlert] = useState(false);
   const [alertMessage, setAlertMessage] = useState('');
 
+  useGoBackHandler(navigation);
+
   useEffect(() => {
     let isMounted = true;
     let unsubscribe;
-    const backHandler = goBackHandler(navigation);
     checkLogin(navigation);
 
     const init = async () => {
@@ -113,7 +114,6 @@ const CityList = ({navigation, route, ...props}) => {
 
     return () => {
       isMounted = false;
-      backHandler.remove();
       if (unsubscribe) unsubscribe();
     };
   }, []);

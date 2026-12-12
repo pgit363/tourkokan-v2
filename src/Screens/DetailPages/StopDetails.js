@@ -10,7 +10,7 @@ import Header from '../../Components/Common/Header';
 import {
   backPage,
   checkLogin,
-  goBackHandler,
+  useGoBackHandler,
 } from '../../Services/CommonMethods';
 import GlobalText from '../../Components/Customs/Text';
 
@@ -18,14 +18,12 @@ const StopDetails = ({navigation, route, ...props}) => {
   const [stop, setStop] = useState([]); // State to store city
   const [error, setError] = useState(null); // State to store error message
 
+  useGoBackHandler(navigation);
+
   useEffect(() => {
-    const backHandler = goBackHandler(navigation);
     checkLogin(navigation);
     props.setLoader(true);
     getDetails();
-    return () => {
-      backHandler.remove();
-    };
   }, []);
 
   const getDetails = () => {

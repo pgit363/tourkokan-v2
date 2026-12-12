@@ -1,4 +1,4 @@
-import React, {useEffect, useRef} from 'react';
+import React, {useCallback, useEffect, useRef} from 'react';
 import {useState} from 'react';
 import {
   View,
@@ -7,6 +7,7 @@ import {
   BackHandler,
   Image,
   Platform,
+  ScrollView,
 } from 'react-native';
 import {SystemBars} from 'react-native-edge-to-edge';
 import TextField from '../../Components/Customs/TextField';
@@ -30,6 +31,7 @@ import COLOR from '../../Services/Constants/COLORS';
 import {
   navigateTo,
   afterModalDismissed,
+  backPage,
   resetToHome,
   isPlaceholderLocation,
 } from '../../Services/CommonMethods';
@@ -38,7 +40,7 @@ import AnimatedTagline from '../../Components/Common/AnimatedTagline';
 // import SQLite from 'react-native-sqlite-storage';
 import Popup from '../../Components/Common/Popup';
 import Feather from 'react-native-vector-icons/Feather';
-import {CommonActions} from '@react-navigation/native';
+import {CommonActions, useFocusEffect} from '@react-navigation/native';
 import {useTranslation} from 'react-i18next';
 import {color} from 'react-native-reanimated';
 import {
@@ -52,7 +54,8 @@ import {GOOGLE_WEB_CLIENT_ID, GOOGLE_WEB_CLIENT_ID_IOS} from '@env';
 import STRING from '../../Services/Constants/STRINGS';
 import Ionicons from 'react-native-vector-icons/Ionicons';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
-import {claimGuestTrip} from '../../Services/Api/TripServices';
+import {carryGuestTrip} from '../../Services/trip';
+import {returnTarget, withReturn} from '../../Services/tripAccount';
 import {createLogger} from '../../Services/Logger';
 
 const log = createLogger('Email');
@@ -73,6 +76,12 @@ const Email = ({navigation, route, ...props}) => {
   const [isButtonDisabled, setIsButtonDisabled] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const googleSigningIn = useRef(false);
+  /**
+   * Set when sign-in was started from somewhere to go back to — the trip
+   * review, for a guest who tapped "Sign in to make my plan". Signing in
+   * then lands there instead of on Home, and Back returns there too.
+   */
+  const returnTo = returnTarget(route);
 
   GoogleSignin.configure({
     scopes: ['profile', 'email'],
@@ -159,19 +168,14 @@ const Email = ({navigation, route, ...props}) => {
         // account they just signed into. Never allowed to block the login:
         // arriving with no trip is a disappointment, arriving nowhere is a
         // broken app.
-        if (guestToken) {
-          try {
-            await claimGuestTrip(guestToken, navigation);
-          } catch (claimErr) {
-            log.warn('could not carry the guest trip over', claimErr?.message);
-          }
-        }
+        await carryGuestTrip(guestToken, navigation);
         AsyncStorage.setItem(t('STORAGE.USER_ID'), JSON.stringify(resData.data.user.id));
         AsyncStorage.setItem(t('STORAGE.USER_EMAIL'), resData.data.user.email || '');
         AsyncStorage.setItem(t('STORAGE.USER_NAME'), resData.data.user.name || '');
         AsyncStorage.setItem(t('STORAGE.IS_FIRST_TIME'), JSON.stringify(true));
         const isGuestValGoogle = !!resData.data.isGuest;
-        AsyncStorage.setItem('IS_GUEST', JSON.stringify(isGuestValGoogle));
+        // Awaited: the trip review reads it the moment it is shown again.
+        await AsyncStorage.setItem('IS_GUEST', JSON.stringify(isGuestValGoogle));
         saveToStorage(STRING.STORAGE.MODE, JSON.stringify(true));
         // Mirror the working guest-login flow: set app mode + prefetch landing
         // data before navigating, otherwise Home doesn't switch in.
@@ -183,7 +187,7 @@ const Email = ({navigation, route, ...props}) => {
           }
         } catch (e) { log.warn('[caught]', e); }
         props.setLoader(false);
-        resetToHome(navigation, t('SCREEN.HOME'));
+        resetToHome(navigation, t('SCREEN.HOME'), returnTo);
       } else {
         setIsAlert(true);
         const raw = resData?.message;
@@ -209,16 +213,26 @@ const Email = ({navigation, route, ...props}) => {
 
   useEffect(() => {
     getAsyncValues();
-    const backHandler = BackHandler.addEventListener(
-      t('EVENT.HARDWARE_BACK_PRESS'),
-      () => ToNavigate(),
-    );
     return () => {
-      backHandler.remove();
       setIsAlert(false);
       setAlertMessage('');
     };
   }, [props.mode]);
+
+  // Only while focused: registered for the life of the screen, it also ran
+  // on the code and password screens pushed on top of this one — and with
+  // no token there, Back on them closed the app. Opened from the trip, Back
+  // goes back to the trip.
+  useFocusEffect(
+    useCallback(() => {
+      const backHandler = BackHandler.addEventListener(
+        t('EVENT.HARDWARE_BACK_PRESS'),
+        () => (returnTo ? backPage(navigation) : ToNavigate()),
+      );
+      return () => backHandler.remove();
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [returnTo, navigation]),
+  );
 
   const getAsyncValues = async () => {
     let language = await getFromStorage(t('STORAGE.LANGUAGE'));
@@ -290,11 +304,11 @@ const Email = ({navigation, route, ...props}) => {
   };
 
   const signUpScreen = () => {
-    navigateTo(navigation, t('SCREEN.SIGN_UP'));
+    navigateTo(navigation, t('SCREEN.SIGN_UP'), withReturn(route));
   };
 
   const loginWithPassScreen = () => {
-    navigateTo(navigation, t('SCREEN.EMAIL_SIGN_IN'));
+    navigateTo(navigation, t('SCREEN.EMAIL_SIGN_IN'), withReturn(route));
   };
 
   const ToNavigate = async () => {
@@ -328,7 +342,11 @@ const Email = ({navigation, route, ...props}) => {
       .then(res => {
         if (res.data?.success) {
           props.setLoader(false);
-          navigateTo(navigation, t('SCREEN.VERIFY_OTP'), {email});
+          navigateTo(
+            navigation,
+            t('SCREEN.VERIFY_OTP'),
+            withReturn(route, {email}),
+          );
         } else {
           setIsAlert(true);
           setIsSuccess(false);
@@ -351,7 +369,7 @@ const Email = ({navigation, route, ...props}) => {
   };
 
   const selectPassword = () => {
-    navigateTo(navigation, t('SCREEN.PASSWORD_LOGIN'), {email});
+    navigateTo(navigation, t('SCREEN.PASSWORD_LOGIN'), withReturn(route, {email}));
   };
 
   const guestLogin = async () => {
@@ -433,81 +451,105 @@ const Email = ({navigation, route, ...props}) => {
         backgroundColor: '#FFFFFF',
         borderTopLeftRadius: 36,
         borderTopRightRadius: 36,
-        paddingBottom: insets.bottom + 32,
       }}>
         {/* gold notch */}
         <View style={{width: 44, height: 5, borderRadius: 3, backgroundColor: '#C4972A', alignSelf: 'center', marginTop: 12, marginBottom: 20}} />
 
-        <View style={styles.loginSection}>
-          <GlobalText text={t('LOGIN_SCREEN.WELCOME')} style={styles.loginTitle} />
+        {/* Scrolls when it does not fit. The card starts at a fixed share of
+            the screen, so on a short phone with a 3-button navigation bar
+            (or larger text) its last buttons ended up under the bar. The
+            inset is on the content's end, so the end always clears it. */}
+        <ScrollView
+          bounces={false}
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={{paddingBottom: insets.bottom + 32}}>
+          <View style={styles.loginSection}>
+            <GlobalText text={t('LOGIN_SCREEN.WELCOME')} style={styles.loginTitle} />
 
-          {/* Google Button */}
-          <TouchableOpacity
-            style={styles.customGoogleBtn}
-            onPress={() => signInWithGoogle()}
-            activeOpacity={0.8}>
-            <View style={{backgroundColor: '#FFFFFF', borderRadius: 50, padding: 5}}>
-              <Image
-                source={require('../../Assets/Icons/gmail-logo.png')}
-                style={{width: 20, height: 20}}
+            {/* Google Button */}
+            <TouchableOpacity
+              style={styles.customGoogleBtn}
+              onPress={() => signInWithGoogle()}
+              activeOpacity={0.8}>
+              <View style={{backgroundColor: '#FFFFFF', borderRadius: 50, padding: 5}}>
+                <Image
+                  source={require('../../Assets/Icons/gmail-logo.png')}
+                  style={{width: 20, height: 20}}
+                />
+              </View>
+              <GlobalText
+                text={t('LOGIN_SCREEN.CONTINUE_GOOGLE')}
+                style={styles.googleBtnText}
               />
-            </View>
-            <GlobalText
-              text={t('LOGIN_SCREEN.CONTINUE_GOOGLE')}
-              style={styles.googleBtnText}
-            />
-          </TouchableOpacity>
+            </TouchableOpacity>
 
-          {/* Divider */}
-          <View style={styles.dividerContainer}>
-            <View style={styles.dividerLine} />
-            <GlobalText text="OR" style={styles.dividerText} />
-            <View style={styles.dividerLine} />
+            {/* Divider */}
+            <View style={styles.dividerContainer}>
+              <View style={styles.dividerLine} />
+              <GlobalText text="OR" style={styles.dividerText} />
+              <View style={styles.dividerLine} />
+            </View>
+
+            {/* Guest Button — or, opened from the trip, the way back to it.
+                They are a guest already, and "Continue as guest" would make a
+                brand-new guest and leave the trip they built behind. */}
+            {returnTo ? (
+              <TouchableOpacity
+                style={styles.guestBtn}
+                accessibilityRole="button"
+                onPress={() => backPage(navigation)}
+                activeOpacity={0.8}>
+                <Ionicons name="arrow-back" size={20} color={COLOR.themeBlue} />
+                <GlobalText
+                  text={t('LOGIN_SCREEN.BACK_TO_TRIP')}
+                  style={styles.guestBtnText}
+                />
+              </TouchableOpacity>
+            ) : (
+              <TouchableOpacity
+                style={styles.guestBtn}
+                onPress={() => guestLogin()}
+                activeOpacity={0.8}>
+                <Ionicons name="person-outline" size={20} color={COLOR.themeBlue} />
+                <GlobalText
+                  text={t('SITE_DETAIL.CONTINUE_GUEST')}
+                  style={styles.guestBtnText}
+                />
+              </TouchableOpacity>
+            )}
+
+            {/* The sample trip lives here because this is where someone is
+                deciding whether any of this is worth an account. It needs no
+                login, no credits and no signal — it is bundled. */}
+            <TouchableOpacity
+              style={styles.sampleLink}
+              accessibilityRole="button"
+              onPress={() => navigateTo(navigation, t('SCREEN.SAMPLE_TRIP'))}
+              activeOpacity={0.8}>
+              <Ionicons name="sparkles-outline" size={14} color={COLOR.themeBlue} />
+              <GlobalText
+                text={t('TRIP.SAMPLE_TITLE')}
+                style={styles.sampleLinkText}
+              />
+            </TouchableOpacity>
+
+            {/* Features */}
+            <View style={styles.featuresContainer}>
+              <View style={styles.featureBadge}>
+                <Ionicons name="map-outline" size={14} color={COLOR.themeBlue} />
+                <GlobalText text={t('LOGIN_SCREEN.FEATURE_MAPS')} style={styles.featureText} />
+              </View>
+              <View style={styles.featureBadge}>
+                <Ionicons name="bus-outline" size={14} color={COLOR.themeBlue} />
+                <GlobalText text={t('LOGIN_SCREEN.FEATURE_BUSES')} style={styles.featureText} />
+              </View>
+              <View style={styles.featureBadge}>
+                <Ionicons name="image-outline" size={14} color={COLOR.themeBlue} />
+                <GlobalText text={t('LOGIN_SCREEN.FEATURE_PLACES')} style={styles.featureText} />
+              </View>
+            </View>
           </View>
-
-          {/* Guest Button */}
-          <TouchableOpacity
-            style={styles.guestBtn}
-            onPress={() => guestLogin()}
-            activeOpacity={0.8}>
-            <Ionicons name="person-outline" size={20} color={COLOR.themeBlue} />
-            <GlobalText
-              text={t('SITE_DETAIL.CONTINUE_GUEST')}
-              style={styles.guestBtnText}
-            />
-          </TouchableOpacity>
-
-          {/* The sample trip lives here because this is where someone is
-              deciding whether any of this is worth an account. It needs no
-              login, no credits and no signal — it is bundled. */}
-          <TouchableOpacity
-            style={styles.sampleLink}
-            accessibilityRole="button"
-            onPress={() => navigateTo(navigation, t('SCREEN.SAMPLE_TRIP'))}
-            activeOpacity={0.8}>
-            <Ionicons name="sparkles-outline" size={14} color={COLOR.themeBlue} />
-            <GlobalText
-              text={t('TRIP.SAMPLE_TITLE')}
-              style={styles.sampleLinkText}
-            />
-          </TouchableOpacity>
-
-          {/* Features */}
-          <View style={styles.featuresContainer}>
-            <View style={styles.featureBadge}>
-              <Ionicons name="map-outline" size={14} color={COLOR.themeBlue} />
-              <GlobalText text={t('LOGIN_SCREEN.FEATURE_MAPS')} style={styles.featureText} />
-            </View>
-            <View style={styles.featureBadge}>
-              <Ionicons name="bus-outline" size={14} color={COLOR.themeBlue} />
-              <GlobalText text={t('LOGIN_SCREEN.FEATURE_BUSES')} style={styles.featureText} />
-            </View>
-            <View style={styles.featureBadge}>
-              <Ionicons name="image-outline" size={14} color={COLOR.themeBlue} />
-              <GlobalText text={t('LOGIN_SCREEN.FEATURE_PLACES')} style={styles.featureText} />
-            </View>
-          </View>
-        </View>
+        </ScrollView>
       </View>
 
       <Popup message={alertMessage} onPress={closePopup} visible={isAlert} />

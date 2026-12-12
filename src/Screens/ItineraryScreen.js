@@ -64,6 +64,7 @@ import {
   toPayload,
 } from '../Services/tripEdit';
 import {withRoadKm} from '../Services/tripMap';
+import {tripReturn} from '../Services/tripAccount';
 
 /** Waiting for one sheet to close before the next opens; iOS drops a second modal presented mid-dismiss. */
 const SHEET_HANDOFF_MS = 350;
@@ -199,8 +200,22 @@ const Generating = () => {
   );
 };
 
-/** One refusal, one action that fixes it. */
-const Problem = ({reason, retryAfter, retryScope, onRetry, onEdit, navigation}) => {
+/**
+ * One refusal, one action that fixes it.
+ *
+ * `signInReturn` is where a sign-in started from here comes back to. The
+ * review screen tells a guest to sign in before they get this far, but an
+ * older backend cannot always say who needs to, and this is the backstop.
+ */
+const Problem = ({
+  reason,
+  retryAfter,
+  retryScope,
+  onRetry,
+  onEdit,
+  navigation,
+  signInReturn,
+}) => {
   const {t} = useTranslation();
 
   /**
@@ -263,7 +278,10 @@ const Problem = ({reason, retryAfter, retryScope, onRetry, onEdit, navigation}) 
       title: t('TRIP.VERIFY_TITLE'),
       body: t('TRIP.VERIFY_BODY'),
       cta: t('TRIP.VERIFY_CTA'),
-      action: () => navigation.navigate(t('SCREEN.EMAIL')),
+      // Signing in then lands back on the trip, which came across with them,
+      // instead of on Home.
+      action: () =>
+        navigation.navigate(t('SCREEN.EMAIL'), {returnTo: signInReturn}),
     },
     insufficient_credits: {
       icon: 'time-outline',
@@ -558,6 +576,7 @@ const ItineraryScreen = ({navigation, route}) => {
           onRetry={run}
           onEdit={edit}
           navigation={navigation}
+          signInReturn={tripReturn({express: !!filters})}
         />
       </View>
     );
@@ -805,8 +824,11 @@ const ItineraryScreen = ({navigation, route}) => {
       </ScrollView>
       )}
 
+      {/* Both footers add the bottom inset: the app draws under the system
+          bars, and a 3-button navigation bar would sit over the buttons. */}
       {editing ? (
-        <View style={[s.footer, s.editFooter]}>
+        <View
+          style={[s.footer, s.editFooter, {paddingBottom: 20 + insets.bottom}]}>
           <TouchableOpacity
             style={s.footerGhost}
             accessibilityRole="button"
@@ -827,7 +849,7 @@ const ItineraryScreen = ({navigation, route}) => {
           </TouchableOpacity>
         </View>
       ) : (
-      <View style={s.footer}>
+      <View style={[s.footer, {paddingBottom: 20 + insets.bottom}]}>
         {/*
           The plan is already saved — the server persisted it when it was
           generated. This button ends the flow, and it used to call goBack(),

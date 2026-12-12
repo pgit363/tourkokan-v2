@@ -16,7 +16,7 @@ import LinearGradient from 'react-native-linear-gradient';
 import NetInfo from '@react-native-community/netinfo';
 import Ionicons from 'react-native-vector-icons/Ionicons';
 import {useTranslation} from 'react-i18next';
-import {backPage, checkLogin, formatClock, goBackHandler, navigateTo} from '../../Services/CommonMethods';
+import {backPage, checkLogin, formatClock, useGoBackHandler, navigateTo} from '../../Services/CommonMethods';
 import {comnPost, getFromStorage} from '../../Services/Api/CommonServices';
 import Banner, {footerBannerHeight} from '../../Components/Customs/Banner';
 import {useRoutesOfflineGate} from '../../Components/Common/RoutesOfflineGate';
@@ -368,8 +368,9 @@ const RoutesList = ({navigation, route}) => {
   const [isOffline, setIsOffline] = useState(false);
   const [bannerObject, setBannerObject] = useState({});
 
+  useGoBackHandler(navigation);
+
   useEffect(() => {
-    const backHandler = goBackHandler(navigation);
     checkLogin(navigation);
 
     const init = async () => {
@@ -398,8 +399,6 @@ const RoutesList = ({navigation, route}) => {
       setIsLoading(false);
     };
     init();
-
-    return () => backHandler.remove();
   }, []);
 
   const hasBannerFooter = bannerObject?.ROUTE_DETAIL_FOOTER?.length > 0;

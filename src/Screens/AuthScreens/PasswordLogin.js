@@ -1,4 +1,4 @@
-import React, {useEffect} from 'react';
+import React, {useCallback, useEffect} from 'react';
 import {useState} from 'react';
 import {
   View,
@@ -23,8 +23,10 @@ import GlobalText from '../../Components/Customs/Text';
 import Popup from '../../Components/Common/Popup';
 import AppLogo from '../../Assets/Images/Logos/tourkokan-logo.png';
 import Feather from 'react-native-vector-icons/Feather';
-import {CommonActions} from '@react-navigation/native';
+import {CommonActions, useFocusEffect} from '@react-navigation/native';
 import {useTranslation} from 'react-i18next';
+import {carryGuestTrip} from '../../Services/trip';
+import {returnTarget, withReturn} from '../../Services/tripAccount';
 
 const PasswordLogin = ({navigation, route, ...props}) => {
   const {t} = useTranslation();
@@ -40,16 +42,23 @@ const PasswordLogin = ({navigation, route, ...props}) => {
   useEffect(() => {
     // openDB()
     // createUserTable();
-    const backHandler = BackHandler.addEventListener(
-      t('EVENT.HARDWARE_BACK_PRESS'),
-      () => navigateTo(navigation, t('SCREEN.EMAIL')),
-    );
     return () => {
-      backHandler.remove();
       setIsAlert(false);
       setAlertMessage('');
     };
   }, []);
+
+  // Only while focused, so it does not also run on the screens pushed on top
+  // of this one. Carries the trip's return target back to the email screen.
+  useFocusEffect(
+    useCallback(() => {
+      const backHandler = BackHandler.addEventListener(
+        t('EVENT.HARDWARE_BACK_PRESS'),
+        () => navigateTo(navigation, t('SCREEN.EMAIL'), withReturn(route)),
+      );
+      return () => backHandler.remove();
+    }, [navigation, route, t]),
+  );
 
   const setValue = (val, isVal, index) => {
     switch (index) {
@@ -81,7 +90,7 @@ const PasswordLogin = ({navigation, route, ...props}) => {
   };
 
   const signUpScreen = () => {
-    navigateTo(navigation, t('SCREEN.SIGN_UP'));
+    navigateTo(navigation, t('SCREEN.SIGN_UP'), withReturn(route));
   };
 
   const login = () => {
@@ -92,14 +101,21 @@ const PasswordLogin = ({navigation, route, ...props}) => {
     };
     // createUser()
     comnPost('auth/login', data)
-      .then(res => {
+      .then(async res => {
         if (res?.data?.success) {
           // setIsAlert(true);
           // setAlertMessage(res?.data?.message);
-          AsyncStorage.setItem(
+          // Read before it is overwritten: the trip a guest built belongs to
+          // this token. Claimed once the new token is stored, as the account
+          // just signed into; it never blocks the sign-in.
+          const guestToken = await AsyncStorage.getItem(
+            t('STORAGE.ACCESS_TOKEN'),
+          );
+          await AsyncStorage.setItem(
             t('STORAGE.ACCESS_TOKEN'),
             res?.data?.data?.access_token,
           );
+          await carryGuestTrip(guestToken, navigation);
           AsyncStorage.setItem(
             t('STORAGE.USER_ID'),
             JSON.stringify(res?.data?.data?.user.id),
@@ -111,7 +127,15 @@ const PasswordLogin = ({navigation, route, ...props}) => {
             t('STORAGE.IS_FIRST_TIME'),
             JSON.stringify(true),
           );
-          resetToHome(navigation, t('SCREEN.HOME'));
+          // This path never cleared the guest flag, so a guest who signed in
+          // here went on being treated as one. Awaited: the trip review
+          // reads it the moment it is shown again.
+          await AsyncStorage.setItem(
+            'IS_GUEST',
+            JSON.stringify(!!res?.data?.data?.isGuest),
+          );
+          // Back to the trip when sign-in was started from it; Home otherwise.
+          resetToHome(navigation, t('SCREEN.HOME'), returnTarget(route));
         } else {
           setIsAlert(true);
           setAlertMessage(
