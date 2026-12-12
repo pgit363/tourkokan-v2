@@ -10,11 +10,12 @@
  * read alike. The difference is that every cart endpoint returns the whole
  * cart, so there is no per-item reconciliation here.
  */
-import {useCallback} from 'react';
+import {useCallback, useEffect, useMemo, useRef} from 'react';
 import {useDispatch, useSelector} from 'react-redux';
 import i18n from '../localization/i18n';
 import store from '../../Store';
 import {createLogger} from './Logger';
+import {mapStops} from './tripMap';
 import {
   addToCart,
   browsePlaces,
@@ -302,7 +303,10 @@ export const useTripPlanner = () => {
         // the draft holding every answer (the next trip opened with them all
         // filled in). The server ignores an id that is not the caller's draft.
         const res = filters
-          ? await planTrip(tripId ? {...filters, trip_id: tripId} : filters, navigation)
+          ? await planTrip(
+              tripId ? {...filters, trip_id: tripId} : filters,
+              navigation,
+            )
           : await planFromCart(target, navigation);
 
         if (ok(res)) {
@@ -346,7 +350,6 @@ export const useTripPlanner = () => {
         log.error('generation failed', {tripId: target, message: e?.message});
         dispatch(generateFailed({reason: 'network'}));
       }
-
 
       return false;
     },
@@ -443,7 +446,12 @@ export const useTripAddable = () => {
     [dispatch],
   );
 
-  return {places: addable, loading: addableLoading, failed: addableFailed, search};
+  return {
+    places: addable,
+    loading: addableLoading,
+    failed: addableFailed,
+    search,
+  };
 };
 
 /**
@@ -478,6 +486,69 @@ export const useDayRoad = (tripId, dayNumber, stored, navigation) => {
   }, [dispatch, tripId, dayNumber, navigation]);
 
   return {road: known, asked: known !== undefined, fetchRoad};
+};
+
+/**
+ * Every day's road at once, for the whole-trip map: `{roads, loading}`, with
+ * `roads` keyed by day number — the road the plan stores, else what this
+ * session was told, else undefined while it is still to be asked.
+ *
+ * While `enabled`, the days not yet asked are asked one after another (the
+ * next once the last has answered), so a week's trip does not send seven
+ * requests at once. Each answer lands where useDayRoad looks too, so opening
+ * a day afterwards asks nothing.
+ */
+export const useTripRoads = (tripId, days, navigation, enabled) => {
+  const dispatch = useDispatch();
+  const asked = useSelector(state => state.trip.roads);
+  // Only while a request is out: a day whose road is cleared later (a save
+  // that changes it) is asked again.
+  const inFlight = useRef(new Set());
+
+  const roads = useMemo(() => {
+    const out = {};
+    (days || []).forEach(d => {
+      out[d.day] = d.road ?? asked[`${tripId}:${d.day}`];
+    });
+    return out;
+  }, [days, asked, tripId]);
+
+  // A day needs asking when it has a line to draw and no answer yet.
+  const next = useMemo(() => {
+    if (!enabled || tripId == null) {
+      return null;
+    }
+    const waiting = (days || []).find(
+      d => roads[d.day] === undefined && mapStops(d).points.length >= 2,
+    );
+    return waiting ? waiting.day : null;
+  }, [enabled, tripId, days, roads]);
+
+  useEffect(() => {
+    const key = `${tripId}:${next}`;
+    if (next == null || inFlight.current.has(key)) {
+      return;
+    }
+    inFlight.current.add(key);
+    (async () => {
+      let road = null;
+      try {
+        const res = await dayRoute(tripId, next, navigation);
+        road = ok(res) ? res.data.data?.road ?? null : null;
+      } catch (e) {
+        log.warn('day route failed', {
+          tripId,
+          dayNumber: next,
+          message: e?.message,
+        });
+      } finally {
+        inFlight.current.delete(key);
+      }
+      dispatch(roadReceived({tripId, day: next, road}));
+    })();
+  }, [next, tripId, navigation, dispatch]);
+
+  return {roads, loading: next != null};
 };
 
 /**
@@ -519,7 +590,10 @@ export const useNavRoute = (tripId, navigation) => {
     [dispatch, tripId, navigation],
   );
 
-  const endNav = useCallback(() => dispatch(navRouteReceived(null)), [dispatch]);
+  const endNav = useCallback(
+    () => dispatch(navRouteReceived(null)),
+    [dispatch],
+  );
 
   return {nav, fetchNavRoute, endNav};
 };

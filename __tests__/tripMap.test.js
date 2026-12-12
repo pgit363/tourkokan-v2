@@ -1,6 +1,8 @@
 import {
+  DAY_COLORS,
   REROUTE_MIN_MS,
   arrivedAt,
+  dayColor,
   decodePolyline,
   directionsUrl,
   formatDuration,
@@ -50,6 +52,20 @@ describe('decodePolyline', () => {
     expect(decodePolyline('_p~iF~ps|U_ulL')).toEqual([
       {latitude: 38.5, longitude: -120.2},
     ]);
+  });
+});
+
+describe('dayColor', () => {
+  it('gives each day of a week its own colour, and starts over after', () => {
+    const week = [1, 2, 3, 4, 5, 6, 7].map(dayColor);
+    expect(new Set(week).size).toBe(7);
+    expect(dayColor(1)).toBe(DAY_COLORS[0]);
+    expect(dayColor(8)).toBe(dayColor(1));
+  });
+
+  it('falls back to the first colour for a day it cannot read', () => {
+    expect(dayColor(undefined)).toBe(DAY_COLORS[0]);
+    expect(dayColor(0)).toBe(DAY_COLORS[0]);
   });
 });
 

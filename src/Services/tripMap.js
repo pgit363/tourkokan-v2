@@ -130,6 +130,24 @@ export const navigateUrl = points => {
 export const directionsUrl = point => (point ? navigateUrl([point]) : null);
 
 /**
+ * A colour for each day on the whole-trip map, distinct from each other and
+ * on the map's own greens, blues and sand. Day 1 is the ocean every day map
+ * is drawn in.
+ */
+export const DAY_COLORS = [
+  '#1B6B7B',
+  '#C2410C',
+  '#6D28D9',
+  '#15803D',
+  '#334155',
+  '#BE185D',
+  '#1D4ED8',
+];
+
+export const dayColor = dayNumber =>
+  DAY_COLORS[(Math.max(1, Number(dayNumber) || 1) - 1) % DAY_COLORS.length];
+
+/**
  * The day's road as lines to draw, in order: `{byRoad, coordinates}`.
  *
  * A day Google drove end to end is one road. A day it could not all drive —
