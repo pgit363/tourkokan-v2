@@ -78,6 +78,7 @@ import {useResponsive} from '../Services/responsive';
 import {UpdateContext} from '../Context/UpdateContext';
 import HotPlaces from '../Components/Sections/HotPlaces';
 import VendorCTA from '../Components/Sections/VendorCTA';
+import SharePlaceCTA from '../Components/Sections/SharePlaceCTA';
 // TripCTA retired from Home — the AI trip planner now lives in the center tab (CustomTabBar).
 import STRING from '../Services/Constants/STRINGS';
 import DIMENSIONS from '../Services/Constants/DIMENSIONS';
@@ -847,6 +848,9 @@ const HomeScreen = ({navigation, route, ...props}) => {
 
       {/* ── BECOME A VENDOR CTA (M1) ── */}
       <VendorCTA navigation={navigation} roles={landingRoles} />
+
+      {/* ── SHARE YOUR PLACE CTA ── public places only locals know */}
+      <SharePlaceCTA navigation={navigation} />
 
       {/* ── EXPLORE TALUKAS ── */}
       <View style={s.section}>

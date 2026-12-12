@@ -92,6 +92,8 @@ const DrawerNavigator = () => {
     {type: 'image', source: require('../Assets/Images/DrawerIcons/home.webp'), label: t('DRAWER.HOME'), screen: STRING.SCREEN.DASHBOARD, navigate: true},
     // Saved AI trips were reachable only from the profile; this is where people look.
     {type: 'emoji', source: '🧭', label: t('DRAWER.MY_TRIPS'), screen: STRING.SCREEN.MY_TRIPS, navigate: true},
+    // The "Share your place" campaign; guests get a sign-in prompt there.
+    {type: 'emoji', source: '📍', label: t('DRAWER.SHARE_PLACE'), screen: STRING.SCREEN.SHARE_PLACE, navigate: true},
     {type: 'emoji', source: '🏡', label: t('DRAWER.MARKETPLACE'), screen: STRING.SCREEN.MARKETPLACE, navigate: true},
     {type: 'image', source: require('../Assets/Images/DrawerIcons/emergency.webp'), label: t('DRAWER.EMERGENCY'), screen: STRING.SCREEN.EMERGENCY, navigate: true},
     {type: 'image', source: require('../Assets/Images/DrawerIcons/contact_us.webp'), label: t('DRAWER.CONTACT_US'), screen: STRING.SCREEN.CONTACT_US, navigate: true},
@@ -106,9 +108,12 @@ const DrawerNavigator = () => {
 
     return (
       <View style={styles.sidebar}>
-        {/* ── Scrollable area: header + menu ── */}
+        {/* ── Scrollable area: header + menu ──
+            Scrolls above the fixed footer: on a phone shorter than the
+            list (or with large text) the last items would otherwise be cut
+            off with no way to reach them. */}
         <DrawerContentScrollView
-          scrollEnabled={false}
+          showsVerticalScrollIndicator={false}
           contentContainerStyle={styles.scrollContent}>
           {/* Header */}
           <View style={styles.menuHeader}>

@@ -150,6 +150,10 @@ const STRING = {
     TRIP_PICK: 'TripPick',
     TRIP_ARRANGE: 'TripArrange',
     TRIP_REVIEW: 'TripReview',
+
+    // Share your place: add a public place where you stand, earn points.
+    SHARE_PLACE: 'SharePlace',
+    MY_CONTRIBUTIONS: 'MyContributions',
   },
   STORAGE: {
     ACCESS_TOKEN: 'access_token',

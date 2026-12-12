@@ -76,6 +76,8 @@ import TripLegScreen from '../Screens/TripLegScreen';
 import TripMapScreen from '../Screens/TripMapScreen';
 import SampleTripScreen from '../Screens/SampleTripScreen';
 import AddFromLinkScreen from '../Screens/AddFromLinkScreen';
+import SharePlaceScreen from '../Screens/SharePlaceScreen';
+import MyContributionsScreen from '../Screens/MyContributionsScreen';
 
 const Stack = createNativeStackNavigator();
 
@@ -332,6 +334,15 @@ const StackNavigator = ({initialRoute}) => {
           <Stack.Screen
             name={t('SCREEN.ITINERARY')}
             component={ItineraryScreen}
+          />
+          {/* Share your place: add a public place, earn points on approval. */}
+          <Stack.Screen
+            name={t('SCREEN.SHARE_PLACE')}
+            component={SharePlaceScreen}
+          />
+          <Stack.Screen
+            name={t('SCREEN.MY_CONTRIBUTIONS')}
+            component={MyContributionsScreen}
           />
 
         </Stack.Group>
