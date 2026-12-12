@@ -149,6 +149,15 @@ export const dayRoute = (trip_id, day, navigation) =>
   comnPost('v2/trip/dayRoute', {trip_id, day}, navigation);
 
 /**
+ * The road from where the traveller is to one stop of their plan, for
+ * in-app navigation: `{road}`, null when there is none to draw (no Routes
+ * key on the server, or the stop is far off) — the app then draws a
+ * straight line.
+ */
+export const navRoute = (trip_id, site_id, latitude, longitude, navigation) =>
+  comnPost('v2/trip/navRoute', {trip_id, site_id, latitude, longitude}, navigation);
+
+/**
  * Resolve a Google Maps link the traveller pasted.
  *
  * Server-side because a maps.app.goo.gl link carries no coordinates — only a

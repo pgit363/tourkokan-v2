@@ -21,6 +21,7 @@ import {
   claimGuestTrip,
   dayRoute,
   getCart,
+  navRoute,
   planFromCart,
   planTrip,
   quoteTrip,
@@ -51,6 +52,7 @@ import {
   quoteReceived,
   quoteStarted,
   roadReceived,
+  navRouteReceived,
   selectCart,
   selectCartPending,
   selectInCart,
@@ -476,6 +478,50 @@ export const useDayRoad = (tripId, dayNumber, stored, navigation) => {
   }, [dispatch, tripId, dayNumber, navigation]);
 
   return {road: known, asked: known !== undefined, fetchRoad};
+};
+
+/**
+ * The road from where the traveller is to the stop they are heading for.
+ *
+ * `fetchNavRoute` records what it asked (stop, position, time) before the
+ * answer comes, so the screen does not ask again while it waits; a failed
+ * request leaves a straight line rather than an error — the map still
+ * works, and Google Maps is a tap away.
+ */
+export const useNavRoute = (tripId, navigation) => {
+  const dispatch = useDispatch();
+  const nav = useSelector(state => state.trip.nav);
+
+  const fetchNavRoute = useCallback(
+    async (targetKey, siteId, pos) => {
+      const asked = {targetKey, origin: pos, at: Date.now(), road: null};
+      dispatch(navRouteReceived(asked));
+      if (tripId == null || !(Number(siteId) > 0)) {
+        return;
+      }
+      try {
+        const res = await navRoute(
+          tripId,
+          siteId,
+          pos.latitude,
+          pos.longitude,
+          navigation,
+        );
+        if (ok(res)) {
+          dispatch(
+            navRouteReceived({...asked, road: res.data.data?.road ?? null}),
+          );
+        }
+      } catch (e) {
+        log.warn('nav route failed', {tripId, siteId, message: e?.message});
+      }
+    },
+    [dispatch, tripId, navigation],
+  );
+
+  const endNav = useCallback(() => dispatch(navRouteReceived(null)), [dispatch]);
+
+  return {nav, fetchNavRoute, endNav};
 };
 
 /**
