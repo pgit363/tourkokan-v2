@@ -43,6 +43,7 @@ import TopComponentSkeleton from '../Components/Common/TopComponentSkeleton';
 import HomeScreenSkeleton from '../Components/Common/HomeScreenSkeleton';
 import Banner, {footerBannerHeight} from '../Components/Customs/Banner';
 import store from '../../Store';
+import {welcomeHidden} from '../Reducers/welcomeSlice';
 import {unreadSet} from '../Reducers/notificationsSlice';
 import CategoryArt from '../Components/Common/CategoryArt';
 import {useFavourite, FAV, favKey, seedFavourites} from '../Services/favourites';
@@ -333,6 +334,19 @@ const HomeScreen = ({navigation, route, ...props}) => {
     {cities: [], routes: [], bannerObject: {}, trending: {}, hot_sites: [], isLoading: true, isFetching: true},
   );
   const {cities, routes, routesAt, bannerObject, trending, isLoading} = state;
+
+  // The welcome screen from sign-in stays up until Home has drawn its
+  // content: two frames after it is ready, so it lifts onto a painted screen.
+  const welcomeVisible = useSelector(st => st.welcome.visible);
+  useEffect(() => {
+    if (!welcomeVisible || isLoading) {
+      return undefined;
+    }
+    let frame = requestAnimationFrame(() => {
+      frame = requestAnimationFrame(() => store.dispatch(welcomeHidden()));
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [welcomeVisible, isLoading]);
 
 
   const topComponentCities = useMemo(

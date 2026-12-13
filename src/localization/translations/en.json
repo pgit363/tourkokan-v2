@@ -1916,5 +1916,9 @@
     "CTA_DESC": "A wadi, a viewpoint, a bus stop, a temple — share it and earn {{count}} points when it's approved.",
     "CTA_DESC_NO_POINTS": "A wadi, a viewpoint, a bus stop, a temple — share it and earn points when it's approved.",
     "CTA_ACTION": "Share a place"
+  },
+  "AUTH_TRANSITION": {
+    "SIGNING_IN": "Signing you in",
+    "GETTING_READY": "Getting your Konkan ready…"
   }
 }

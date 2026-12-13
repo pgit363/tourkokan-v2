@@ -6,6 +6,8 @@ import STRING from './Constants/STRINGS';
 import {afterSignIn} from './tripAccount';
 import {showThemedAlert} from '../Components/Common/GlobalAlert';
 import {createLogger} from './Logger';
+import store from '../../Store';
+import {welcomeShown} from '../Reducers/welcomeSlice';
 
 const log = createLogger('CommonMethods');
 
@@ -83,8 +85,12 @@ export const afterModalDismissed = fn => {
  * a guest tapped "Sign in to make my plan"). It goes on top of Home rather
  * than in place of it, so the traveller lands back on their trip. Without it
  * this is Home alone, exactly as before.
+ *
+ * The welcome screen (WelcomeTransition) covers the hop, so the login screen
+ * is not left showing while Home is built; Home takes it down once drawn.
  */
 export const resetToHome = (navigation, homeRouteName, returnTo = null) => {
+  store.dispatch(welcomeShown());
   afterModalDismissed(() =>
     navigation.dispatch(
       CommonActions.reset(afterSignIn(returnTo, homeRouteName)),

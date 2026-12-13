@@ -6,6 +6,7 @@ import NetInfo from '@react-native-community/netinfo';
 import {API_PATH} from '@env';
 import store from '../../../Store';
 import {createLogger} from '../Logger';
+import {rejectsCurrentSession} from './session';
 
 const log = createLogger('CommonServices');
 
@@ -48,7 +49,17 @@ const AUTH_STORAGE_KEYS = [
 // Prevent cascading 401 — first call wins, rest are ignored for 5 s.
 let _401handling = false;
 
-const handle401 = async navigation => {
+/**
+ * Sign out after a 401 — when it was the current session that was refused.
+ * `sentToken` is the token the refused request carried; see
+ * rejectsCurrentSession for why a stale answer must not sign anyone out.
+ */
+const handle401 = async (navigation, sentToken) => {
+  const current = await AsyncStorage.getItem(STRING.STORAGE.ACCESS_TOKEN);
+  if (!rejectsCurrentSession(sentToken || null, current)) {
+    log.debug('[401] answered for an earlier session; the current one stays');
+    return;
+  }
   if (_401handling) return;
   _401handling = true;
 
@@ -123,7 +134,7 @@ export const comnGet = async (url, apiToken, navigation, opts = {}) => {
     const res = await axios.get(myUrl, config);
     return res;
   } catch (err) {
-    if (err.response?.status == 401) await handle401(navigation);
+    if (err.response?.status == 401) await handle401(navigation, apiToken);
     return buildErrorResponse(err);
   }
 };
@@ -144,7 +155,7 @@ export const comnPost = async (url, data, navigation, opts = {}) => {
     return res;
   } catch (err) {
     if (err.response?.status == 401) {
-      await handle401(navigation);
+      await handle401(navigation, token);
     }
     return buildErrorResponse(err);
   }
@@ -165,7 +176,7 @@ export const comnPostForm = async (url, formData, navigation, opts = {}) => {
     const res = await axios.post(myUrl, formData, config);
     return res;
   } catch (err) {
-    if (err.response?.status == 401) await handle401(navigation);
+    if (err.response?.status == 401) await handle401(navigation, token);
     return buildErrorResponse(err);
   }
 };
@@ -184,7 +195,7 @@ export const comnPut = async (url, data, navigation, opts = {}) => {
     const res = await axios.put(myUrl, data, config);
     return res;
   } catch (err) {
-    if (err.response?.status == 401) await handle401(navigation);
+    if (err.response?.status == 401) await handle401(navigation, token);
     return buildErrorResponse(err);
   }
 };
@@ -203,7 +214,7 @@ export const comnDel = async (url, data, navigation, opts = {}) => {
     const res = await axios.delete(myUrl, {data, ...config});
     return res;
   } catch (err) {
-    if (err.response?.status == 401) await handle401(navigation);
+    if (err.response?.status == 401) await handle401(navigation, token);
     return buildErrorResponse(err);
   }
 };
