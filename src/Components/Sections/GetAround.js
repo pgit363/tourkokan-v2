@@ -121,6 +121,7 @@ const GetAround = ({navigation, ensureOnline}) => {
       <View style={s.grid}>
         {TILES.map(tile => {
           const badge = badgeFor(tile.key);
+          const label = t(tile.label);
           return (
             <TouchableOpacity
               key={tile.key}
@@ -128,7 +129,7 @@ const GetAround = ({navigation, ensureOnline}) => {
               onPress={() => open(tile)}
               activeOpacity={0.8}
               accessibilityRole="button"
-              accessibilityLabel={t(tile.label)}>
+              accessibilityLabel={label}>
               <View style={[s.icon, {backgroundColor: tile.bg}]}>
                 <Ionicons name={tile.icon} size={26} color={tile.fg} />
                 {!!badge && (
@@ -137,8 +138,14 @@ const GetAround = ({navigation, ensureOnline}) => {
                   </View>
                 )}
               </View>
-              <Text style={s.label} numberOfLines={2}>
-                {t(tile.label)}
+              {/* A one-word label shrinks to fit rather than break mid-word
+                  under a large system font; two words wrap at the space. */}
+              <Text
+                style={s.label}
+                numberOfLines={label.includes(' ') ? 2 : 1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.75}>
+                {label}
               </Text>
             </TouchableOpacity>
           );

@@ -12,7 +12,6 @@ import {
   Text,
   TouchableOpacity,
 
-  FlatList,
   StyleSheet,
   Dimensions,
   Image,
@@ -78,6 +77,7 @@ import {UpdateContext} from '../Context/UpdateContext';
 import SharePlaceCTA from '../Components/Sections/SharePlaceCTA';
 import GetAround from '../Components/Sections/GetAround';
 import NextBuses from '../Components/Sections/NextBuses';
+import ArrowScroller from '../Components/Common/ArrowScroller';
 import TrendingPlaces from '../Components/Sections/TrendingPlaces';
 // TripCTA retired from Home — the AI trip planner now lives in the center tab (CustomTabBar).
 import STRING from '../Services/Constants/STRINGS';
@@ -332,7 +332,7 @@ const HomeScreen = ({navigation, route, ...props}) => {
     },
     {cities: [], routes: [], bannerObject: {}, trending: {}, hot_sites: [], isLoading: true, isFetching: true},
   );
-  const {cities, routes, bannerObject, trending, isLoading} = state;
+  const {cities, routes, routesAt, bannerObject, trending, isLoading} = state;
 
 
   const topComponentCities = useMemo(
@@ -443,7 +443,7 @@ const HomeScreen = ({navigation, route, ...props}) => {
             setActiveTab(newActiveTab);
             dispatch({
               type: 'SET_DATA',
-              payload: {cities: res.cities, routes: res.routes, bannerObject: res.banners, trending: res.trending || {}, hot_sites: res.hot_sites || []},
+              payload: {cities: res.cities, routes: res.routes, routesAt: res.routes_at, bannerObject: res.banners, trending: res.trending || {}, hot_sites: res.hot_sites || []},
             });
             // Seed the favourites store from the server payload. Without this the
             // store only held items toggled or opened during THIS install, so a city
@@ -520,7 +520,7 @@ const HomeScreen = ({navigation, route, ...props}) => {
                 setActiveTab(newActiveTab);
                 dispatch({
                   type: 'SET_DATA',
-                  payload: {cities: res.cities, routes: res.routes, bannerObject: res.banners, trending: res.trending || {}, hot_sites: res.hot_sites || []},
+                  payload: {cities: res.cities, routes: res.routes, routesAt: res.routes_at, bannerObject: res.banners, trending: res.trending || {}, hot_sites: res.hot_sites || []},
                 });
                 // Seed the favourites store from the server payload. Without this the
                 // store only held items toggled or opened during THIS install, so a city
@@ -646,6 +646,9 @@ const HomeScreen = ({navigation, route, ...props}) => {
       log.flow(`◄◄ v2/landingpage returned (call #${callNo})`);
       log.flow(res)
       if (res?.data?.data) {
+        // When these routes were asked for, by the phone's clock. Kept with the
+        // saved copy too, so Next buses knows which day its times belong to.
+        res.data.data.routes_at = data.datetime;
         if (i18n.language !== res.data.language) i18n.changeLanguage(res.data.language);
 
         setSindh({id: 0, name: t('CITY.SINDHUDURG')});
@@ -670,7 +673,7 @@ const HomeScreen = ({navigation, route, ...props}) => {
 
         dispatch({
           type: 'SET_DATA',
-          payload: {cities: res.data.data.cities, routes: res.data.data.routes, bannerObject: res.data.data.banners, trending: res.data.data.trending || {}, hot_sites: res.data.data.hot_sites || []},
+          payload: {cities: res.data.data.cities, routes: res.data.data.routes, routesAt: data.datetime, bannerObject: res.data.data.banners, trending: res.data.data.trending || {}, hot_sites: res.data.data.hot_sites || []},
         });
         // Seed the favourites store from the server payload. Without this the
         // store only held items toggled or opened during THIS install, so a city
@@ -794,9 +797,12 @@ const HomeScreen = ({navigation, route, ...props}) => {
     }
   };
 
-  // The home's sections are memoised; this keeps their town picker on the latest.
+  // The home's sections are memoised; these keep their town picker and their
+  // refresh on the latest.
   const onCitySelectRef = useRef(onCitySelect);
   onCitySelectRef.current = onCitySelect;
+  const refreshLandingRef = useRef(callLandingPageAPI);
+  refreshLandingRef.current = callLandingPageAPI;
 
   const openProfile = () => navigateTo(navigation, t('SCREEN.PROFILE_VIEW'));
   const getSiteDetails = site => navigateTo(navigation, t('SCREEN.SITE_DETAIL'), {city: site});
@@ -869,8 +875,12 @@ const HomeScreen = ({navigation, route, ...props}) => {
       {/* ── TALUKAS ── */}
       <View style={s.talukaSection}>
         <Text style={s.sectionTitle}>{t('HOME.TALUKAS')}</Text>
-        <FlatList
-          horizontal
+        {/* ◀ ▶ over the photos, only while cards are hidden on that side. */}
+        <ArrowScroller
+          itemWidth={cardWidth}
+          gap={12}
+          arrowSize={isTablet ? 48 : 40}
+          arrowTop={((isTablet ? cardImgH : 120) - (isTablet ? 48 : 40)) / 2}
           data={sortedCities}
           keyExtractor={(item, i) => `${item.id}_${i}`}
           renderItem={({item}) => (
@@ -881,7 +891,6 @@ const HomeScreen = ({navigation, route, ...props}) => {
               imgHeight={isTablet ? cardImgH : undefined}
             />
           )}
-          showsHorizontalScrollIndicator={false}
           contentContainerStyle={s.talukasList}
           ItemSeparatorComponent={() => <View style={{width: 12}} />}
         />
@@ -892,10 +901,12 @@ const HomeScreen = ({navigation, route, ...props}) => {
         <NextBuses
           navigation={navigation}
           routes={routes}
+          fetchedAt={routesAt}
           townName={currentCity || t('CITY.SINDHUDURG')}
           towns={topComponentCities.filter(c => c?.name)}
           selectedCityId={selectedCityId}
           onPickTown={city => onCitySelectRef.current(city)}
+          onStale={() => refreshLandingRef.current()}
           ensureOnline={ensureOnline}
         />
       )}
@@ -939,7 +950,7 @@ const HomeScreen = ({navigation, route, ...props}) => {
       <SharePlaceCTA navigation={navigation} />
     </>
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  ), [bannerObject, cities, sortedCities, routes, topComponentCities, trending, offline, navigation, isTablet, rWidth, heroHeight, cardWidth, cardImgH, ensureOnline, selectedCityId, currentCity, t]);
+  ), [bannerObject, cities, sortedCities, routes, routesAt, topComponentCities, trending, offline, navigation, isTablet, rWidth, heroHeight, cardWidth, cardImgH, ensureOnline, selectedCityId, currentCity, t]);
 
   // Clears the floating tab bar, which CustomTabBar lifts by the bottom
   // inset: without it, on 3-button navigation the last 48dp of the page

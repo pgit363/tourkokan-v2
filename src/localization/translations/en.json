@@ -661,16 +661,13 @@
     "TILE_SHARE": "Share a place",
     "TILE_MESSAGES": "Messages",
     "TALUKAS": "Talukas",
-    "NEXT_BUSES_FROM": "Next buses from {{town}}",
-    "TIMETABLE": "Timetable",
-    "FROM_TOWN_CHANGE": "From {{town}} · Change",
     "CHANGE_TOWN": "Change town",
     "PICK_TOWN": "Buses from which town?",
     "NO_BUSES": "No buses from {{town}} on record.",
+    "BUSES_STALE": "These times have passed. Pull down to refresh.",
     "VIA": "via {{place}}",
     "KM": "{{km}} km",
     "TOMORROW": "Tomorrow",
-    "TO_PLACE": "to {{place}}",
     "FROM_TO": "{{from}} → {{to}}",
     "TRENDING_IN": "Trending in {{place}}",
     "SEE_ALL": "See all",
@@ -681,7 +678,18 @@
     "KIND_TEMPLE": "TEMPLE",
     "KIND_WATERFALL": "WATERFALL",
     "KIND_DAM": "DAM",
-    "KIND_GARDEN": "GARDEN"
+    "KIND_GARDEN": "GARDEN",
+    "NEXT_BUSES": "Next buses",
+    "FROM_PLACE": "From {{town}}",
+    "NOW_AT": "Now {{time}}",
+    "LEAVING_NOW": "Leaving now",
+    "IN_MIN": "in {{m}} min",
+    "IN_H": "in {{h}} h",
+    "IN_HM": "in {{h}} h {{m}} min",
+    "FULL_TIMETABLE": "Full timetable",
+    "CHANGE": "Change",
+    "SCROLL_BACK": "Show previous",
+    "SCROLL_MORE": "Show more"
   },
   "SEARCH_SCREEN": {
     "PLACEHOLDER": "Search places, beaches, forts...",
@@ -792,7 +800,6 @@
     "NO_ROUTES_SUB": "Try a different source or destination",
     "DISTANCE": "Distance",
     "STOPS": "Stops",
-    "DEPARTURE": "Departure",
     "OFFLINE_MSG": "You are offline. Showing cached data.",
     "LOADING_MORE": "Loading more...",
     "YOUR_JOURNEY": "Your journey",
@@ -805,14 +812,22 @@
   },
   "ROUTES_LIST_SCREEN": {
     "TITLE": "Route Stops",
-    "STOPS_COUNT": "stops",
     "KM": "km",
     "LOADING": "Loading route...",
     "OFFLINE_MSG": "You are offline. Showing cached data.",
     "NO_STOPS": "No stops found",
     "NO_STOPS_SUB": "This route has no stop data",
     "CONTACT_BTN": "Contact",
-    "REPORT_BTN": "Report"
+    "REPORT_BTN": "Report",
+    "DURATION": "Duration",
+    "YOUR_RIDE": "Your ride",
+    "BOARD_AT": "Board at {{place}}",
+    "GET_OFF_AT": "Get off at {{place}}",
+    "BOARD_HERE": "Board here",
+    "GET_OFF": "Get off",
+    "START": "Start",
+    "END": "End",
+    "ALL_STOPS": "All stops"
   },
   "GALLERY_SCREEN": {
     "TITLE": "Photo Gallery",
@@ -1900,8 +1915,6 @@
     "CTA_TITLE": "Know a place travellers should find?",
     "CTA_DESC": "A wadi, a viewpoint, a bus stop, a temple — share it and earn {{count}} points when it's approved.",
     "CTA_DESC_NO_POINTS": "A wadi, a viewpoint, a bus stop, a temple — share it and earn points when it's approved.",
-    "CTA_ACTION": "Share a place",
-    "CTA_SHORT": "Share it and earn {{count}} points",
-    "CTA_SHORT_NO_POINTS": "Share it and earn points"
+    "CTA_ACTION": "Share a place"
   }
 }
