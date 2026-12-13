@@ -26,6 +26,7 @@ import {
   setMode,
 } from '../../Reducers/CommonActions';
 import Loader from '../../Components/Customs/Loader';
+import {welcomeHidden, welcomeShown} from '../../Reducers/welcomeSlice';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import COLOR from '../../Services/Constants/COLORS';
 import {
@@ -119,14 +120,13 @@ const Email = ({navigation, route, ...props}) => {
       }
       let referral_code = await getFromStorage(t('STORAGE.REFERRAL_CODE'));
 
-      // NO app loader while Google's sheet is up. The shared Loader is a
-      // react-native-loading-spinner-overlay <Modal>, and iOS cannot present
-      // two things from one view controller — showing it here made the account
-      // picker appear and then immediately close. Google shows its own UI, so
-      // there is nothing to cover during this await; the loader goes up only
-      // afterwards, for the backend round-trip.
+      // Nothing over the screen while Google's sheet is up: iOS cannot present
+      // two things from one view controller, and the shared spinner (a <Modal>)
+      // made the account picker appear and then immediately close. Once the
+      // sheet is gone the welcome screen goes up, and stays until Home is drawn
+      // (resetToHome keeps it; Home takes it down).
       const userInfo = await GoogleSignin.signIn();
-      props.setLoader(true);
+      props.showWelcome();
 
       const idToken = userInfo?.data?.idToken ?? userInfo?.idToken;
       if (!idToken) {
@@ -189,12 +189,14 @@ const Email = ({navigation, route, ...props}) => {
         props.setLoader(false);
         resetToHome(navigation, t('SCREEN.HOME'), returnTo);
       } else {
+        props.hideWelcome();
         setIsAlert(true);
         const raw = resData?.message;
         setAlertMessage((typeof raw === 'object' ? Object.values(raw).flat().join('\n') : raw) || t('ALERT.WENT_WRONG'));
         props.setLoader(false);
       }
     } catch (error) {
+      props.hideWelcome();
       props.setLoader(false);
       if (
         error?.code === statusCodes.SIGN_IN_CANCELLED ||
@@ -568,6 +570,8 @@ const mapDispatchToProps = dispatch => {
     saveAccess_token: data => {
       dispatch(saveAccess_token(data));
     },
+    showWelcome: () => dispatch(welcomeShown()),
+    hideWelcome: () => dispatch(welcomeHidden()),
     setLoader: data => {
       dispatch(setLoader(data));
     },

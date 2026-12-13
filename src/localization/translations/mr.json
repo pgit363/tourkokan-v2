@@ -661,16 +661,13 @@
     "TILE_SHARE": "ठिकाण शेअर करा",
     "TILE_MESSAGES": "संदेश",
     "TALUKAS": "तालुके",
-    "NEXT_BUSES_FROM": "{{town}} मधून पुढील बस",
-    "TIMETABLE": "वेळापत्रक",
-    "FROM_TOWN_CHANGE": "{{town}} मधून · बदला",
     "CHANGE_TOWN": "गाव बदला",
     "PICK_TOWN": "कोणत्या गावातून बस?",
     "NO_BUSES": "{{town}} मधून बसची नोंद नाही.",
+    "BUSES_STALE": "या वेळा निघून गेल्या. रिफ्रेश करण्यासाठी खाली ओढा.",
     "VIA": "{{place}} मार्गे",
     "KM": "{{km}} किमी",
     "TOMORROW": "उद्या",
-    "TO_PLACE": "{{place}}कडे",
     "FROM_TO": "{{from}} → {{to}}",
     "TRENDING_IN": "{{place}} मध्ये लोकप्रिय",
     "SEE_ALL": "सर्व पहा",
@@ -681,7 +678,18 @@
     "KIND_TEMPLE": "मंदिर",
     "KIND_WATERFALL": "धबधबा",
     "KIND_DAM": "धरण",
-    "KIND_GARDEN": "उद्यान"
+    "KIND_GARDEN": "उद्यान",
+    "NEXT_BUSES": "पुढील बस",
+    "FROM_PLACE": "{{town}} मधून",
+    "NOW_AT": "आता {{time}}",
+    "LEAVING_NOW": "आता सुटत आहे",
+    "IN_MIN": "{{m}} मिनिटांत",
+    "IN_H": "{{h}} तासांत",
+    "IN_HM": "{{h}} तास {{m}} मि.",
+    "FULL_TIMETABLE": "संपूर्ण वेळापत्रक",
+    "CHANGE": "बदला",
+    "SCROLL_BACK": "मागील दाखवा",
+    "SCROLL_MORE": "पुढील दाखवा"
   },
   "SEARCH_SCREEN": {
     "PLACEHOLDER": "ठिकाणे, किनारे, किल्ले शोधा...",
@@ -792,7 +800,6 @@
     "NO_ROUTES_SUB": "वेगळे स्रोत किंवा गंतव्य वापरून पहा",
     "DISTANCE": "अंतर",
     "STOPS": "थांबे",
-    "DEPARTURE": "निघण्याची वेळ",
     "OFFLINE_MSG": "तुम्ही ऑफलाइन आहात. कॅश डेटा दाखवत आहे.",
     "LOADING_MORE": "अधिक लोड होत आहे...",
     "YOUR_JOURNEY": "तुमचा प्रवास",
@@ -805,14 +812,22 @@
   },
   "ROUTES_LIST_SCREEN": {
     "TITLE": "मार्गाचे थांबे",
-    "STOPS_COUNT": "थांबे",
     "KM": "किमी",
     "LOADING": "मार्ग लोड होत आहे...",
     "OFFLINE_MSG": "तुम्ही ऑफलाइन आहात. कॅश डेटा दाखवत आहे.",
     "NO_STOPS": "थांबे आढळले नाहीत",
     "NO_STOPS_SUB": "या मार्गाचा कोणताही थांबा डेटा नाही",
     "CONTACT_BTN": "संपर्क",
-    "REPORT_BTN": "दुरुस्ती"
+    "REPORT_BTN": "दुरुस्ती",
+    "DURATION": "कालावधी",
+    "YOUR_RIDE": "तुमचा प्रवास",
+    "BOARD_AT": "{{place}} येथे बसा",
+    "GET_OFF_AT": "{{place}} येथे उतरा",
+    "BOARD_HERE": "येथे बसा",
+    "GET_OFF": "येथे उतरा",
+    "START": "सुरुवात",
+    "END": "शेवट",
+    "ALL_STOPS": "सर्व थांबे"
   },
   "GALLERY_SCREEN": {
     "TITLE": "फोटो गॅलरी",
@@ -1900,8 +1915,10 @@
     "CTA_TITLE": "प्रवाशांना सापडावे असे ठिकाण माहीत आहे?",
     "CTA_DESC": "वाडी, व्ह्यू पॉइंट, बस थांबा, मंदिर — शेअर करा आणि मंजूर झाल्यावर {{count}} पॉइंट्स मिळवा.",
     "CTA_DESC_NO_POINTS": "वाडी, व्ह्यू पॉइंट, बस थांबा, मंदिर — शेअर करा आणि मंजूर झाल्यावर पॉइंट्स मिळवा.",
-    "CTA_ACTION": "ठिकाण शेअर करा",
-    "CTA_SHORT": "शेअर करा आणि {{count}} पॉइंट्स मिळवा",
-    "CTA_SHORT_NO_POINTS": "शेअर करा आणि पॉइंट्स मिळवा"
+    "CTA_ACTION": "ठिकाण शेअर करा"
+  },
+  "AUTH_TRANSITION": {
+    "SIGNING_IN": "साइन इन करत आहोत",
+    "GETTING_READY": "तुमचं कोकण तयार करत आहोत…"
   }
 }

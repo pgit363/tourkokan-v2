@@ -12,7 +12,9 @@
  * listed unread rows. That mismatch is the bug this file fixes: the count is
  * only ever written when the server actually returned a number.
  */
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import {comnPost} from './CommonServices';
+import STRING from '../Constants/STRINGS';
 import {createLogger} from '../Logger';
 import store from '../../../Store';
 import {unreadLoading, unreadSet} from '../../Reducers/notificationsSlice';
@@ -28,9 +30,15 @@ const readCount = body => {
 
 /**
  * Refresh the badge. Safe to call often — it never clears a good value just
- * because a request failed.
+ * because a request failed. Signed out there is no badge to refresh: the app
+ * also calls this as the Google account sheet closes, before sign-in has
+ * finished, and that request could only be refused.
  */
 export const refreshUnreadCount = async ({navigation} = {}) => {
+  const token = await AsyncStorage.getItem(STRING.STORAGE.ACCESS_TOKEN);
+  if (!token) {
+    return null;
+  }
   try {
     store.dispatch(unreadLoading(true));
     const res = await comnPost('v2/unreadMessageCount', {}, navigation);
