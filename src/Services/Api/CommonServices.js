@@ -1,4 +1,5 @@
 import axios from 'axios';
+import {Platform} from 'react-native';
 import Path from './BaseUrl';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import STRING from '../Constants/STRINGS';
@@ -15,6 +16,11 @@ const log = createLogger('CommonServices');
 // instead of per-call logging in each comn* helper. debug-level → dev only.
 axios.interceptors.request.use(req => {
   req.meta = {start: Date.now()};
+  // Which store's app is asking: the server answers each with its own newest
+  // version, so an Android release can be made required before the iOS one
+  // is out (AppVersion::platformOf on the server).
+  req.headers = req.headers || {};
+  req.headers['X-Platform'] = Platform.OS;
   log.api('→', (req.method || 'get').toUpperCase(), req.url);
   return req;
 });
