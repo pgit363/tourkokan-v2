@@ -19,6 +19,10 @@ const BottomSheet = ({
         draggable
         draggableIcon
         closeOnPressMask
+        // Android's Back closes the sheet. The library defaults this off, and
+        // its <Modal> then swallows the press: Back did nothing at all while
+        // the location sheet (or any sheet here) was up.
+        closeOnPressBack
         // react-native-raw-bottom-sheet@3 hardcodes
         //   behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
         // on the KeyboardAvoidingView that wraps the whole sheet (src/index.js:127).

@@ -35,6 +35,11 @@ import GlobalText from '../../Components/Customs/Text';
 import Popup from '../../Components/Common/Popup';
 import {useTranslation} from 'react-i18next';
 import {CommonActions} from '@react-navigation/native';
+import {carryGuestTrip} from '../../Services/trip';
+import {returnTarget} from '../../Services/tripAccount';
+import {createLogger} from '../../Services/Logger';
+
+const log = createLogger('VerifyOTP');
 
 const VerifyOTP = ({navigation, route, ...props}) => {
   const {t} = useTranslation();
@@ -80,12 +85,20 @@ const VerifyOTP = ({navigation, route, ...props}) => {
     const data = {email, otp};
 
     comnPost('v2/auth/verifyOtp', data)
-      .then(res => {
+      .then(async res => {
         if (res?.data?.success) {
-          AsyncStorage.setItem(
+          // Read before it is overwritten: the trip a guest built belongs to
+          // this token, and it is the only proof the trip was theirs.
+          const guestToken = await AsyncStorage.getItem(
+            t('STORAGE.ACCESS_TOKEN'),
+          );
+          await AsyncStorage.setItem(
             t('STORAGE.ACCESS_TOKEN'),
             res?.data?.data?.access_token,
           );
+          // After the new token is stored, so the claim is made as the
+          // account just signed into. It never blocks the sign-in.
+          await carryGuestTrip(guestToken, navigation);
           AsyncStorage.setItem(
             t('STORAGE.USER_ID'),
             JSON.stringify(res?.data?.data?.user.id),
@@ -96,10 +109,15 @@ const VerifyOTP = ({navigation, route, ...props}) => {
             t('STORAGE.IS_FIRST_TIME'),
             JSON.stringify(true),
           );
-          AsyncStorage.setItem('IS_GUEST', JSON.stringify(!!res?.data?.data?.isGuest));
+          // Awaited: the trip review reads it the moment it is shown again.
+          await AsyncStorage.setItem(
+            'IS_GUEST',
+            JSON.stringify(!!res?.data?.data?.isGuest),
+          );
           saveToStorage(STRING.STORAGE.MODE, JSON.stringify(true));
           props.setMode(true);
-          resetToHome(navigation, t('SCREEN.HOME'));
+          // Back to the trip when sign-in was started from it; Home otherwise.
+          resetToHome(navigation, t('SCREEN.HOME'), returnTarget(route));
           // navigation.dispatch(
           //   CommonActions.reset({
           //     index: 0,
@@ -112,7 +130,8 @@ const VerifyOTP = ({navigation, route, ...props}) => {
           props.setLoader(false);
         }
       })
-      .catch(() => {
+      .catch(e => {
+        log.warn('verifyOtp failed', {message: e?.message});
         setIsAlert(true);
         setAlertMessage(t('ALERT.WENT_WRONG'));
         props.setLoader(false);

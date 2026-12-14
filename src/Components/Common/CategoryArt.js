@@ -17,7 +17,11 @@ import React, {useState} from 'react';
 import {View, StyleSheet} from 'react-native';
 import LinearGradient from 'react-native-linear-gradient';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
-import {themeForCategories, productTheme, tint} from '../../Services/categoryTheme';
+import {
+  themeForCategories,
+  productTheme,
+  tint,
+} from '../../Services/categoryTheme';
 
 // Icon per category `code`. Names verified against the installed
 // MaterialCommunityIcons glyphmap — an unknown name renders blank, so keep new
@@ -36,6 +40,12 @@ const BY_CODE = {
   dams: 'water',
   garden_park: 'tree',
   cave: 'image-filter-hdr',
+  // Reachable from ExportAreaBundle::CATEGORY_MAP but absent here, so each fell
+  // through to the generic map pin. 'museum' is not in the MaterialCommunityIcons
+  // glyphmap; 'bank' is its columned-building glyph.
+  island: 'island',
+  lighthouse: 'lighthouse',
+  museum: 'bank',
   scenic_route: 'road-variant',
   // Food
   restaurant: 'silverware-fork-knife',
@@ -91,7 +101,10 @@ const BY_KEYWORD = [
   [/tour|travel|guide|taxi|rental|transport/, 'compass-outline'],
   [/boat|ferry|jetty/, 'sail-boat'],
   [/school|college|vidyalaya|educat|library/, 'school'],
-  [/office|govt|government|tahsil|panchayat|revenue|municipal|nagar|zilla/, 'bank'],
+  [
+    /office|govt|government|tahsil|panchayat|revenue|municipal|nagar|zilla/,
+    'bank',
+  ],
   [/police|station/, 'police-badge'],
   [/hospital|clinic|health|medical/, 'hospital-building'],
   [/market|shop|store|bazaar/, 'store'],
@@ -122,7 +135,10 @@ const BY_BOOKING = {
   none: 'silverware',
 };
 
-const norm = s => String(s || '').toLowerCase().trim();
+const norm = s =>
+  String(s || '')
+    .toLowerCase()
+    .trim();
 
 /** Icon name for a site's categories, mirroring the resolver's leaf→group order. */
 export const categoryIconName = categories => {
@@ -150,11 +166,15 @@ export const categoryIconName = categories => {
 const CategoryArt = ({categories, bookingType, style, iconName}) => {
   const [box, setBox] = useState(null);
 
-  const theme = bookingType != null
-    ? productTheme(bookingType)
-    : themeForCategories(categories);
-  const name = iconName
-    || (bookingType != null ? BY_BOOKING[norm(bookingType)] || 'store' : categoryIconName(categories));
+  const theme =
+    bookingType != null
+      ? productTheme(bookingType)
+      : themeForCategories(categories);
+  const name =
+    iconName ||
+    (bookingType != null
+      ? BY_BOOKING[norm(bookingType)] || 'store'
+      : categoryIconName(categories));
 
   // Scale the icon to whatever box we were given — one component serves a 44dp
   // row thumb and a 400dp hero.
@@ -182,8 +202,11 @@ const CategoryArt = ({categories, bookingType, style, iconName}) => {
           style={[
             styles.blob,
             {
-              width: blob, height: blob, borderRadius: blob / 2,
-              right: -blob * 0.42, top: -blob * 0.34,
+              width: blob,
+              height: blob,
+              borderRadius: blob / 2,
+              right: -blob * 0.42,
+              top: -blob * 0.34,
               backgroundColor: tint('#FFFFFF', 0.09),
             },
           ]}

@@ -16,6 +16,7 @@ import {refreshUnreadCount} from './src/Services/Api/notifications';
 import {View, Image, BackHandler, Linking, AppState, StyleSheet} from 'react-native';
 import SplashScreen from 'react-native-splash-screen';
 import StackNavigator from './src/Navigators/StackNavigator';
+import WelcomeTransition from './src/Components/Common/WelcomeTransition';
 import STRING from './src/Services/Constants/STRINGS';
 import styles from './src/Screens/Styles';
 import analytics from '@react-native-firebase/analytics';
@@ -258,6 +259,8 @@ export default function App() {
             <SafeAreaProvider initialMetrics={initialWindowMetrics}>
               <SystemBars style="dark" />
               <StackNavigator initialRoute={initialRoute} />
+              {/* Between signing in and Home; above the screens, below the overlays. */}
+              <WelcomeTransition />
               <UpdateOverlay />
               <SecurityOverlay />
               <OrientationNotice />

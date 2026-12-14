@@ -215,13 +215,13 @@ const VendorDashboardScreen = ({navigation}) => {
                 );
               })
             )}
-            <View style={{height: 90}} />
+            <View style={{height: 90 + insets.bottom}} />
           </View>
         )}
       </ScrollView>
 
       <TouchableOpacity
-        style={s.fab}
+        style={[s.fab, {bottom: 18 + insets.bottom}]}
         activeOpacity={0.9}
         onPress={() => navigateTo(navigation, t('SCREEN.ADD_PRODUCT'))}>
         <Ionicons name="add" size={20} color="#fff" />

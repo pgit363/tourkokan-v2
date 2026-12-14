@@ -32,7 +32,7 @@ import {
   getFromStorage,
 } from '../../Services/Api/CommonServices';
 import {setDestination, setLoader, setSource} from '../../Reducers/CommonActions';
-import {checkLogin, goBackHandler} from '../../Services/CommonMethods';
+import {checkLogin, useGoBackHandler} from '../../Services/CommonMethods';
 import Popup from '../../Components/Common/Popup';
 import {useConnectivityGate} from '../../Components/Common/useConnectivityGate';
 import {useGuestGate, isGuestUser} from '../../Components/Common/GuestGateModal';
@@ -142,9 +142,10 @@ const ExploreGrid = ({route, navigation, ...props}) => {
 
   // ── Init ────────────────────────────────────────────────────────────────
 
+  useGoBackHandler(navigation);
+
   useEffect(() => {
     checkLogin(navigation);
-    const backHandler = goBackHandler(navigation);
 
     // Fetch only on the first connected event or a genuine offline→online
     // reconnect — NetInfo fires on every detail change (same bug class as the
@@ -174,7 +175,6 @@ const ExploreGrid = ({route, navigation, ...props}) => {
     });
 
     return () => {
-      backHandler.remove();
       unsubscribe();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps

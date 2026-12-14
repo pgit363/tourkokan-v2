@@ -13,11 +13,17 @@
  * instead of two. That screen reads the cart in `sort_order`, which is the
  * order shown here, so the review is honest about what the plan will follow.
  *
+ * Except for a traveller who must sign in first — a guest, or an unverified
+ * account. A plan needs a verified account, so for them the "free" card and
+ * the plans-left line would be a promise the server then breaks: the screen
+ * says "sign in to get your plan" instead, and the button goes to sign-in
+ * and comes back here once they have.
+ *
  * Town and interest NAMES come from the form options (`town_site_ids` and
  * `category_codes` are ids on the trip). They are loaded here too, not assumed
  * from step 1, so a trip reopened fresh still reads as words rather than ids.
  */
-import React, {useCallback, useEffect, useMemo} from 'react';
+import React, {useCallback, useEffect, useMemo, useState} from 'react';
 import {ScrollView, StyleSheet, TouchableOpacity, View} from 'react-native';
 import {SystemBars} from 'react-native-edge-to-edge';
 import {useFocusEffect} from '@react-navigation/native';
@@ -34,6 +40,12 @@ import {
 } from '../Components/Trip/StepChrome';
 import STRING from '../Services/Constants/STRINGS';
 import {useTripCart, useTripForm, categoryNames} from '../Services/trip';
+import {
+  needsAccount,
+  reviewVerdict,
+  tripReturn,
+} from '../Services/tripAccount';
+import {isGuestUser} from '../Components/Common/GuestGateModal';
 
 // ── Pieces ──────────────────────────────────────────────────────────────────
 
@@ -118,13 +130,27 @@ const TripReviewScreen = ({navigation, route}) => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  /**
+   * The app's own guest flag, for a backend that does not say `needs_account`.
+   * Read on every focus: coming back from signing in, it has just changed.
+   */
+  const [guest, setGuest] = useState(false);
+
   // The order and the count must be current: step 3 may have changed both.
   useFocusEffect(
     useCallback(() => {
+      let live = true;
       refresh(undefined, navigation);
+      isGuestUser().then(flag => live && setGuest(flag));
+      return () => {
+        live = false;
+      };
       // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []),
   );
+
+  /** Refused a plan until they sign in: say so here, not after the tap. */
+  const mustSignIn = needsAccount(cart.needsAccount, guest);
 
   const filters = cart.filters || {};
   const places = cart.places || [];
@@ -159,20 +185,38 @@ const TripReviewScreen = ({navigation, route}) => {
 
   const minimum = cart.minimum || 3;
   const needed = express ? 0 : Math.max(0, minimum - places.length);
+  // Signing in does not hang on `can_plan`: the server may well answer false
+  // to someone it will not plan for, and the button only goes to sign-in.
+  // Once they are back here signed in, `can_plan` decides as before.
   const ready = express
     ? (filters.town_site_ids || []).length > 0
-    : cart.canPlan && needed === 0;
+    : (mustSignIn || cart.canPlan) && needed === 0;
 
-  /** The footer line: a reason to wait, or the reassurance that it is free. */
+  /**
+   * The footer line: a reason to wait, what an account brings, or the
+   * reassurance that it is free.
+   */
   const verdict = () => {
-    if (needed > 0) {
-      return t('TRIP.STEP3_TOO_FEW', {needed});
-    }
-    if (cart.credits != null) {
-      return t('TRIP.PLANS_LEFT', {count: cart.credits});
-    }
+    const line = reviewVerdict({needed, credits: cart.credits, mustSignIn});
+    return t(line.key, line.params);
+  };
 
-    return t('TRIP.FREE_FOREVER');
+  /**
+   * Make the plan — or, for a traveller who must sign in first, go and do
+   * that. Sign-in is told to come back here, and the trip they built as a
+   * guest is carried across to the account on the way.
+   */
+  const onNext = () => {
+    if (mustSignIn) {
+      navigation.navigate(STRING.SCREEN.EMAIL, {
+        returnTo: tripReturn({express}),
+      });
+      return;
+    }
+    navigation.navigate(
+      STRING.SCREEN.ITINERARY,
+      express ? {filters, fresh: true} : {tripId: cart.tripId, fresh: true},
+    );
   };
 
   return (
@@ -297,30 +341,39 @@ const TripReviewScreen = ({navigation, route}) => {
           </Block>
         )}
 
-        {/* The "price" of the checkout — which is that there is none. */}
+        {/* The "price" of the checkout — which is that there is none. For a
+            traveller who must sign in first, the price is the sign-in, and
+            saying "free, nothing is charged" to them was half the story. */}
         <View style={s.free}>
           <View style={s.freeIcon}>
-            <Ionicons name="sparkles-outline" size={18} color={C.oceanDeep} />
+            <Ionicons
+              name={mustSignIn ? 'person-circle-outline' : 'sparkles-outline'}
+              size={18}
+              color={C.oceanDeep}
+            />
           </View>
           <View style={s.freeBody}>
-            <GlobalText text={t('TRIP.STEP4_FREE_TITLE')} style={s.freeTitle} />
-            <GlobalText text={t('TRIP.STEP4_FREE_BODY')} style={s.freetxt} />
+            <GlobalText
+              text={t(
+                mustSignIn ? 'TRIP.STEP4_SIGNIN_TITLE' : 'TRIP.STEP4_FREE_TITLE',
+              )}
+              style={s.freeTitle}
+            />
+            <GlobalText
+              text={t(
+                mustSignIn ? 'TRIP.STEP4_SIGNIN_BODY' : 'TRIP.STEP4_FREE_BODY',
+              )}
+              style={s.freetxt}
+            />
           </View>
         </View>
       </ScrollView>
 
       <StepFooter
-        label={t('TRIP.STEP4_NEXT')}
+        label={t(mustSignIn ? 'TRIP.STEP4_SIGNIN_CTA' : 'TRIP.STEP4_NEXT')}
         verdict={verdict()}
         ready={ready}
-        onPress={() =>
-          navigation.navigate(
-            STRING.SCREEN.ITINERARY,
-            express
-              ? {filters, fresh: true}
-              : {tripId: cart.tripId, fresh: true},
-          )
-        }
+        onPress={onNext}
       />
     </View>
   );

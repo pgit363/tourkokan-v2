@@ -1,9 +1,7 @@
-import React, {useEffect, useRef, useState} from 'react';
+import React, {useEffect, useMemo, useRef, useState} from 'react';
 import {
   Animated,
   useWindowDimensions,
-  Image,
-  Platform,
   ScrollView,
   StyleSheet,
   Text,
@@ -16,65 +14,33 @@ import LinearGradient from 'react-native-linear-gradient';
 import NetInfo from '@react-native-community/netinfo';
 import Ionicons from 'react-native-vector-icons/Ionicons';
 import {useTranslation} from 'react-i18next';
-import {backPage, checkLogin, formatClock, goBackHandler, navigateTo} from '../../Services/CommonMethods';
+import {backPage, checkLogin, clockParts, useGoBackHandler, navigateTo} from '../../Services/CommonMethods';
 import {comnPost, getFromStorage} from '../../Services/Api/CommonServices';
 import Banner, {footerBannerHeight} from '../../Components/Customs/Banner';
 import {useRoutesOfflineGate} from '../../Components/Common/RoutesOfflineGate';
 import DataAccuracyNotice from '../../Components/Common/DataAccuracyNotice';
 import {buildRouteContext} from '../../Services/reportContext';
 import {createLogger} from '../../Services/Logger';
-import {scaleFontSizes} from '../../Services/responsive';
+import RouteCard from '../../Components/Common/RouteCard';
+import ClockText from '../../Components/Common/ClockText';
+import {moderateScale, scaleFontSizes} from '../../Services/responsive';
+import {kmValue, placeName, rideOnRoute, routeSpan, stopArrival, stopTime} from '../../Services/busTime';
 
 const log = createLogger('RoutesList');
 
-// ─── Bus image map ────────────────────────────────────────────────────────────
-
-const BUS_IMAGES = {
-  shivshahi: require('../../Assets/Images/Buses/Shivshahi.png'),
-  hirkaniSemi: require('../../Assets/Images/Buses/Hirkani Semi Luxury.png'),
-  hirkani: require('../../Assets/Images/Buses/Hirkani.png'),
-  volvo: require('../../Assets/Images/Buses/Volvo Ac.png'),
-  shivnery: require('../../Assets/Images/Buses/AC-Shivnery.png'),
-  ashwamedh: require('../../Assets/Images/Buses/AC-Ashwamedh.png'),
-  sheetal: require('../../Assets/Images/Buses/AC-Sheetal.png'),
-  nightExpress: require('../../Assets/Images/Buses/Night Express.png'),
-  dayOrdinary: require('../../Assets/Images/Buses/Day Ordinary.png'),
-  default: require('../../Assets/Images/Buses/OrdinaryExpress.png'),
-};
-
-const getBusImage = (typeName = '') => {
-  const n = typeName.toLowerCase();
-  if (n.includes('shivshahi')) return BUS_IMAGES.shivshahi;
-  if (n.includes('semi luxury') || n.includes('hirkani semi')) return BUS_IMAGES.hirkaniSemi;
-  if (n.includes('hirkani')) return BUS_IMAGES.hirkani;
-  if (n.includes('volvo')) return BUS_IMAGES.volvo;
-  if (n.includes('shivnery')) return BUS_IMAGES.shivnery;
-  if (n.includes('ashwamedh')) return BUS_IMAGES.ashwamedh;
-  if (n.includes('sheetal')) return BUS_IMAGES.sheetal;
-  if (n.includes('night')) return BUS_IMAGES.nightExpress;
-  if (n.includes('day ordinary') || (n.includes('day') && n.includes('ordinary'))) return BUS_IMAGES.dayOrdinary;
-  return BUS_IMAGES.default;
-};
-
-const getBadgeColor = (metaData = '') => {
-  try {
-    const parsed = JSON.parse(metaData);
-    return parsed?.[0]?.color_code || '#1B6B7B';
-  } catch {
-    return '#1B6B7B';
-  }
-};
-
 // ─── Constants ────────────────────────────────────────────────────────────────
-
 
 const C = {
   oceanDeep: '#0D3D4A',
   oceanMid: '#1B6B7B',
   oceanLight: '#4AABB8',
+  oceanPale: '#E6F1F3',
   forestDeep: '#1A3320',
   forestMid: '#2E5C3A',
   sandMid: '#C4972A',
+  amber: '#F2B84B',
+  amberPale: '#FCF1DA',
+  amberInk: '#7A5A0E',
   cream: '#FAF7F0',
   white: '#FFFFFF',
   textDark: '#1C1917',
@@ -84,6 +50,15 @@ const C = {
   offlineBorder: '#F59E0B',
   offlineText: '#92400E',
 };
+
+/**
+ * The stop list's time column: wide enough for "12:20 AM" on one line, and
+ * scaled with the text so it still is on a tablet. It also widens with the
+ * system font size, up to MAX_FONT_SCALE; past that the time shrinks to fit
+ * rather than wrap (ClockText).
+ */
+const TIME_COL = moderateScale(80);
+const MAX_FONT_SCALE = 1.3;
 
 // ─── Shimmer hook ─────────────────────────────────────────────────────────────
 
@@ -106,6 +81,7 @@ const useShimmer = () => {
 
 const SkeletonTimelineRow = ({opacity}) => (
   <Animated.View style={[sk.timelineRow, {opacity}]}>
+    <View style={sk.time} />
     <View style={sk.dotWrap}>
       <View style={sk.dot} />
       <View style={sk.line} />
@@ -120,22 +96,19 @@ const SkeletonTimelineRow = ({opacity}) => (
 const SkeletonList = () => {
   const opacity = useShimmer();
   return (
-    <>
+    <View style={sk.wrap}>
       {Array.from({length: 8}).map((_, i) => (
         <SkeletonTimelineRow key={i} opacity={opacity} />
       ))}
-    </>
+    </View>
   );
 };
 
 const sk = StyleSheet.create(scaleFontSizes({
-  timelineRow: {
-    flexDirection: 'row',
-    gap: 0,
-    paddingHorizontal: 20,
-    paddingVertical: 6,
-  },
-  dotWrap: {alignItems: 'center', width: 28},
+  wrap: {paddingTop: 18},
+  timelineRow: {flexDirection: 'row', paddingHorizontal: 16, paddingVertical: 6},
+  time: {width: TIME_COL - 18, height: 14, borderRadius: 7, backgroundColor: '#E5E7EB', marginTop: 4, marginRight: 10},
+  dotWrap: {alignItems: 'center', width: 24},
   dot: {width: 14, height: 14, borderRadius: 7, backgroundColor: '#E5E7EB', marginTop: 4},
   line: {width: 2, flex: 1, backgroundColor: '#F3F4F6', marginTop: 4, minHeight: 30},
   contentWrap: {flex: 1, paddingBottom: 20, paddingLeft: 12, gap: 6},
@@ -143,213 +116,198 @@ const sk = StyleSheet.create(scaleFontSizes({
   contentSub: {height: 11, width: '35%', backgroundColor: '#F3F4F6', borderRadius: 6},
 }));
 
-// ─── Timeline Stop Item ───────────────────────────────────────────────────────
+// ─── The traveller's own ride ────────────────────────────────────────────────
 
-const TimelineStop = ({item, index, total}) => {
-  const isFirst = index === 0;
-  const isLast = index === total - 1;
-  const isEndpoint = isFirst || isLast;
-  const isLast2 = index === total - 1;
-
+const YourRide = ({board, alight, lang, t}) => {
+  const at = time => {
+    const c = clockParts(time, t);
+    return c ? ` · ${c.time} ${c.suffix}` : '';
+  };
   return (
-    <View style={tl.row}>
-      {/* Dot + vertical line column */}
-      <View style={tl.dotCol}>
-        <View style={[tl.dot, isEndpoint && tl.dotEndpoint]} />
-        {!isLast2 && <View style={tl.line} />}
+    <View style={yr.card}>
+      <View style={yr.icon}>
+        <Ionicons name="person" size={16} color={C.amberInk} />
       </View>
-
-      {/* Content */}
-      <View style={[tl.content, !isLast2 && tl.contentPadded]}>
-        <Text style={[tl.stopName, isEndpoint && tl.stopNameEndpoint]} numberOfLines={1}>
-          {item?.site?.name ?? '—'}
+      <View style={yr.text}>
+        <Text style={yr.eyebrow}>{t('ROUTES_LIST_SCREEN.YOUR_RIDE')}</Text>
+        <Text style={yr.line} numberOfLines={2}>
+          {t('ROUTES_LIST_SCREEN.BOARD_AT', {place: placeName(board?.site, lang) || '—'})}
+          {at(stopTime(board))}
         </Text>
-        <View style={tl.metaRow}>
-          {item?.arr_time ? (
-            <Text style={tl.stopTime}>{item.arr_time}</Text>
-          ) : null}
-          {item?.distance != null ? (
-            <Text style={tl.stopDist}>{item.distance} km</Text>
-          ) : null}
-        </View>
+        {!!alight && (
+          <Text style={yr.line} numberOfLines={2}>
+            {t('ROUTES_LIST_SCREEN.GET_OFF_AT', {place: placeName(alight?.site, lang) || '—'})}
+            {at(stopArrival(alight))}
+          </Text>
+        )}
       </View>
     </View>
   );
 };
 
-const tl = StyleSheet.create(scaleFontSizes({
-  row: {
+const yr = StyleSheet.create(scaleFontSizes({
+  card: {
     flexDirection: 'row',
-    paddingHorizontal: 20,
-  },
-  dotCol: {
-    width: 28,
     alignItems: 'center',
-  },
-  dot: {
-    width: 14,
-    height: 14,
-    borderRadius: 7,
-    backgroundColor: C.oceanMid,
-    borderWidth: 3,
-    borderColor: C.white,
-    marginTop: 4,
-    zIndex: 2,
-    // iOS shadow only (no elevation per requirement)
-    ...Platform.select({
-      ios: {
-        shadowColor: C.oceanMid,
-        shadowOffset: {width: 0, height: 2},
-        shadowOpacity: 0.4,
-        shadowRadius: 4,
-      },
-    }),
-  },
-  dotEndpoint: {
-    width: 20,
-    height: 20,
-    borderRadius: 10,
-    backgroundColor: C.sandMid,
-    marginTop: 1,
-    ...Platform.select({
-      ios: {
-        shadowColor: C.sandMid,
-        shadowOffset: {width: 0, height: 3},
-        shadowOpacity: 0.45,
-        shadowRadius: 6,
-      },
-    }),
-  },
-  line: {
-    width: 2,
-    flex: 1,
-    backgroundColor: C.oceanLight,
-    opacity: 0.45,
-    marginTop: 2,
-    minHeight: 24,
-  },
-  content: {
-    flex: 1,
-    paddingLeft: 14,
-    paddingTop: 2,
-  },
-  contentPadded: {
-    paddingBottom: 22,
-  },
-  stopName: {
-    fontSize: 15,
-    fontWeight: '600',
-    color: C.textDark,
-    marginBottom: 3,
-  },
-  stopNameEndpoint: {
-    color: C.oceanDeep,
-    fontWeight: '700',
-  },
-  metaRow: {
-    flexDirection: 'row',
     gap: 12,
+    marginHorizontal: 16,
+    marginTop: 12,
+    padding: 12,
+    borderRadius: 16,
+    backgroundColor: C.amberPale,
+    borderWidth: 1,
+    borderColor: 'rgba(196,151,42,0.28)',
   },
-  stopTime: {
-    fontSize: 12,
-    color: C.textLight,
+  icon: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    backgroundColor: C.amber,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  stopDist: {
-    fontSize: 11,
-    color: C.oceanMid,
-    fontWeight: '500',
-  },
+  text: {flex: 1, gap: 2},
+  eyebrow: {fontSize: 10.5, fontWeight: '800', letterSpacing: 0.8, textTransform: 'uppercase', color: C.amberInk},
+  line: {fontSize: 14, fontWeight: '700', color: C.textDark},
 }));
 
-// ─── Route Detail Card (mirrors AllRoutesSearch card, non-interactive) ────────
+// ─── Timeline ─────────────────────────────────────────────────────────────────
 
-const RouteDetailCard = ({data, t}) => {
-  const busImage = getBusImage(data?.bus_type?.type || '');
-  const badgeColor = getBadgeColor(data?.bus_type?.meta_data || '');
-  const routeName = `${data?.source_place?.name || ''} → ${data?.destination_place?.name || ''}`;
-  const stopsCount = data?.route_stops_count ?? data?.route_stops?.length ?? 0;
-  const distance = data?.distance != null ? `${parseFloat(data.distance).toFixed(1)} km` : '—';
-  const departure = formatClock(data?.start_time, t) || '—';
-  const busType = data?.bus_type?.type || '';
+/**
+ * One stop: its time on one line in its own column, a dot on the line, its
+ * name and how far along the route it is. The traveller's own stretch is
+ * drawn solid; the stops before and after it fade. The time is when the bus
+ * leaves the stop — when it gets there, for the last stop and the one the
+ * traveller gets off at — and "—" on a route with no timetable (`timed`).
+ */
+const TimelineStop = React.memo(({item, index, total, board, alight, timed, timeCol, lang, t}) => {
+  const isFirst = index === 0;
+  const isLast = index === total - 1;
+  const hasRide = board >= 0;
+  const rideEnd = alight >= 0 ? alight : total - 1;
+  const inRide = !hasRide || (index >= board && index <= rideEnd);
+  const lineInRide = !hasRide || (index >= board && index < rideEnd);
+  const isBoard = hasRide && index === board;
+  const isAlight = hasRide && alight >= 0 && index === alight;
+  const clock = timed
+    ? clockParts(isAlight || isLast ? stopArrival(item) : stopTime(item), t)
+    : null;
+  const distance = kmValue(item?.distance);
+
+  const label = isBoard
+    ? {text: t('ROUTES_LIST_SCREEN.BOARD_HERE'), style: tl.labelBoard, textStyle: tl.labelBoardText}
+    : isAlight
+    ? {text: t('ROUTES_LIST_SCREEN.GET_OFF'), style: tl.labelBoard, textStyle: tl.labelBoardText}
+    : isFirst
+    ? {text: t('ROUTES_LIST_SCREEN.START'), style: tl.labelEnd, textStyle: tl.labelEndText}
+    : isLast
+    ? {text: t('ROUTES_LIST_SCREEN.END'), style: tl.labelEnd, textStyle: tl.labelEndText}
+    : null;
+
+  const big = isFirst || isLast || isBoard || isAlight;
 
   return (
-    <View style={rc.card}>
-      <View style={[rc.typeBar, {backgroundColor: badgeColor}]}>
-        <Text style={rc.typeBarText}>{busType}</Text>
+    <View style={[tl.row, !inRide && tl.faded]}>
+      <View style={[tl.timeCol, {width: timeCol}]}>
+        {clock ? (
+          <ClockText
+            clock={clock}
+            timeStyle={[tl.time, big && tl.timeBig]}
+            suffixStyle={tl.suffix}
+            align="right"
+            style={tl.clock}
+          />
+        ) : (
+          <Text style={tl.noTime}>—</Text>
+        )}
       </View>
-      <View style={rc.body}>
-        <View style={rc.header}>
-          <View style={rc.iconWrap}>
-            <View style={rc.iconBg} />
-            <Image source={busImage} style={rc.icon} resizeMode="contain" />
-          </View>
-          <Text style={rc.routeName} numberOfLines={2}>{routeName}</Text>
+
+      <View style={tl.dotCol}>
+        <View
+          style={[
+            tl.dot,
+            big && tl.dotBig,
+            (isBoard || isAlight) && tl.dotRide,
+            !inRide && tl.dotFaded,
+          ]}
+        />
+        {!isLast && <View style={[tl.line, lineInRide ? tl.lineRide : tl.lineFaded]} />}
+      </View>
+
+      <View style={[tl.content, !isLast && tl.contentPadded]}>
+        <View style={tl.nameLine}>
+          <Text style={[tl.name, big && tl.nameBig]} numberOfLines={2}>
+            {placeName(item?.site, lang) || '—'}
+          </Text>
+          {!!label && (
+            <View style={[tl.label, label.style]}>
+              <Text style={[tl.labelText, label.textStyle]}>{label.text}</Text>
+            </View>
+          )}
         </View>
-        <View style={rc.divider} />
-        <View style={rc.statsRow}>
-          <View style={rc.statItem}>
-            <Text style={rc.statValue}>{distance}</Text>
-            <Text style={rc.statLabel}>{t('ALL_ROUTES_SCREEN.DISTANCE')}</Text>
-          </View>
-          <View style={rc.statDiv} />
-          <View style={rc.statItem}>
-            <Text style={rc.statValue}>{stopsCount}</Text>
-            <Text style={rc.statLabel}>{t('ALL_ROUTES_SCREEN.STOPS')}</Text>
-          </View>
-          <View style={rc.statDiv} />
-          <View style={rc.statItem}>
-            <Text style={rc.statValue}>{departure}</Text>
-            <Text style={rc.statLabel}>{t('ALL_ROUTES_SCREEN.DEPARTURE')}</Text>
-          </View>
-        </View>
+        {!!distance && (
+          <Text style={tl.dist}>
+            {distance} {t('ROUTES_LIST_SCREEN.KM')}
+          </Text>
+        )}
       </View>
     </View>
   );
-};
+});
 
-const rc = StyleSheet.create(scaleFontSizes({
-  card: {
+const tl = StyleSheet.create(scaleFontSizes({
+  row: {flexDirection: 'row', paddingHorizontal: 16},
+  faded: {opacity: 0.55},
+  timeCol: {width: TIME_COL, alignItems: 'flex-end', paddingTop: 2, paddingRight: 10},
+  clock: {alignSelf: 'stretch'},
+  time: {fontSize: 13.5, fontWeight: '700', color: C.textDark, fontVariant: ['tabular-nums']},
+  timeBig: {fontSize: 15, color: C.oceanDeep},
+  suffix: {fontSize: 10, fontWeight: '700', color: C.textLight},
+  noTime: {fontSize: 13, color: C.textLight},
+  dotCol: {width: 24, alignItems: 'center'},
+  dot: {
+    width: 12,
+    height: 12,
+    borderRadius: 6,
     backgroundColor: C.white,
-    borderRadius: 18,
-    marginHorizontal: 16,
-    overflow: 'hidden',
-    borderWidth: 1.5,
-    borderColor: 'rgba(0,0,0,0.10)',
-    ...Platform.select({
-      ios: {
-        shadowColor: '#0D3D4A',
-        shadowOffset: {width: 0, height: 4},
-        shadowOpacity: 0.1,
-        shadowRadius: 14,
-      },
-    }),
+    borderWidth: 3,
+    borderColor: C.oceanMid,
+    marginTop: 4,
+    zIndex: 2,
   },
-  // Rounded to the border's inner edge — see BusRouteList's cardTypeBar.
-  typeBar: {paddingHorizontal: 16, paddingVertical: 6, borderTopLeftRadius: 16.5, borderTopRightRadius: 16.5},
-  typeBarText: {fontSize: 11, fontWeight: '700', color: C.white, textTransform: 'uppercase', letterSpacing: 0.6},
-  body: {padding: 12},
-  header: {flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 8},
-  iconWrap: {width: 80, height: 80, alignItems: 'center', justifyContent: 'center', flexShrink: 0},
-  iconBg: {position: 'absolute', width: 63, height: 63, borderRadius: 16, backgroundColor: 'rgba(27,107,123,0.10)'},
-  icon: {width: 82, height: 82},
-  routeName: {flex: 1, fontSize: 16, fontWeight: '600', color: C.textDark, lineHeight: 22},
-  divider: {height: 1, backgroundColor: 'rgba(0,0,0,0.05)', marginBottom: 8},
-  statsRow: {flexDirection: 'row', alignItems: 'center'},
-  statItem: {flex: 1, alignItems: 'center'},
-  statDiv: {width: 1, height: 28, backgroundColor: 'rgba(0,0,0,0.07)'},
-  statValue: {fontSize: 13, fontWeight: '600', color: C.oceanMid, marginBottom: 2},
-  statLabel: {fontSize: 10, color: C.textLight, textTransform: 'uppercase', letterSpacing: 0.3},
+  dotBig: {width: 18, height: 18, borderRadius: 9, borderWidth: 4, marginTop: 1, borderColor: C.oceanDeep},
+  dotRide: {borderColor: C.sandMid, backgroundColor: C.amberPale},
+  dotFaded: {borderColor: '#B8C4C7'},
+  line: {width: 3, flex: 1, borderRadius: 2, marginTop: 2, minHeight: 24},
+  lineRide: {backgroundColor: C.oceanLight},
+  lineFaded: {backgroundColor: '#D6DDDF'},
+  content: {flex: 1, paddingLeft: 12, paddingTop: 1, gap: 3},
+  contentPadded: {paddingBottom: 20},
+  nameLine: {flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8},
+  name: {flexShrink: 1, fontSize: 15, fontWeight: '600', color: C.textDark},
+  nameBig: {fontSize: 16, fontWeight: '800', color: C.oceanDeep},
+  label: {height: 20, paddingHorizontal: 8, borderRadius: 10, justifyContent: 'center'},
+  labelText: {fontSize: 10, fontWeight: '800', letterSpacing: 0.6, textTransform: 'uppercase'},
+  labelEnd: {backgroundColor: C.oceanPale},
+  labelEndText: {color: C.oceanMid},
+  labelBoard: {backgroundColor: C.amber},
+  labelBoardText: {color: C.textDark},
+  dist: {fontSize: 12, fontWeight: '600', color: C.oceanMid},
 }));
 
 // ─── Main Component ────────────────────────────────────────────────────────────
 
 const RoutesList = ({navigation, route}) => {
-  const {t} = useTranslation();
+  const {t, i18n} = useTranslation();
   const insets = useSafeAreaInsets();
   const {modal: offlineModal, visible: offlineGateUp} = useRoutesOfflineGate();
-  const {width: winW} = useWindowDimensions();
+  const {width: winW, fontScale} = useWindowDimensions();
   // bannerWrap has marginHorizontal:16 on each side → inner width = winW - 32
   const bannerW = winW - 32;
+  // The stop list's panel has a 12 margin and a 1 border, and the banner in
+  // it an 8 margin, on each side.
+  const inlineBannerW = winW - 42;
+  const timeCol = Math.round(TIME_COL * Math.min(Math.max(fontScale, 1), MAX_FONT_SCALE));
 
   const routeItem = route?.params?.item;
 
@@ -368,8 +326,9 @@ const RoutesList = ({navigation, route}) => {
   const [isOffline, setIsOffline] = useState(false);
   const [bannerObject, setBannerObject] = useState({});
 
+  useGoBackHandler(navigation);
+
   useEffect(() => {
-    const backHandler = goBackHandler(navigation);
     checkLogin(navigation);
 
     const init = async () => {
@@ -398,9 +357,33 @@ const RoutesList = ({navigation, route}) => {
       setIsLoading(false);
     };
     init();
-
-    return () => backHandler.remove();
   }, []);
+
+  // The traveller's own stops, when they came from Next buses or a search.
+  // Boarding at the first stop and riding to the last is the route itself,
+  // which the card above already says.
+  const {board, alight} = useMemo(() => {
+    const ride = rideOnRoute(stops, routeItem);
+    return ride.board === 0 && ride.alight < 0 ? {board: -1, alight: -1} : ride;
+  }, [stops, routeItem]);
+
+  // The card takes its times from the stops. Until they load, a route opened
+  // from the home screen already carries its own (the landing page sends
+  // them), so the card does not change under the traveller's eyes.
+  const cardStops = useMemo(() => {
+    if (stops.length) {
+      return stops;
+    }
+    const own = routeItem?.route_stops;
+    return Array.isArray(own)
+      ? [...own].sort((a, b) => (a?.serial_no ?? 0) - (b?.serial_no ?? 0))
+      : [];
+  }, [stops, routeItem]);
+
+  // A route with no start time has its stops timed from midnight by the
+  // importer: lengths of road, not times of day. The card above shows "—" for
+  // it, and so does every stop.
+  const timed = !!routeSpan(routeItem, stops).startAt;
 
   const hasBannerFooter = bannerObject?.ROUTE_DETAIL_FOOTER?.length > 0;
   const hasBannerMiddle = bannerObject?.ROUTE_DETAIL_MIDDLE?.length > 0;
@@ -408,45 +391,9 @@ const RoutesList = ({navigation, route}) => {
 
   // ── Render ─────────────────────────────────────────────────────────────────
 
-  const ListHeader = () => (
-    <View>
-      {/* Offline banner */}
-      {isOffline && (
-        <View style={s.offlineBanner}>
-          <Ionicons name="cloud-offline-outline" size={16} color={C.offlineText} />
-          <Text style={s.offlineText}>{t('ROUTES_LIST_SCREEN.OFFLINE_MSG')}</Text>
-        </View>
-      )}
-
-      {/* Timeline section header */}
-      {stops.length > 0 && (
-        <View style={s.sectionHeader}>
-          <Text style={s.sectionTitle}>
-            {stops.length} {t('ROUTES_LIST_SCREEN.STOPS_COUNT')}
-          </Text>
-        </View>
-      )}
-    </View>
-  );
-
-  const ListFooter = () => (
-    <>
-      {hasBannerFooter && (
-        <View style={s.bannerWrap}>
-          <Banner
-            bannerImages={bannerObject.ROUTE_DETAIL_FOOTER}
-            width={bannerW}
-            minHeight={footerBannerHeight(bannerW)}
-          />
-        </View>
-      )}
-      <View style={{height: insets.bottom + 24}} />
-    </>
-  );
-
   const renderEmpty = () => (
     <View style={s.emptyWrap}>
-      <Text style={s.emptyIcon}>🚌</Text>
+      <Ionicons name="bus-outline" size={44} color={C.textLight} />
       <Text style={s.emptyTitle}>{t('ROUTES_LIST_SCREEN.NO_STOPS')}</Text>
       <Text style={s.emptySub}>{t('ROUTES_LIST_SCREEN.NO_STOPS_SUB')}</Text>
     </View>
@@ -489,39 +436,77 @@ const RoutesList = ({navigation, route}) => {
         <View style={s.headerCurve} pointerEvents="none" />
       </LinearGradient>
 
-      {/* ── Route card — outside FlatList so negative margin isn't clipped ── */}
-      <View style={s.headCardWrap}>
-        <RouteDetailCard data={route?.params?.item} t={t} />
-      </View>
-
       {/* ── Content ── */}
       <ScrollView
         style={s.list}
         contentContainerStyle={stops.length === 0 && !isLoading && s.emptyContainer}
         showsVerticalScrollIndicator={false}>
+        {/* The route card overlaps the header's curve, and scrolls with the stops. */}
+        <RouteCard route={routeItem} stops={cardStops} style={s.headCard} />
+
+        {board >= 0 && (
+          <YourRide
+            board={stops[board]}
+            alight={alight >= 0 ? stops[alight] : null}
+            lang={i18n.language}
+            t={t}
+          />
+        )}
+
+        {isOffline && (
+          <View style={s.offlineBanner}>
+            <Ionicons name="cloud-offline-outline" size={16} color={C.offlineText} />
+            <Text style={s.offlineText}>{t('ROUTES_LIST_SCREEN.OFFLINE_MSG')}</Text>
+          </View>
+        )}
+
         {isLoading ? (
           <SkeletonList />
         ) : stops.length === 0 ? (
           renderEmpty()
         ) : (
           <>
-            <ListHeader />
-            {stops.map((item, index) => (
-              <View key={item?.id?.toString() || index.toString()}>
-                <TimelineStop item={item} index={index} total={stops.length} />
-                {index === midBannerIndex && hasBannerMiddle && (
-                  <View style={s.bannerWrap}>
-                    <Banner
-                      bannerImages={bannerObject.ROUTE_DETAIL_MIDDLE}
-                      width={bannerW}
-                    />
-                  </View>
-                )}
+            <View style={s.sectionHeader}>
+              <Text style={s.sectionTitle}>
+                {t('ROUTES_LIST_SCREEN.ALL_STOPS')} · {stops.length}
+              </Text>
+            </View>
+
+            <View style={s.timeline}>
+              {stops.map((item, index) => (
+                <View key={item?.id?.toString() || index.toString()}>
+                  <TimelineStop
+                    item={item}
+                    index={index}
+                    total={stops.length}
+                    board={board}
+                    alight={alight}
+                    timed={timed}
+                    timeCol={timeCol}
+                    lang={i18n.language}
+                    t={t}
+                  />
+                  {index === midBannerIndex && hasBannerMiddle && (
+                    <View style={s.bannerWrapInline}>
+                      <Banner bannerImages={bannerObject.ROUTE_DETAIL_MIDDLE} width={inlineBannerW} />
+                    </View>
+                  )}
+                </View>
+              ))}
+            </View>
+
+            {hasBannerFooter && (
+              <View style={s.bannerWrap}>
+                <Banner
+                  bannerImages={bannerObject.ROUTE_DETAIL_FOOTER}
+                  width={bannerW}
+                  minHeight={footerBannerHeight(bannerW)}
+                />
               </View>
-            ))}
-            <ListFooter />
+            )}
           </>
         )}
+        <View style={{height: insets.bottom + 24}} />
       </ScrollView>
       {offlineModal}
       <DataAccuracyNotice onReport={openReport} deferWhile={offlineGateUp} />
@@ -590,14 +575,10 @@ const s = StyleSheet.create(scaleFontSizes({
   },
 
   // List
-  list: {flex: 1},
-  emptyContainer: {flex: 1},
+  list: {flex: 1, marginTop: -24},
+  emptyContainer: {flexGrow: 1},
 
-  // RouteHeadCard wrapper — card self-aligns with alignSelf:center + bannerWidth
-  headCardWrap: {
-    marginTop: -16,
-    marginBottom: 0,
-  },
+  headCard: {marginTop: 8, marginHorizontal: 16},
 
   // Offline banner
   offlineBanner: {
@@ -605,7 +586,7 @@ const s = StyleSheet.create(scaleFontSizes({
     alignItems: 'center',
     gap: 8,
     marginHorizontal: 16,
-    marginTop: 10,
+    marginTop: 12,
     padding: 12,
     backgroundColor: C.offlineBg,
     borderRadius: 10,
@@ -622,15 +603,25 @@ const s = StyleSheet.create(scaleFontSizes({
   // Section header
   sectionHeader: {
     paddingHorizontal: 20,
-    paddingTop: 18,
-    paddingBottom: 10,
+    paddingTop: 22,
+    paddingBottom: 12,
   },
   sectionTitle: {
     fontSize: 12,
-    fontWeight: '700',
+    fontWeight: '800',
     color: C.textLight,
     textTransform: 'uppercase',
     letterSpacing: 0.8,
+  },
+
+  timeline: {
+    marginHorizontal: 12,
+    paddingTop: 16,
+    paddingBottom: 4,
+    borderRadius: 20,
+    backgroundColor: C.white,
+    borderWidth: 1,
+    borderColor: 'rgba(13,61,74,0.06)',
   },
 
   // Empty state
@@ -639,9 +630,9 @@ const s = StyleSheet.create(scaleFontSizes({
     alignItems: 'center',
     justifyContent: 'center',
     paddingVertical: 80,
+    gap: 8,
   },
-  emptyIcon: {fontSize: 44, marginBottom: 14},
-  emptyTitle: {fontSize: 17, fontWeight: '700', color: C.textDark, marginBottom: 6},
+  emptyTitle: {fontSize: 17, fontWeight: '700', color: C.textDark},
   emptySub: {fontSize: 14, color: C.textLight},
 
   // Banner — overflow:hidden clips the full-width carousel to the rounded container
@@ -649,6 +640,12 @@ const s = StyleSheet.create(scaleFontSizes({
     marginHorizontal: 16,
     marginTop: 24,
     borderRadius: 16,
+    overflow: 'hidden',
+  },
+  bannerWrapInline: {
+    marginHorizontal: 8,
+    marginBottom: 20,
+    borderRadius: 14,
     overflow: 'hidden',
   },
 }));

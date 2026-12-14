@@ -13,6 +13,7 @@ import {
   Image,
 } from 'react-native';
 import Ionicons from 'react-native-vector-icons/Ionicons';
+import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import TabNavigator from './TabNavigator';
 import MapScreen from '../Screens/MapScreen';
 import Emergency from '../Screens/Emergency';
@@ -92,6 +93,8 @@ const DrawerNavigator = () => {
     {type: 'image', source: require('../Assets/Images/DrawerIcons/home.webp'), label: t('DRAWER.HOME'), screen: STRING.SCREEN.DASHBOARD, navigate: true},
     // Saved AI trips were reachable only from the profile; this is where people look.
     {type: 'emoji', source: '🧭', label: t('DRAWER.MY_TRIPS'), screen: STRING.SCREEN.MY_TRIPS, navigate: true},
+    // The "Share your place" campaign; guests get a sign-in prompt there.
+    {type: 'emoji', source: '📍', label: t('DRAWER.SHARE_PLACE'), screen: STRING.SCREEN.SHARE_PLACE, navigate: true},
     {type: 'emoji', source: '🏡', label: t('DRAWER.MARKETPLACE'), screen: STRING.SCREEN.MARKETPLACE, navigate: true},
     {type: 'image', source: require('../Assets/Images/DrawerIcons/emergency.webp'), label: t('DRAWER.EMERGENCY'), screen: STRING.SCREEN.EMERGENCY, navigate: true},
     {type: 'image', source: require('../Assets/Images/DrawerIcons/contact_us.webp'), label: t('DRAWER.CONTACT_US'), screen: STRING.SCREEN.CONTACT_US, navigate: true},
@@ -103,12 +106,18 @@ const DrawerNavigator = () => {
 
   const CustomDrawerContent = ({navigation, state}) => {
     const activeScreen = state.routes[state.index]?.name;
+    // The footer, not the list, sits on the bottom edge, so it carries the
+    // bottom inset: the app draws under a 3-button navigation bar.
+    const insets = useSafeAreaInsets();
 
     return (
       <View style={styles.sidebar}>
-        {/* ── Scrollable area: header + menu ── */}
+        {/* ── Scrollable area: header + menu ──
+            Scrolls above the fixed footer: on a phone shorter than the
+            list (or with large text) the last items would otherwise be cut
+            off with no way to reach them. */}
         <DrawerContentScrollView
-          scrollEnabled={false}
+          showsVerticalScrollIndicator={false}
           contentContainerStyle={styles.scrollContent}>
           {/* Header */}
           <View style={styles.menuHeader}>
@@ -171,7 +180,7 @@ const DrawerNavigator = () => {
         </DrawerContentScrollView>
 
         {/* ── Footer ── */}
-        <View style={styles.footer}>
+        <View style={[styles.footer, {paddingBottom: 20 + insets.bottom}]}>
           <View style={styles.socialRow}>
             <TouchableOpacity
               onPress={() =>
@@ -239,6 +248,10 @@ const styles = StyleSheet.create({
   },
   scrollContent: {
     flexGrow: 1,
+    // DrawerContentScrollView pads its end by insets.bottom as if it reached
+    // the bottom edge. It stops at the footer, which carries the inset, so
+    // the end padding goes back to the plain 12 it uses everywhere else.
+    paddingBottom: 12,
   },
 
   // Header

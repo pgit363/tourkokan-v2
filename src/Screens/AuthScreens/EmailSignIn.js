@@ -1,4 +1,4 @@
-import React, {useEffect} from 'react';
+import React, {useCallback, useEffect} from 'react';
 import {useState} from 'react';
 import {
   Platform,
@@ -31,10 +31,12 @@ import GlobalText from '../../Components/Customs/Text';
 // import SQLite from 'react-native-sqlite-storage';
 import Popup from '../../Components/Common/Popup';
 import Feather from 'react-native-vector-icons/Feather';
-import {CommonActions} from '@react-navigation/native';
+import {CommonActions, useFocusEffect} from '@react-navigation/native';
 import {useTranslation} from 'react-i18next';
 import STRING from '../../Services/Constants/STRINGS';
 import {createLogger} from '../../Services/Logger';
+import {carryGuestTrip} from '../../Services/trip';
+import {returnTarget, withReturn} from '../../Services/tripAccount';
 
 const log = createLogger('EmailSignIn');
 
@@ -56,16 +58,23 @@ const EmailSignIn = ({navigation, route, ...props}) => {
   useEffect(() => {
     // openDB()
     // createUserTable();
-    const backHandler = BackHandler.addEventListener(
-      t('EVENT.HARDWARE_BACK_PRESS'),
-      () => navigateTo(navigation, t('SCREEN.EMAIL')),
-    );
     return () => {
-      backHandler.remove();
       setIsAlert(false);
       setAlertMessage('');
     };
   }, []);
+
+  // Only while focused, so it does not also run on the screens pushed on top
+  // of this one. Carries the trip's return target back to the email screen.
+  useFocusEffect(
+    useCallback(() => {
+      const backHandler = BackHandler.addEventListener(
+        t('EVENT.HARDWARE_BACK_PRESS'),
+        () => navigateTo(navigation, t('SCREEN.EMAIL'), withReturn(route)),
+      );
+      return () => backHandler.remove();
+    }, [navigation, route, t]),
+  );
 
   // const openDB = () => {
   //   const db = SQLite.openDatabase({
@@ -206,7 +215,7 @@ const EmailSignIn = ({navigation, route, ...props}) => {
   };
 
   const signUpScreen = () => {
-    navigateTo(navigation, t('SCREEN.SIGN_UP'));
+    navigateTo(navigation, t('SCREEN.SIGN_UP'), withReturn(route));
   };
 
   const validateEmail = email => {
@@ -243,13 +252,20 @@ const EmailSignIn = ({navigation, route, ...props}) => {
     // createUser()
     log.flow('login: calling v2/auth/login');
     comnPost('v2/auth/login', data)
-      .then(res => {
+      .then(async res => {
         log.flow('login: response success=', res?.data?.success);
         if (res?.data?.success) {
-          AsyncStorage.setItem(
+          // Read before it is overwritten: the trip a guest built belongs to
+          // this token. Claimed once the new token is stored, as the account
+          // just signed into; it never blocks the sign-in.
+          const guestToken = await AsyncStorage.getItem(
+            t('STORAGE.ACCESS_TOKEN'),
+          );
+          await AsyncStorage.setItem(
             t('STORAGE.ACCESS_TOKEN'),
             res?.data?.data?.access_token,
           );
+          await carryGuestTrip(guestToken, navigation);
           AsyncStorage.setItem(
             t('STORAGE.USER_ID'),
             JSON.stringify(res?.data?.data?.user.id),
@@ -261,11 +277,16 @@ const EmailSignIn = ({navigation, route, ...props}) => {
             t('STORAGE.IS_FIRST_TIME'),
             JSON.stringify(true),
           );
-          AsyncStorage.setItem('IS_GUEST', JSON.stringify(!!res?.data?.data?.isGuest));
+          // Awaited: the trip review reads it the moment it is shown again.
+          await AsyncStorage.setItem(
+            'IS_GUEST',
+            JSON.stringify(!!res?.data?.data?.isGuest),
+          );
           saveToStorage(STRING.STORAGE.MODE, JSON.stringify(true));
           props.setMode(true);
           log.flow('login: navigateTo HOME');
-          resetToHome(navigation, t('SCREEN.HOME'));
+          // Back to the trip when sign-in was started from it; Home otherwise.
+          resetToHome(navigation, t('SCREEN.HOME'), returnTarget(route));
           // navigation.dispatch(
           //   CommonActions.reset({
           //     index: 0,
@@ -294,7 +315,11 @@ const EmailSignIn = ({navigation, route, ...props}) => {
   };
 
   const selectPassword = () => {
-    navigateTo(navigation, t('SCREEN.PASSWORD_LOGIN'), {email});
+    navigateTo(
+      navigation,
+      t('SCREEN.PASSWORD_LOGIN'),
+      withReturn(route, {email}),
+    );
   };
 
   return (
@@ -350,7 +375,9 @@ const EmailSignIn = ({navigation, route, ...props}) => {
           );
         })}
         <TouchableOpacity
-          onPress={() => navigateTo(navigation, t('SCREEN.EMAIL'))}>
+          onPress={() =>
+            navigateTo(navigation, t('SCREEN.EMAIL'), withReturn(route))
+          }>
           <GlobalText
             text={t('BUTTON.LOGIN_WITH_OTP')}
             style={styles.loginSubText}

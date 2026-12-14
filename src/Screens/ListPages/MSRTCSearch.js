@@ -19,7 +19,7 @@ import Ionicons from 'react-native-vector-icons/Ionicons';
 import {useFocusEffect} from '@react-navigation/native';
 import {getFromStorage} from '../../Services/Api/CommonServices';
 import {setLoader, setMode, setSource, setDestination} from '../../Reducers/CommonActions';
-import {backPage, checkLogin, goBackHandler, navigateTo} from '../../Services/CommonMethods';
+import {backPage, checkLogin, useGoBackHandler, navigateTo} from '../../Services/CommonMethods';
 import Banner, {footerBannerHeight} from '../../Components/Customs/Banner';
 import {useRoutesOfflineGate} from '../../Components/Common/RoutesOfflineGate';
 import MSRTCSearchPanel from '../../Components/Common/MSRTCSearchPanel';
@@ -137,17 +137,16 @@ const MSRTCSearch = ({navigation, route, ...props}) => {
 
   // ── Init ─────────────────────────────────────────────────────────────────
 
+  useGoBackHandler(navigation);
+
   useEffect(() => {
     checkLogin(navigation);
-    const backHandler = goBackHandler(navigation);
 
     const init = async () => {
       await loadBanner();
       setIsLoading(false);
     };
     init();
-
-    return () => backHandler.remove();
   }, []);
 
   // Reload every time the tab/screen comes into focus (e.g. back from AllRoutesSearch)

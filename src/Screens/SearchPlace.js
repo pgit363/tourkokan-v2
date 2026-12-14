@@ -16,7 +16,7 @@ import {useTranslation} from 'react-i18next';
 import Ionicons from 'react-native-vector-icons/Ionicons';
 import {comnPost} from '../Services/Api/CommonServices';
 import {setDestination, setSource} from '../Reducers/CommonActions';
-import {checkLogin, goBackHandler} from '../Services/CommonMethods';
+import {checkLogin, useGoBackHandler} from '../Services/CommonMethods';
 import STRING from '../Services/Constants/STRINGS';
 import {useGuestGate, isGuestUser} from '../Components/Common/GuestGateModal';
 import {scaleFontSizes} from '../Services/responsive';
@@ -109,13 +109,13 @@ const SearchPlace = ({navigation, route, ...props}) => {
   const debounceRef = useRef(null);
   const inputRef = useRef(null);
 
+  useGoBackHandler(navigation);
+
   useEffect(() => {
-    const backHandler = goBackHandler(navigation);
     checkLogin(navigation);
     fetchPlaces('', 1, false);
     // Auto-focus search input
     setTimeout(() => inputRef.current?.focus(), 300);
-    return () => backHandler.remove();
   }, []);
 
   const fetchPlaces = (query, page, append) => {

@@ -46,7 +46,7 @@ const STEPS = ['Basic Info', 'Location', 'Photos', 'Details', 'Verify'];
 
 const SubmitPlaceScreen = ({navigation, route}) => {
   const insets = useSafeAreaInsets();
-  const {t} = useTranslation();
+  const {t, i18n} = useTranslation();
   const {show: showDialog, dialog} = useAppDialog();
   const editData = route?.params?.editSubmission ?? null;
 
@@ -136,16 +136,20 @@ const SubmitPlaceScreen = ({navigation, route}) => {
   );
   const [selectedParentId, setSelectedParentId] = useState(null);
   const [parentDropOpen, setParentDropOpen] = useState(false);
-  const [cities, setCities] = useState([]);
-  const [cityId, setCityId] = useState(editData?.parent_id ?? null);
+  // The town or village the business is in (sent as parent_id) — required.
+  // Some 770 towns, so they are searched by name rather than listed.
+  const [towns, setTowns] = useState(null); // null while loading
+  const [townId, setTownId] = useState(editData?.parent_id ?? null);
+  const [townQuery, setTownQuery] = useState('');
+  const [changingTown, setChangingTown] = useState(false);
 
   useEffect(() => {
     comnPost('v2/listcategories', {per_page: 100, include_empty: 1})
       .then(res => setCategories(res?.data?.data?.data || []))
       .catch(() => {});
-    comnPost('v2/sites', {apitype: 'list', category: 'City'})
-      .then(res => setCities(res?.data?.data?.data || []))
-      .catch(() => {});
+    comnPost('v2/towns', {})
+      .then(res => setTowns(res?.data?.data || []))
+      .catch(() => setTowns([]));
   }, []);
 
   const populateFromSite = site => {
@@ -158,7 +162,7 @@ const SubmitPlaceScreen = ({navigation, route}) => {
     setPinCode(site.pin_code ?? '');
     setPhone(site.phone ?? '');
     setWhatsapp(site.whatsapp ?? '');
-    setCityId(site.parent_id ?? null);
+    setTownId(site.parent_id ?? null);
     const subIds = (site.categories || [])
       .filter(c => c.parent_id != null)
       .map(c => c.id);
@@ -299,7 +303,9 @@ const SubmitPlaceScreen = ({navigation, route}) => {
     setPinCode('');
     setPhone('');
     setWhatsapp('');
-    setCityId(null);
+    setTownId(null);
+    setTownQuery('');
+    setChangingTown(false);
     setRegType(null);
     setRegNumber('');
     setRegDoc(null);
@@ -326,6 +332,10 @@ const SubmitPlaceScreen = ({navigation, route}) => {
       }
     }
     if (step === 1) {
+      if (!townId) {
+        showDialog({type: 'warning', title: t('SUBMIT_PLACE.REQUIRED'), message: t('SUBMIT_PLACE.TOWN_REQUIRED')});
+        return false;
+      }
       if (!latitude.trim() || !longitude.trim()) {
         showDialog({type: 'warning', title: 'Required', message: 'Latitude and longitude are required.'});
         return false;
@@ -352,6 +362,13 @@ const SubmitPlaceScreen = ({navigation, route}) => {
 
   const submit = async () => {
     if (!validateStep()) return;
+    // An edit can reach the last step of a business saved before a town was
+    // asked for; send the vendor back to pick one rather than let it fail.
+    if (!townId) {
+      setStep(1);
+      showDialog({type: 'warning', title: t('SUBMIT_PLACE.REQUIRED'), message: t('SUBMIT_PLACE.TOWN_REQUIRED')});
+      return;
+    }
     setSubmitting(true);
 
     const form = new FormData();
@@ -366,7 +383,7 @@ const SubmitPlaceScreen = ({navigation, route}) => {
     if (pinCode.trim()) form.append('pin_code', pinCode.trim());
     if (phone.trim()) form.append('phone', phone.trim());
     if (whatsapp.trim()) form.append('whatsapp', whatsapp.trim());
-    if (cityId) form.append('parent_id', String(cityId));
+    form.append('parent_id', String(townId));
     selectedCategories.forEach(id => form.append('categories[]', id));
 
     if (image) {
@@ -467,6 +484,87 @@ const SubmitPlaceScreen = ({navigation, route}) => {
       </TouchableOpacity>
     </View>
   );
+
+  const townName = town =>
+    i18n.language === 'mr' && town.mr_name ? town.mr_name : town.name;
+  const townArea = town =>
+    (i18n.language === 'mr' && town.mr_area ? town.mr_area : town.area) || '';
+
+  const renderTownPicker = () => {
+    const selected = towns?.find(x => x.id === townId) ?? null;
+    const q = townQuery.trim().toLowerCase();
+    // Names that start with what was typed first, then the rest that contain it.
+    const matches = !q || !towns
+      ? []
+      : [
+          ...towns.filter(x => [x.name, x.mr_name || ''].some(n => n.toLowerCase().startsWith(q))),
+          ...towns.filter(x =>
+            ![x.name, x.mr_name || ''].some(n => n.toLowerCase().startsWith(q)) &&
+            ([x.name, x.mr_name || ''].some(n => n.toLowerCase().includes(q)) ||
+              (x.area || '').toLowerCase().startsWith(q)),
+          ),
+        ].slice(0, 8);
+
+    return (
+      <View style={s.field}>
+        <Text style={s.label}>
+          {t('SUBMIT_PLACE.TOWN')}
+          <Text style={s.required}> *</Text>
+        </Text>
+        {selected && !changingTown ? (
+          <TouchableOpacity
+            style={[s.input, s.townPicked]}
+            onPress={() => setChangingTown(true)}
+            activeOpacity={0.8}
+            accessibilityRole="button"
+            accessibilityLabel={`${t('SUBMIT_PLACE.TOWN')}: ${townName(selected)}. ${t('SUBMIT_PLACE.TOWN_CHANGE')}`}>
+            <Ionicons name="location" size={16} color={C.oceanMid} />
+            <Text style={s.townPickedName} numberOfLines={1}>
+              {townName(selected)}
+              {townArea(selected) ? <Text style={s.townArea}>{`  ·  ${townArea(selected)}`}</Text> : null}
+            </Text>
+            <Text style={s.townChange}>{t('SUBMIT_PLACE.TOWN_CHANGE')}</Text>
+          </TouchableOpacity>
+        ) : (
+          <>
+            <TextInput
+              style={s.input}
+              value={townQuery}
+              onChangeText={setTownQuery}
+              placeholder={towns === null ? t('SUBMIT_PLACE.TOWN_LOADING') : t('SUBMIT_PLACE.TOWN_PLACEHOLDER')}
+              placeholderTextColor={C.textLight}
+              editable={towns !== null}
+              autoCorrect={false}
+              autoCapitalize="words"
+              autoFocus={changingTown}
+            />
+            {q !== '' && towns !== null && (
+              <View style={s.townList}>
+                {matches.map(town => (
+                  <TouchableOpacity
+                    key={town.id}
+                    style={s.townRow}
+                    onPress={() => {
+                      setTownId(town.id);
+                      setTownQuery('');
+                      setChangingTown(false);
+                    }}
+                    activeOpacity={0.7}>
+                    <Text style={s.townRowName} numberOfLines={1}>{townName(town)}</Text>
+                    {townArea(town) ? <Text style={s.townArea}>{townArea(town)}</Text> : null}
+                  </TouchableOpacity>
+                ))}
+                {matches.length === 0 && (
+                  <Text style={s.townNone}>{t('SUBMIT_PLACE.TOWN_NONE', {q: townQuery.trim()})}</Text>
+                )}
+              </View>
+            )}
+          </>
+        )}
+        <Text style={s.townHint}>{t('SUBMIT_PLACE.TOWN_HINT')}</Text>
+      </View>
+    );
+  };
 
   const renderStep = () => {
     switch (step) {
@@ -608,6 +706,8 @@ const SubmitPlaceScreen = ({navigation, route}) => {
         const hasCoords = !isNaN(lat) && !isNaN(lng);
         return (
           <>
+            {renderTownPicker()}
+
             {/* Interactive map */}
             <View style={s.mapWrap}>
               {hasCoords ? (
@@ -778,23 +878,6 @@ const SubmitPlaceScreen = ({navigation, route}) => {
                 keyboardType="numeric"
                 maxLength={6}
               />
-            </View>
-            <View style={s.field}>
-              <Text style={s.label}>{t('SUBMIT_PLACE.CITY')}</Text>
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{marginTop: 4}} keyboardShouldPersistTaps="handled">
-                {cities.map(c => {
-                  const on = cityId === c.id;
-                  return (
-                    <TouchableOpacity
-                      key={c.id}
-                      onPress={() => setCityId(c.id)}
-                      style={{paddingHorizontal: 14, paddingVertical: 9, borderRadius: 10, borderWidth: 1, marginRight: 8, borderColor: on ? C.oceanMid : 'rgba(0,0,0,0.1)', backgroundColor: on ? 'rgba(27,107,123,0.08)' : '#fff'}}>
-                      <Text style={{fontSize: 12.5, fontWeight: '700', color: on ? C.oceanMid : C.textMid}}>{c.name}</Text>
-                    </TouchableOpacity>
-                  );
-                })}
-                {cities.length === 0 && <Text style={{fontSize: 12, color: C.textLight}}>Loading cities…</Text>}
-              </ScrollView>
             </View>
             <View style={s.field}>
               <Text style={s.label}>{t('SUBMIT_PLACE.PHONE')}</Text>
@@ -1147,6 +1230,31 @@ const s = StyleSheet.create(scaleFontSizes({
     color: C.textDark,
   },
   textArea: {minHeight: 100},
+  townPicked: {flexDirection: 'row', alignItems: 'center', gap: 8},
+  townPickedName: {flex: 1, fontSize: 14, fontWeight: '600', color: C.textDark},
+  townChange: {fontSize: 13, fontWeight: '700', color: C.oceanMid},
+  townArea: {fontSize: 12, fontWeight: '400', color: C.textLight},
+  townList: {
+    marginTop: 6,
+    backgroundColor: C.white,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: 'rgba(0,0,0,0.08)',
+    overflow: 'hidden',
+  },
+  townRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: 'rgba(0,0,0,0.08)',
+  },
+  townRowName: {flex: 1, fontSize: 14, color: C.textDark},
+  townNone: {paddingHorizontal: 14, paddingVertical: 12, fontSize: 13, color: C.textLight},
+  townHint: {marginTop: 6, fontSize: 12, color: C.textLight},
 
   infoCard: {
     flexDirection: 'row',

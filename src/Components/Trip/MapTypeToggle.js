@@ -1,0 +1,115 @@
+/**
+ * Map / Satellite, for the trip maps.
+ *
+ * Satellite is the "hybrid" map type: the photo with road and place names
+ * over it, so a fort or a beach is recognisable and still named. Both kinds
+ * are drawn by the phone's map SDK at no cost per view; nothing is fetched
+ * from the server to switch.
+ *
+ * The choice is remembered on the phone and shared by the day map and the
+ * whole-trip map, so a traveller who prefers the photo is not switching it
+ * back on every day.
+ */
+import React, {useCallback, useEffect, useState} from 'react';
+import {StyleSheet, TouchableOpacity} from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import Ionicons from 'react-native-vector-icons/Ionicons';
+import {useTranslation} from 'react-i18next';
+import PropTypes from 'prop-types';
+import GlobalText from '../Customs/Text';
+import {C} from '../Marketplace/theme';
+
+const STORAGE_KEY = 'tripMapType';
+const SATELLITE = 'hybrid';
+const STANDARD = 'standard';
+
+// Read once per app run, so the second map opens in the right look at once.
+let remembered = null;
+
+/** `[mapType, toggle]` for <MapView mapType={mapType}>. */
+export const useMapType = () => {
+  const [mapType, setMapType] = useState(remembered ?? STANDARD);
+
+  useEffect(() => {
+    if (remembered !== null) {
+      return undefined;
+    }
+    let live = true;
+    AsyncStorage.getItem(STORAGE_KEY)
+      .then(value => {
+        remembered = value === SATELLITE ? SATELLITE : STANDARD;
+        if (live) {
+          setMapType(remembered);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, []);
+
+  const toggle = useCallback(() => {
+    setMapType(current => {
+      const next = current === SATELLITE ? STANDARD : SATELLITE;
+      remembered = next;
+      AsyncStorage.setItem(STORAGE_KEY, next).catch(() => {});
+      return next;
+    });
+  }, []);
+
+  return [mapType, toggle];
+};
+
+/** The button: names the look it switches to. */
+const MapTypeToggle = ({mapType, onToggle, style}) => {
+  const {t} = useTranslation();
+  const satellite = mapType === SATELLITE;
+  const label = t(satellite ? 'TRIP.MAP_VIEW_MAP' : 'TRIP.MAP_VIEW_SATELLITE');
+
+  return (
+    <TouchableOpacity
+      style={[s.btn, style]}
+      onPress={onToggle}
+      activeOpacity={0.8}
+      hitSlop={{top: 6, bottom: 6, left: 6, right: 6}}
+      accessibilityRole="button"
+      accessibilityLabel={label}>
+      <Ionicons
+        name={satellite ? 'map-outline' : 'earth'}
+        size={17}
+        color={C.oceanMid}
+      />
+      <GlobalText text={label} style={s.txt} numberOfLines={1} />
+    </TouchableOpacity>
+  );
+};
+
+MapTypeToggle.propTypes = {
+  mapType: PropTypes.string.isRequired,
+  onToggle: PropTypes.func.isRequired,
+  style: PropTypes.oneOfType([PropTypes.object, PropTypes.array]),
+};
+
+const s = StyleSheet.create({
+  btn: {
+    position: 'absolute',
+    top: 14,
+    right: 14,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 12,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: C.white,
+    // Shadow only: on Android a border on an elevated view draws a halo.
+    elevation: 3,
+    shadowColor: '#000',
+    shadowOpacity: 0.15,
+    shadowRadius: 4,
+    shadowOffset: {width: 0, height: 2},
+  },
+  txt: {fontSize: 13, fontWeight: '700', color: C.oceanMid},
+});
+
+export default MapTypeToggle;

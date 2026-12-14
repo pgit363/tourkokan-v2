@@ -11,7 +11,7 @@ import styles from './Styles';
 import {
   backPage,
   checkLogin,
-  goBackHandler,
+  useGoBackHandler,
 } from '../../Services/CommonMethods';
 import CityCard from '../../Components/Cards/CityCard';
 import GlobalText from '../../Components/Customs/Text';
@@ -29,15 +29,13 @@ const PlaceDetails = ({navigation, route, ...props}) => {
   const [error, setError] = useState(null); // State to store error message
   const [isLoading, setIsLoading] = useState(true);
 
+  useGoBackHandler(navigation);
+
   useEffect(() => {
     props.setLoader(true);
-    const backHandler = goBackHandler(navigation);
     checkLogin(navigation);
     props.setLoader(true);
     getDetails();
-    return () => {
-      backHandler.remove();
-    };
   }, []);
 
   const getDetails = () => {

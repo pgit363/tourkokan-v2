@@ -39,6 +39,10 @@ import GlobalText from '../Components/Customs/Text';
 import {C} from '../Components/Marketplace/theme';
 import AddToTripButton from '../Components/Trip/AddToTripButton';
 import PlaceMarker from '../Components/Trip/PlaceMarker';
+import PlacePickCard from '../Components/Trip/PlacePickCard';
+import {photoOf} from '../Components/Trip/TripStopCard';
+import CachedImage from '../Components/Customs/CachedImage';
+import CategoryArt from '../Components/Common/CategoryArt';
 import {StepFooter, StepHeader} from '../Components/Trip/StepChrome';
 import STRING from '../Services/Constants/STRINGS';
 import {navigateTo} from '../Services/CommonMethods';
@@ -65,9 +69,20 @@ const PickRow = ({place, navigation}) => {
 
   return (
     <View style={[s.row, inTrip && s.rowOn]}>
-      <View
-        style={[s.thumb, {backgroundColor: place.image ? C.oceanFoam : C.sandPale}]}
-      />
+      <View style={s.thumb}>
+        {photoOf(place) ? (
+          <CachedImage
+            source={{uri: photoOf(place)}}
+            style={StyleSheet.absoluteFill}
+            resizeMode="cover"
+          />
+        ) : (
+          <CategoryArt
+            categories={place.categories}
+            style={StyleSheet.absoluteFill}
+          />
+        )}
+      </View>
       <View style={s.rowBody}>
         <View style={s.rowTitle}>
           <GlobalText text={place.name} style={s.rowName} />
@@ -85,36 +100,6 @@ const PickRow = ({place, navigation}) => {
 PickRow.propTypes = {
   place: PropTypes.object.isRequired,
   navigation: PropTypes.object.isRequired,
-};
-
-/** The tapped marker's place, with the one action the map exists for. */
-const MarkerCard = ({place, navigation, onClose}) => {
-  const {t} = useTranslation();
-
-  if (!place) {
-    return null;
-  }
-
-  return (
-    <View style={s.card}>
-      <TouchableOpacity
-        style={s.cardClose}
-        onPress={onClose}
-        hitSlop={{top: 10, bottom: 10, left: 10, right: 10}}
-        accessibilityRole="button"
-        accessibilityLabel={t('TRIP.BACK')}>
-        <Ionicons name="close" size={16} color={C.textLight} />
-      </TouchableOpacity>
-      <GlobalText text={place.name} style={s.cardName} />
-      <AddToTripButton siteId={place.id} navigation={navigation} />
-    </View>
-  );
-};
-
-MarkerCard.propTypes = {
-  place: PropTypes.object,
-  navigation: PropTypes.object.isRequired,
-  onClose: PropTypes.func.isRequired,
 };
 
 // ── Screen ──────────────────────────────────────────────────────────────────
@@ -336,11 +321,15 @@ const TripPickScreen = ({navigation}) => {
               </TouchableOpacity>
             </>
           )}
-          <MarkerCard
-            place={selected}
-            navigation={navigation}
-            onClose={() => setSelected(null)}
-          />
+          {!!selected && (
+            <View style={s.card}>
+              <PlacePickCard
+                place={selected}
+                navigation={navigation}
+                onClose={() => setSelected(null)}
+              />
+            </View>
+          )}
         </View>
       ) : (
         <FlatList
@@ -444,7 +433,13 @@ const s = StyleSheet.create({
     backgroundColor: C.white,
   },
   rowOn: {borderColor: C.oceanMid, backgroundColor: 'rgba(27,107,123,0.05)'},
-  thumb: {width: 46, height: 46, borderRadius: 10},
+  thumb: {
+    width: 46,
+    height: 46,
+    borderRadius: 10,
+    overflow: 'hidden',
+    backgroundColor: C.sandPale,
+  },
   rowBody: {flex: 1, minWidth: 0},
   rowTitle: {flexDirection: 'row', alignItems: 'center', gap: 6},
   rowName: {fontSize: 15, fontWeight: '700', color: C.textDark},
@@ -516,8 +511,7 @@ const s = StyleSheet.create({
     left: 16,
     right: 16,
     bottom: 16,
-    padding: 14,
-    borderRadius: 16,
+    borderRadius: 18,
     backgroundColor: C.white,
     gap: 10,
     elevation: 4,
@@ -525,13 +519,6 @@ const s = StyleSheet.create({
     shadowOpacity: 0.12,
     shadowRadius: 10,
     shadowOffset: {width: 0, height: 3},
-  },
-  cardClose: {position: 'absolute', top: 10, right: 10, zIndex: 2},
-  cardName: {
-    fontSize: 15.5,
-    fontWeight: '800',
-    color: C.textDark,
-    paddingRight: 24,
   },
 });
 

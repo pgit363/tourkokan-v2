@@ -10,14 +10,19 @@
  * read alike. The difference is that every cart endpoint returns the whole
  * cart, so there is no per-item reconciliation here.
  */
-import {useCallback} from 'react';
+import {useCallback, useEffect, useMemo, useRef} from 'react';
 import {useDispatch, useSelector} from 'react-redux';
 import i18n from '../localization/i18n';
+import store from '../../Store';
 import {createLogger} from './Logger';
+import {mapStops} from './tripMap';
 import {
   addToCart,
   browsePlaces,
+  claimGuestTrip,
+  dayRoute,
   getCart,
+  navRoute,
   planFromCart,
   planTrip,
   quoteTrip,
@@ -26,8 +31,10 @@ import {
   reorderCart,
   tripQuestionSet,
   updateCart,
+  updatePlan,
 } from './Api/TripServices';
 import {
+  accountChanged,
   cartCleared,
   cartLoading,
   cartOpFailed,
@@ -38,10 +45,15 @@ import {
   generateFailed,
   generateStarted,
   generateSucceeded,
+  itineraryEdited,
+  addableReceived,
+  addableStarted,
   optionsReceived,
   optionsStarted,
   quoteReceived,
   quoteStarted,
+  roadReceived,
+  navRouteReceived,
   selectCart,
   selectCartPending,
   selectInCart,
@@ -59,12 +71,12 @@ export const useTripCart = () => {
   const dispatch = useDispatch();
   const cart = useSelector(selectCart);
 
-  /** Load the open cart, or a specific trip. */
-  const refresh = useCallback(
+  /** Load exactly this trip, or the open draft when `tripId` is undefined. */
+  const load = useCallback(
     async (tripId, navigation) => {
       dispatch(cartLoading(true));
       try {
-        const res = await getCart(tripId ?? cart.tripId, navigation);
+        const res = await getCart(tripId, navigation);
         if (ok(res)) {
           dispatch(cartReceived(res.data.data));
           return true;
@@ -76,7 +88,27 @@ export const useTripCart = () => {
       }
       return false;
     },
-    [dispatch, cart.tripId],
+    [dispatch],
+  );
+
+  /** Load the open cart, or a specific trip. */
+  const refresh = useCallback(
+    (tripId, navigation) => load(tripId ?? cart.tripId, navigation),
+    [load, cart.tripId],
+  );
+
+  /**
+   * Start the next trip. Once a trip is generated it is finished, but it was
+   * still the trip remembered here, so planning again reopened it with all
+   * its answers filled in. This forgets it and opens the traveller's draft;
+   * the server makes a new one when there is none.
+   */
+  const startNew = useCallback(
+    navigation => {
+      dispatch(cartCleared());
+      return load(undefined, navigation);
+    },
+    [dispatch, load],
   );
 
   /** Days, base town or title. Each returns the whole cart. */
@@ -128,7 +160,43 @@ export const useTripCart = () => {
 
   const clear = useCallback(() => dispatch(cartCleared()), [dispatch]);
 
-  return {cart, refresh, update, reorder, clear};
+  return {cart, refresh, startNew, update, reorder, clear};
+};
+
+/**
+ * After any sign-in: bring across the trip built while browsing as a guest.
+ *
+ * Every sign-in path calls this — Google, email code, password — with the
+ * token it read BEFORE storing the new one, and only AFTER the new one is
+ * stored, so the claim authenticates as the account just signed into while
+ * the old token travels as proof the cart was theirs. Only Google did this
+ * once, so a guest who signed in any other way lost every place they had
+ * picked. The server ignores a token that was not a guest's.
+ *
+ * Never throws and never blocks the sign-in: arriving with no trip is a
+ * disappointment, arriving nowhere is a broken app.
+ */
+export const carryGuestTrip = async (guestToken, navigation) => {
+  // Whether they still need an account is the server's to say again.
+  store.dispatch(accountChanged());
+
+  if (!guestToken) {
+    return;
+  }
+
+  try {
+    const res = await claimGuestTrip(guestToken, navigation);
+    const claimed = ok(res) ? res.data.data?.cart : null;
+
+    // The trip on screen, now theirs: take it as the server sends it, so
+    // the review screen shows the account's own numbers straight away. A
+    // different open trip of theirs is left for the cart to load.
+    if (claimed && claimed.trip_id === store.getState().trip.tripId) {
+      store.dispatch(cartReceived(claimed));
+    }
+  } catch (e) {
+    log.warn('could not carry the guest trip over', {message: e?.message});
+  }
 };
 
 /**
@@ -230,8 +298,15 @@ export const useTripPlanner = () => {
       dispatch(generateStarted());
 
       try {
+        // From the form, the draft its answers were saved on is named, so the
+        // server plans that draft rather than making a second trip and leaving
+        // the draft holding every answer (the next trip opened with them all
+        // filled in). The server ignores an id that is not the caller's draft.
         const res = filters
-          ? await planTrip(filters, navigation)
+          ? await planTrip(
+              tripId ? {...filters, trip_id: tripId} : filters,
+              navigation,
+            )
           : await planFromCart(target, navigation);
 
         if (ok(res)) {
@@ -276,7 +351,6 @@ export const useTripPlanner = () => {
         dispatch(generateFailed({reason: 'network'}));
       }
 
-
       return false;
     },
     [dispatch, generating, tripId],
@@ -296,6 +370,232 @@ export const useTripPlanner = () => {
     picked: places,
     generate,
   };
+};
+
+/**
+ * Saving the traveller's own changes to a generated plan.
+ *
+ * The draft is the screen's while it is being edited — it is the traveller's
+ * unsaved work, not server data. What the server sends back is: it goes into
+ * the store, and the screen draws the plan from there (or from its params,
+ * for a trip reopened from My Trips, which the caller updates).
+ *
+ * Resolves `{ok: true, data}` with `{trip_id, itinerary, credits}`, or
+ * `{ok: false, reason}` with the server's reason code, `network` or `timeout`.
+ */
+export const useTripEditor = () => {
+  const dispatch = useDispatch();
+
+  const save = useCallback(
+    async (tripId, days, navigation) => {
+      try {
+        const res = await updatePlan(tripId, days, navigation);
+        if (ok(res)) {
+          dispatch(itineraryEdited(res.data.data));
+          return {ok: true, data: res.data.data};
+        }
+        if (res?.timedOut) {
+          return {ok: false, reason: 'timeout'};
+        }
+        return {ok: false, reason: res?.data?.data?.reason || 'save_failed'};
+      } catch (e) {
+        log.error('saving plan edits failed', {tripId, message: e?.message});
+        return {ok: false, reason: 'network'};
+      }
+    },
+    [dispatch],
+  );
+
+  return {save};
+};
+
+/** Numbers each search for places to add, so only the newest answer is kept. */
+let addableSeq = 0;
+
+/**
+ * Places that can be added to a generated trip: those around the trip's own
+ * towns, as the planner would offer them, narrowed by name as the traveller
+ * types. The server finds the towns from the trip id.
+ */
+export const useTripAddable = () => {
+  const dispatch = useDispatch();
+  const {addable, addableLoading, addableFailed} = useSelector(selectCart);
+
+  const search = useCallback(
+    async (tripId, text, navigation) => {
+      const seq = ++addableSeq;
+      dispatch(addableStarted());
+      try {
+        const term = (text || '').trim();
+        const res = await browsePlaces(
+          term ? {trip_id: tripId, search: term} : {trip_id: tripId},
+          navigation,
+        );
+        if (seq !== addableSeq) {
+          return;
+        }
+        dispatch(addableReceived(ok(res) ? res.data.data : null));
+      } catch (e) {
+        if (seq !== addableSeq) {
+          return;
+        }
+        log.error('places to add failed', {tripId, message: e?.message});
+        dispatch(addableReceived(null));
+      }
+    },
+    [dispatch],
+  );
+
+  return {
+    places: addable,
+    loading: addableLoading,
+    failed: addableFailed,
+    search,
+  };
+};
+
+/**
+ * A day of a saved plan along the roads, for the trip map.
+ *
+ * `road` is undefined until the server answers, then the route or null —
+ * null meaning straight lines, which is a full answer and not an error: the
+ * server has no routing key, or Google did not reply. A route already stored
+ * on the plan (`stored`, from the itinerary's day) is used as it is.
+ *
+ * A failed request is kept as null too, so a map with no signal still draws
+ * its lines instead of waiting.
+ */
+export const useDayRoad = (tripId, dayNumber, stored, navigation) => {
+  const dispatch = useDispatch();
+  const key = `${tripId}:${dayNumber}`;
+  const asked = useSelector(state => state.trip.roads[key]);
+  const known = stored ?? asked;
+
+  const fetchRoad = useCallback(async () => {
+    if (tripId == null || dayNumber == null) {
+      return;
+    }
+    let road = null;
+    try {
+      const res = await dayRoute(tripId, dayNumber, navigation);
+      road = ok(res) ? res.data.data?.road ?? null : null;
+    } catch (e) {
+      log.warn('day route failed', {tripId, dayNumber, message: e?.message});
+    }
+    dispatch(roadReceived({tripId, day: dayNumber, road}));
+  }, [dispatch, tripId, dayNumber, navigation]);
+
+  return {road: known, asked: known !== undefined, fetchRoad};
+};
+
+/**
+ * Every day's road at once, for the whole-trip map: `{roads, loading}`, with
+ * `roads` keyed by day number — the road the plan stores, else what this
+ * session was told, else undefined while it is still to be asked.
+ *
+ * While `enabled`, the days not yet asked are asked one after another (the
+ * next once the last has answered), so a week's trip does not send seven
+ * requests at once. Each answer lands where useDayRoad looks too, so opening
+ * a day afterwards asks nothing.
+ */
+export const useTripRoads = (tripId, days, navigation, enabled) => {
+  const dispatch = useDispatch();
+  const asked = useSelector(state => state.trip.roads);
+  // Only while a request is out: a day whose road is cleared later (a save
+  // that changes it) is asked again.
+  const inFlight = useRef(new Set());
+
+  const roads = useMemo(() => {
+    const out = {};
+    (days || []).forEach(d => {
+      out[d.day] = d.road ?? asked[`${tripId}:${d.day}`];
+    });
+    return out;
+  }, [days, asked, tripId]);
+
+  // A day needs asking when it has a line to draw and no answer yet.
+  const next = useMemo(() => {
+    if (!enabled || tripId == null) {
+      return null;
+    }
+    const waiting = (days || []).find(
+      d => roads[d.day] === undefined && mapStops(d).points.length >= 2,
+    );
+    return waiting ? waiting.day : null;
+  }, [enabled, tripId, days, roads]);
+
+  useEffect(() => {
+    const key = `${tripId}:${next}`;
+    if (next == null || inFlight.current.has(key)) {
+      return;
+    }
+    inFlight.current.add(key);
+    (async () => {
+      let road = null;
+      try {
+        const res = await dayRoute(tripId, next, navigation);
+        road = ok(res) ? res.data.data?.road ?? null : null;
+      } catch (e) {
+        log.warn('day route failed', {
+          tripId,
+          dayNumber: next,
+          message: e?.message,
+        });
+      } finally {
+        inFlight.current.delete(key);
+      }
+      dispatch(roadReceived({tripId, day: next, road}));
+    })();
+  }, [next, tripId, navigation, dispatch]);
+
+  return {roads, loading: next != null};
+};
+
+/**
+ * The road from where the traveller is to the stop they are heading for.
+ *
+ * `fetchNavRoute` records what it asked (stop, position, time) before the
+ * answer comes, so the screen does not ask again while it waits; a failed
+ * request leaves a straight line rather than an error — the map still
+ * works, and Google Maps is a tap away.
+ */
+export const useNavRoute = (tripId, navigation) => {
+  const dispatch = useDispatch();
+  const nav = useSelector(state => state.trip.nav);
+
+  const fetchNavRoute = useCallback(
+    async (targetKey, siteId, pos) => {
+      const asked = {targetKey, origin: pos, at: Date.now(), road: null};
+      dispatch(navRouteReceived(asked));
+      if (tripId == null || !(Number(siteId) > 0)) {
+        return;
+      }
+      try {
+        const res = await navRoute(
+          tripId,
+          siteId,
+          pos.latitude,
+          pos.longitude,
+          navigation,
+        );
+        if (ok(res)) {
+          dispatch(
+            navRouteReceived({...asked, road: res.data.data?.road ?? null}),
+          );
+        }
+      } catch (e) {
+        log.warn('nav route failed', {tripId, siteId, message: e?.message});
+      }
+    },
+    [dispatch, tripId, navigation],
+  );
+
+  const endNav = useCallback(
+    () => dispatch(navRouteReceived(null)),
+    [dispatch],
+  );
+
+  return {nav, fetchNavRoute, endNav};
 };
 
 /**

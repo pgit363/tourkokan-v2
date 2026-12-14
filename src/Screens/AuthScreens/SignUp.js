@@ -1,4 +1,5 @@
-import React, {useEffect, useRef, useState} from 'react';
+import React, {useCallback, useEffect, useRef, useState} from 'react';
+import {useFocusEffect} from '@react-navigation/native';
 import {
   View,
   TouchableOpacity,
@@ -22,6 +23,7 @@ import Loader from '../../Components/Customs/Loader';
 import {connect} from 'react-redux';
 import {setLoader, saveAccess_token} from '../../Reducers/CommonActions';
 import {navigateTo, showAlert} from '../../Services/CommonMethods';
+import {withReturn} from '../../Services/tripAccount';
 import {GoogleSignin} from '@react-native-google-signin/google-signin';
 import {launchImageLibrary} from 'react-native-image-picker';
 import GlobalText from '../../Components/Customs/Text';
@@ -40,7 +42,7 @@ import {createLogger} from '../../Services/Logger';
 
 const log = createLogger('SignUp');
 
-const SignUp = ({navigation, ...props}) => {
+const SignUp = ({navigation, route, ...props}) => {
   const opacity = useRef(new Animated.Value(0)).current;
   const {t, i18n} = useTranslation();
 
@@ -162,15 +164,8 @@ const SignUp = ({navigation, ...props}) => {
     // Call the async function
     checkLocationAndSetupListeners();
 
-    // Set up event listeners for hardware back button and keyboard visibility
-    const backHandler = BackHandler.addEventListener(
-      'hardwareBackPress',
-      () => {
-        navigateTo(navigation, t('SCREEN.EMAIL'));
-        return true; // Return true to prevent default behavior
-      },
-    );
-
+    // Keyboard visibility. The hardware back button is handled below, only
+    // while this screen is focused.
     const keyboardDidShowListener = Keyboard.addListener(
       'keyboardDidShow',
       () => {
@@ -187,11 +182,26 @@ const SignUp = ({navigation, ...props}) => {
 
     // Cleanup function to remove listeners when the component unmounts
     return () => {
-      backHandler.remove();
       keyboardDidShowListener.remove();
       keyboardDidHideListener.remove();
     };
   }, [navigation, t]);
+
+  // Only while focused: registered for the life of the screen, it also ran
+  // on the code screen pushed on top of this one. Carries the trip's return
+  // target back to the email screen.
+  useFocusEffect(
+    useCallback(() => {
+      const backHandler = BackHandler.addEventListener(
+        'hardwareBackPress',
+        () => {
+          navigateTo(navigation, t('SCREEN.EMAIL'), withReturn(route));
+          return true; // Return true to prevent default behavior
+        },
+      );
+      return () => backHandler.remove();
+    }, [navigation, route, t]),
+  );
 
   useEffect(() => {
     const animateRipple = () => {
@@ -392,7 +402,7 @@ const SignUp = ({navigation, ...props}) => {
   };
 
   const signInScreen = () => {
-    navigateTo(navigation, t('SCREEN.EMAIL'));
+    navigateTo(navigation, t('SCREEN.EMAIL'), withReturn(route));
   };
 
   const closePopup = () => {
@@ -410,9 +420,11 @@ const SignUp = ({navigation, ...props}) => {
         .then(res => {
           if (res.data?.success) {
             props.setLoader(false);
-            navigateTo(navigation, t('SCREEN.VERIFY_OTP'), {
-              email,
-            });
+            navigateTo(
+              navigation,
+              t('SCREEN.VERIFY_OTP'),
+              withReturn(route, {email}),
+            );
           }
         })
         .catch(err => {});

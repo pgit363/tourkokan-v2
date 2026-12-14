@@ -1,11 +1,10 @@
-import React, {useEffect, useRef, useState} from 'react';
+import React, {useCallback, useEffect, useRef, useState} from 'react';
 import {
   ActivityIndicator,
   Animated,
   Easing,
   FlatList,
   Image,
-  Platform,
   StyleSheet,
   Text,
   TouchableOpacity,
@@ -18,49 +17,13 @@ import LinearGradient from 'react-native-linear-gradient';
 import Ionicons from 'react-native-vector-icons/Ionicons';
 import {useTranslation} from 'react-i18next';
 import {comnPost, getFromStorage, saveToStorage} from '../../Services/Api/CommonServices';
-import {backPage, checkLogin, formatClock, goBackHandler, navigateTo} from '../../Services/CommonMethods';
+import {backPage, checkLogin, useGoBackHandler, navigateTo} from '../../Services/CommonMethods';
 import {useConnectivityGate} from '../../Components/Common/useConnectivityGate';
+import RouteCard, {BUS_IMAGES} from '../../Components/Common/RouteCard';
 import {createLogger} from '../../Services/Logger';
 import {scaleFontSizes} from '../../Services/responsive';
 
 const log = createLogger('BusRouteList');
-
-const BUS_IMAGES = {
-  shivshahi: require('../../Assets/Images/Buses/Shivshahi.png'),
-  hirkaniSemi: require('../../Assets/Images/Buses/Hirkani Semi Luxury.png'),
-  hirkani: require('../../Assets/Images/Buses/Hirkani.png'),
-  volvo: require('../../Assets/Images/Buses/Volvo Ac.png'),
-  shivnery: require('../../Assets/Images/Buses/AC-Shivnery.png'),
-  ashwamedh: require('../../Assets/Images/Buses/AC-Ashwamedh.png'),
-  sheetal: require('../../Assets/Images/Buses/AC-Sheetal.png'),
-  nightExpress: require('../../Assets/Images/Buses/Night Express.png'),
-  dayOrdinary: require('../../Assets/Images/Buses/Day Ordinary.png'),
-  default: require('../../Assets/Images/Buses/OrdinaryExpress.png'),
-};
-
-const getBusImage = (typeName = '') => {
-  const n = typeName.toLowerCase();
-  if (n.includes('shivshahi')) return BUS_IMAGES.shivshahi;
-  if (n.includes('semi luxury') || n.includes('hirkani semi')) return BUS_IMAGES.hirkaniSemi;
-  if (n.includes('hirkani')) return BUS_IMAGES.hirkani;
-  if (n.includes('volvo')) return BUS_IMAGES.volvo;
-  if (n.includes('shivnery')) return BUS_IMAGES.shivnery;
-  if (n.includes('ashwamedh')) return BUS_IMAGES.ashwamedh;
-  if (n.includes('sheetal')) return BUS_IMAGES.sheetal;
-  if (n.includes('night')) return BUS_IMAGES.nightExpress;
-  if (n.includes('day ordinary') || (n.includes('day') && n.includes('ordinary')))
-    return BUS_IMAGES.dayOrdinary;
-  return BUS_IMAGES.default;
-};
-
-const getBadgeColor = (metaData = '') => {
-  try {
-    const parsed = JSON.parse(metaData);
-    return parsed?.[0]?.color_code || '#1B6B7B';
-  } catch {
-    return '#1B6B7B';
-  }
-};
 
 // Dash geometry for the vertical road centre-line (one repeating cycle = DASH+GAP).
 const DASH_H = 26;
@@ -210,13 +173,13 @@ const BusRouteList = ({navigation}) => {
   const isMounted = useRef(true);
   const autoLoadedRef = useRef(false);
 
+  useGoBackHandler(navigation);
+
   useEffect(() => {
-    const backHandler = goBackHandler(navigation);
     checkLogin(navigation);
     init();
     return () => {
       isMounted.current = false;
-      backHandler.remove();
     };
   }, []);
 
@@ -314,53 +277,16 @@ const BusRouteList = ({navigation}) => {
     }
   };
 
-  const openRoute = item => {
-    navigateTo(navigation, t('SCREEN.ROUTES_LIST'), {item});
-  };
+  const openRoute = useCallback(
+    item => navigateTo(navigation, t('SCREEN.ROUTES_LIST'), {item}),
+    [navigation, t],
+  );
 
-  const renderItem = ({item}) => {
-    const busImage = getBusImage(item?.bus_type?.type || '');
-    const badgeColor = getBadgeColor(item?.bus_type?.meta_data || '');
-    const routeName = `${item?.source_place?.name || ''} → ${item?.destination_place?.name || ''}`;
-    const stopsCount = item?.route_stops_count ?? item?.route_stops?.length ?? 0;
-    const distance = item?.distance != null ? `${parseFloat(item.distance).toFixed(1)} km` : '—';
-    const departure = formatClock(item?.start_time, t) || '—';
-    const busType = item?.bus_type?.type || '';
-
-    return (
-      <TouchableOpacity style={s.card} onPress={() => openRoute(item)} activeOpacity={0.75}>
-        <View style={[s.cardTypeBar, {backgroundColor: badgeColor}]}>
-          <Text style={s.cardTypeBarText}>{busType}</Text>
-        </View>
-        <View style={s.cardBody}>
-          <View style={s.cardHeader}>
-            <View style={s.busIconWrap}>
-              <View style={s.busIconBg} />
-              <Image source={busImage} style={s.busIcon} resizeMode="contain" />
-            </View>
-            <Text style={s.cardRouteName} numberOfLines={2}>{routeName}</Text>
-          </View>
-          <View style={s.cardDivider} />
-          <View style={s.statsRow}>
-            <View style={s.statItem}>
-              <Text style={s.statValue}>{distance}</Text>
-              <Text style={s.statLabel}>{t('ALL_ROUTES_SCREEN.DISTANCE')}</Text>
-            </View>
-            <View style={s.statDivider} />
-            <View style={s.statItem}>
-              <Text style={s.statValue}>{stopsCount}</Text>
-              <Text style={s.statLabel}>{t('ALL_ROUTES_SCREEN.STOPS')}</Text>
-            </View>
-            <View style={s.statDivider} />
-            <View style={s.statItem}>
-              <Text style={s.statValue}>{departure}</Text>
-              <Text style={s.statLabel}>{t('ALL_ROUTES_SCREEN.DEPARTURE')}</Text>
-            </View>
-          </View>
-        </View>
-      </TouchableOpacity>
-    );
-  };
+  // The same card as the route's own page and the bus search (RouteCard).
+  const renderItem = useCallback(
+    ({item}) => <RouteCard route={item} onPress={openRoute} style={s.card} />,
+    [openRoute],
+  );
 
   if (isLoading) {
     return (
@@ -547,79 +473,7 @@ const s = StyleSheet.create(scaleFontSizes({
   csDotPulse: {width: 5, height: 5, borderRadius: 3, backgroundColor: '#1B6B7B'},
   csSub: {fontSize: 13.5, color: '#78716C', textAlign: 'center', lineHeight: 20, paddingHorizontal: 16},
 
-  card: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 18,
-    marginBottom: 12,
-    overflow: 'hidden',
-    borderWidth: 1.5,
-    borderColor: 'rgba(0,0,0,0.10)',
-    ...Platform.select({
-      ios: {
-        shadowColor: '#0D3D4A',
-        shadowOffset: {width: 0, height: 4},
-        shadowOpacity: 0.1,
-        shadowRadius: 14,
-      },
-    }),
-  },
-  // Rounded to the border's inner edge (card radius 18 − border 1.5). With
-  // square corners the band met the card's curve short, leaving a white
-  // sliver between it and the grey border — a second edge at each corner.
-  cardTypeBar: {
-    paddingHorizontal: 16,
-    paddingVertical: 6,
-    borderTopLeftRadius: 16.5,
-    borderTopRightRadius: 16.5,
-  },
-  cardTypeBarText: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: '#FFFFFF',
-    textTransform: 'uppercase',
-    letterSpacing: 0.6,
-  },
-  cardBody: {padding: 12},
-  cardHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    marginBottom: 8,
-  },
-  busIconWrap: {
-    width: 80,
-    height: 80,
-    alignItems: 'center',
-    justifyContent: 'center',
-    flexShrink: 0,
-  },
-  busIconBg: {
-    position: 'absolute',
-    width: 63,
-    height: 63,
-    borderRadius: 16,
-    backgroundColor: 'rgba(27,107,123,0.10)',
-  },
-  busIcon: {width: 82, height: 82},
-  cardRouteName: {
-    flex: 1,
-    fontSize: 17,
-    fontWeight: '600',
-    color: '#1C1917',
-    lineHeight: 23,
-  },
-  cardDivider: {height: 1, backgroundColor: 'rgba(0,0,0,0.05)', marginBottom: 8},
-
-  statsRow: {flexDirection: 'row', alignItems: 'center'},
-  statItem: {flex: 1, alignItems: 'center'},
-  statDivider: {width: 1, height: 28, backgroundColor: 'rgba(0,0,0,0.07)'},
-  statValue: {fontSize: 14, fontWeight: '600', color: '#1B6B7B', marginBottom: 2},
-  statLabel: {
-    fontSize: 10,
-    color: '#78716C',
-    textTransform: 'uppercase',
-    letterSpacing: 0.3,
-  },
+  card: {marginBottom: 12},
 
   footer: {paddingVertical: 16, alignItems: 'center'},
 }));

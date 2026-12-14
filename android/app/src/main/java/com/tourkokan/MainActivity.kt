@@ -11,7 +11,12 @@ class MainActivity : ReactActivity() {
 
   override fun onCreate(savedInstanceState: Bundle?) {
     SplashScreen.show(this)
-    super.onCreate(savedInstanceState)
+    // null, not savedInstanceState: react-native-screens cannot restore its
+    // fragments, and throws if asked to ("Screen fragments should never be
+    // restored"). So returning to the app after Android had killed it in the
+    // background crashed it. React Navigation rebuilds the screens itself.
+    // https://github.com/software-mansion/react-native-screens#android
+    super.onCreate(null)
   }
 
   override fun getMainComponentName(): String = "tourkokan"

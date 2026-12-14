@@ -57,6 +57,12 @@ const initialState = {
   unavailable: 0,
   /** Free plans left, as the server last reported them. */
   credits: null,
+  /**
+   * True when the server will refuse this traveller a plan until they sign
+   * in (a guest, or an unverified account); null when it has not said — an
+   * older backend — and the screens fall back to the app's own guest flag.
+   */
+  needsAccount: null,
 
   // ── The plan form ─────────────────────────────────────────────────────────
   /**
@@ -69,6 +75,29 @@ const initialState = {
   /** The last answer to "what would this filter set give me". Free to ask. */
   quote: null,
   quoting: false,
+
+  // ── Adding to a plan already made ─────────────────────────────────────────
+  /**
+   * Places near a generated trip's towns, for its edit mode. Apart from
+   * `browse` on purpose: that is step 2's list for the trip being built, and
+   * searching here must not change what step 2 shows.
+   */
+  addable: [],
+  addableLoading: false,
+  addableFailed: false,
+
+  // ── The trip map ──────────────────────────────────────────────────────────
+  /**
+   * Road routes by `${tripId}:${day}`. A value of null means the server had
+   * none to give (no routing key, or Google did not answer), and the map
+   * draws straight lines; an absent key means not asked yet.
+   */
+  roads: {},
+  /**
+   * In-app navigation: the road last asked for to the next stop —
+   * {targetKey, origin, at, road}; `road` null means a straight line.
+   */
+  nav: null,
 };
 
 const trip = createSlice({
@@ -110,6 +139,10 @@ const trip = createSlice({
       if (d.credits != null) {
         state.credits = d.credits;
       }
+      // Guarded the same way: absent means an older backend, not "no".
+      if (typeof d.needs_account === 'boolean') {
+        state.needsAccount = d.needs_account;
+      }
       // Places the traveller ticked that can no longer be planned around.
       // Almost always 0; when it is not, a row has left the list and the
       // screens say why instead of letting it vanish.
@@ -132,6 +165,17 @@ const trip = createSlice({
       return {...initialState};
     },
 
+    /**
+     * Someone signed in. Whether they still need an account is no longer
+     * known; the next cart or question-set response says, and until then
+     * the screens use the guest flag the sign-in has just written. Without
+     * this the review screen went on asking a signed-in traveller to sign in
+     * until its refresh came back.
+     */
+    accountChanged(state) {
+      state.needsAccount = null;
+    },
+
     generateStarted(state) {
       state.generating = true;
       state.error = null;
@@ -146,6 +190,23 @@ const trip = createSlice({
       // The cart has become a trip; the cart screen should reflect that
       // rather than still offering to plan it.
       state.status = 'generated';
+    },
+
+    /**
+     * The traveller saved their own changes to a plan. Replaces the plan in
+     * state only when it is the same trip: a plan reopened from My Trips is
+     * carried in the screen's params, and must not overwrite another trip's.
+     */
+    itineraryEdited(state, action) {
+      const d = action.payload || {};
+      if (d.trip_id != null && d.trip_id === state.itineraryTripId) {
+        state.itinerary = d.itinerary ?? state.itinerary;
+      }
+      if (d.trip_id != null) {
+        Object.keys(state.roads)
+          .filter(k => k.startsWith(`${d.trip_id}:`))
+          .forEach(k => delete state.roads[k]);
+      }
     },
 
     /**
@@ -192,6 +253,35 @@ const trip = createSlice({
       state.optionsLoading = false;
       state.options = action.payload ?? null;
       state.credits = action.payload?.credits ?? state.credits;
+      if (typeof action.payload?.needs_account === 'boolean') {
+        state.needsAccount = action.payload.needs_account;
+      }
+    },
+
+    addableStarted(state) {
+      state.addableLoading = true;
+      state.addableFailed = false;
+    },
+
+    /** Null when the search failed: the sheet says so, rather than "none". */
+    addableReceived(state, action) {
+      state.addableLoading = false;
+      state.addableFailed = action.payload == null;
+      state.addable = Array.isArray(action.payload?.places) ? action.payload.places : [];
+    },
+
+    /**
+     * A day's road route from the server, or null for straight lines. Any
+     * saved edit to the plan clears them, as the stops they ran through may
+     * have moved.
+     */
+    roadReceived(state, action) {
+      const {tripId, day, road} = action.payload || {};
+      state.roads[`${tripId}:${day}`] = road ?? null;
+    },
+
+    navRouteReceived(state, action) {
+      state.nav = action.payload ?? null;
     },
 
     quoteStarted(state) {
@@ -218,15 +308,21 @@ export const {
   cartReceived,
   cartOpFailed,
   cartCleared,
+  accountChanged,
   generateStarted,
   generateSucceeded,
   generateFailed,
+  itineraryEdited,
   browseStarted,
   browseReceived,
   optionsStarted,
   optionsReceived,
   quoteStarted,
   quoteReceived,
+  addableStarted,
+  addableReceived,
+  roadReceived,
+  navRouteReceived,
 } = trip.actions;
 
 // ── Selectors ───────────────────────────────────────────────────────────────

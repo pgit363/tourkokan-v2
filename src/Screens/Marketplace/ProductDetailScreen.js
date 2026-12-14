@@ -25,7 +25,8 @@ import LinearGradient from 'react-native-linear-gradient';
 import CachedImage from '../../Components/Customs/CachedImage';
 import ReviewsSection from '../../Components/Marketplace/ReviewsSection';
 import {C} from '../../Components/Marketplace/theme';
-import {productTheme, tint, bookingMeta} from '../../Services/categoryTheme';
+import {productTheme, tint, bookingMeta, isTourCategory} from '../../Services/categoryTheme';
+import TourDetails from '../../Components/Marketplace/TourDetails';
 import {useFavourite, FAV} from '../../Services/favourites';
 import {useDetailMetrics} from '../../Components/Detail/useDetailMetrics';
 import {
@@ -52,10 +53,12 @@ import {backPage, navigateTo} from '../../Services/CommonMethods';
 const money = n => (n == null ? '' : '₹' + Number(n).toLocaleString('en-IN'));
 
 /** Turn a schema field + value into a display row. */
-const fmtAttr = (schema, key, value, t) => {
+const fmtAttr = (schema, key, value, t, lang) => {
   const def = schema?.[key] || {};
   const label =
-    def.label || key.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+    (lang === 'mr' && def.mr_label) ||
+    def.label ||
+    key.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
   let val = value;
   // The public productDetail response omits attribute_schema, so fall back to
   // the value's own shape — otherwise a boolean renders as the literal "true".
@@ -144,11 +147,12 @@ const ProductDetailScreen = ({navigation, route}) => {
   const cat = product.product_category || {};
   // Product theme by booking_type (stay/experience/produce/menu) — kept separate
   // from site category themes.
-  const pt = productTheme(cat.booking_type);
+  const pt = productTheme(cat.booking_type, cat.code);
+  const isTour = isTourCategory(cat.code);
   // booking_type also decides the presentation: the pill, which attributes get
   // promoted into the booking box, and the CTA wording. v1 stays enquiry-only
   // (docs/app-api-integration.md) — nothing here starts a booking flow.
-  const bm = bookingMeta(cat.booking_type);
+  const bm = bookingMeta(cat.booking_type, cat.code);
   const catName = localised(cat, 'name', lang);
   const schema = cat.attribute_schema || {};
   const attrs = product.attributes || {};
@@ -163,19 +167,31 @@ const ProductDetailScreen = ({navigation, route}) => {
   }
   bm.boxKeys.forEach(key => {
     if (attrs[key] == null || attrs[key] === '') return;
-    const r = fmtAttr(schema, key, attrs[key], t);
+    const r = fmtAttr(schema, key, attrs[key], t, lang);
     bookingItems.push({k: r.label, v: r.value});
   });
   const bookingBox = bookingItems.slice(0, 3);
   const promoted = new Set(bm.boxKeys);
 
-  // Everything else becomes the attributes grid (from the category schema).
-  const attrRows = Object.keys(attrs)
+  // Everything else becomes the attributes grid — in the schema's order (the
+  // server returns the schema ordered; the product's own keys come back sorted
+  // by MySQL), then any key the schema no longer lists.
+  const attrOrder = [
+    ...Object.keys(schema).filter(k => k in attrs),
+    ...Object.keys(attrs).filter(k => !(k in schema)),
+  ];
+  const attrRows = attrOrder
     .filter(k => attrs[k] !== null && attrs[k] !== '' && attrs[k] !== undefined && !promoted.has(k))
+    .filter(k => !(Array.isArray(attrs[k]) && attrs[k].length === 0))
     .map(k => {
-      const r = fmtAttr(schema, k, attrs[k], t);
+      const r = fmtAttr(schema, k, attrs[k], t, lang);
       return {k: r.label, v: r.value};
     });
+
+  // Price tiers — adult / child, twin / single sharing… Shown when there is a choice.
+  const tiers = (product.variants || [])
+    .filter(v => v && v.price != null)
+    .sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0));
 
   const price = productPrice(product);
   const base = product.base_price != null ? Number(product.base_price) : null;
@@ -193,13 +209,16 @@ const ProductDetailScreen = ({navigation, route}) => {
     ? [cover]
     : [];
 
+  // No number at all used to open "phone=undefined"; with none, the CTA says so.
   const enquire = () =>
-    lead(
-      'enquiry',
-      `whatsapp://send?phone=${whatsapp}&text=${encodeURIComponent(
-        t('MARKETPLACE.WHATSAPP_MSG', {name}),
-      )}`,
-    );
+    whatsapp
+      ? lead(
+          'enquiry',
+          `whatsapp://send?phone=${String(whatsapp).replace(/[^0-9]/g, '').replace(/^(\d{10})$/, '91$1')}&text=${encodeURIComponent(
+            t('MARKETPLACE.WHATSAPP_MSG', {name}),
+          )}`,
+        )
+      : null;
 
   return (
     <View style={s.root}>
@@ -283,8 +302,11 @@ const ProductDetailScreen = ({navigation, route}) => {
             pill={t(bm.pillKey)}
           />
 
+          {/* A tour's duration, group size, departures and season */}
+          {isTour && <TourDetails m={m} theme={pt} product={product} schema={schema} attrs={attrs} part="facts" />}
+
           {/* Booking box — check-in/out, slots, stock… only what exists */}
-          {bookingBox.length > 0 && (
+          {!isTour && bookingBox.length > 0 && (
             <View style={s.gap12}>
               <BookingBox m={m} items={bookingBox} />
             </View>
@@ -298,8 +320,38 @@ const ProductDetailScreen = ({navigation, route}) => {
             </View>
           )}
 
+          {/* Price tiers */}
+          {tiers.length > 1 && (
+            <>
+              <SectionHead m={m} theme={pt} title={t('MARKETPLACE.PRICE_TIERS')} />
+              <View style={[s.tiers, {marginHorizontal: m.gutter}]}>
+                {tiers.map((v, i) => {
+                  const sale = v.sale_price != null && Number(v.sale_price) < Number(v.price);
+                  return (
+                    <View key={v.id ?? i} style={[s.tier, i > 0 && s.tierLine]}>
+                      <Text style={[s.tierName, {fontSize: m.ms(13)}]} numberOfLines={2}>
+                        {v.name}
+                        {v.is_default ? <Text style={[s.tierStar, {color: pt.accent}]}>  ★</Text> : null}
+                      </Text>
+                      <View style={s.tierPrice}>
+                        {sale && <Text style={s.tierStrike}>{money(v.price)}</Text>}
+                        <Text style={[s.tierAmt, {color: pt.accent, fontSize: m.ms(14)}]}>
+                          {money(sale ? v.sale_price : v.price)}
+                        </Text>
+                        {!!unit && <Text style={s.tierUnit}> {unit}</Text>}
+                      </View>
+                    </View>
+                  );
+                })}
+              </View>
+            </>
+          )}
+
+          {/* A tour lays out its own itinerary, inclusions, pickup… */}
+          {isTour && <TourDetails m={m} theme={pt} product={product} schema={schema} attrs={attrs} part="body" />}
+
           {/* Attributes — rendered from the category's attribute_schema */}
-          {attrRows.length > 0 && (
+          {!isTour && attrRows.length > 0 && (
             <>
               <SectionHead m={m} theme={pt} title={t('MARKETPLACE.DETAILS')} />
               <FactsGrid m={m} theme={pt} items={attrRows} />
@@ -375,9 +427,14 @@ const ProductDetailScreen = ({navigation, route}) => {
             <Ionicons name="navigate" size={19} color={pt.accent} />
           </TouchableOpacity>
         )}
-        <TouchableOpacity style={[s.cta, {backgroundColor: pt.accent}]} onPress={enquire}>
+        <TouchableOpacity
+          style={[s.cta, {backgroundColor: whatsapp ? pt.accent : C.textLight}]}
+          onPress={enquire}
+          disabled={!whatsapp}>
           <Ionicons name="logo-whatsapp" size={18} color="#fff" />
-          <Text style={[s.ctaTxt, {fontSize: m.ms(14)}]} numberOfLines={1}>{t(bm.ctaKey)}</Text>
+          <Text style={[s.ctaTxt, {fontSize: m.ms(14)}]} numberOfLines={1}>
+            {whatsapp ? t(bm.ctaKey) : t('MARKETPLACE.NO_CONTACT')}
+          </Text>
         </TouchableOpacity>
       </View>
     </View>
@@ -468,6 +525,15 @@ const s = StyleSheet.create({
     gap: 8,
   },
   ctaTxt: {color: '#fff', fontWeight: '800', fontSize: 14.5},
+  tiers: {backgroundColor: '#fff', borderRadius: 12, borderWidth: 1, borderColor: C.line, paddingHorizontal: 12},
+  tier: {flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 11, gap: 10},
+  tierLine: {borderTopWidth: 1, borderTopColor: C.line},
+  tierName: {flex: 1, color: C.textDark, fontWeight: '600'},
+  tierStar: {fontSize: 11},
+  tierPrice: {flexDirection: 'row', alignItems: 'baseline'},
+  tierStrike: {fontSize: 11, color: C.textLight, textDecorationLine: 'line-through', marginRight: 6},
+  tierAmt: {fontWeight: '800'},
+  tierUnit: {fontSize: 11, color: C.textLight},
 });
 
 export default ProductDetailScreen;
