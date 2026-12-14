@@ -1630,6 +1630,8 @@
     "PLAN_MAP_NAVIGATE": "Navigate Day {{n}}",
     "PLAN_MAP_DIRECTIONS": "Directions",
     "PLAN_MAP_DETAILS": "Details",
+    "MAP_VIEW_SATELLITE": "Satellite",
+    "MAP_VIEW_MAP": "Map",
     "PLAN_MAP_NONE": "None of this day's places has a location on the map yet.",
     "EDIT_INLINE_HINT": "Hold a place and drag it to change the order. Tap a time to change it, or ⋮ to move a place to another day.",
     "EDIT_UNSAVED": "Unsaved changes",

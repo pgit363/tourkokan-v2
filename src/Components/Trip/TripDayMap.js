@@ -36,6 +36,7 @@ import Ionicons from 'react-native-vector-icons/Ionicons';
 import {useTranslation} from 'react-i18next';
 import PropTypes from 'prop-types';
 import GlobalText from '../Customs/Text';
+import MapTypeToggle, {useMapType} from './MapTypeToggle';
 import {shortName} from './PlaceMarker';
 import {placeName} from './PlanEditor';
 import {C} from '../Marketplace/theme';
@@ -151,6 +152,7 @@ const TripDayMap = ({
 }) => {
   const {t, i18n} = useTranslation();
   const mapRef = useRef(null);
+  const [mapType, toggleMapType] = useMapType();
   const current = day || NO_STOPS;
   const dayNumber = current.day ?? 1;
   const [selectedKey, setSelectedKey] = useState(null);
@@ -461,6 +463,7 @@ const TripDayMap = ({
         zoomControlEnabled
         rotateEnabled={false}
         pitchEnabled={false}
+        mapType={mapType}
         toolbarEnabled={false}>
         {/* Keyed apart: reconciled as one line, the road kept the straight
             line's dash pattern when the day switched to it. */}
@@ -533,6 +536,10 @@ const TripDayMap = ({
           />
         ))}
       </MapView>
+
+      {points.length > 0 && (
+        <MapTypeToggle mapType={mapType} onToggle={toggleMapType} />
+      )}
 
       {points.length === 0 && (
         <View style={s.emptyNote} pointerEvents="none">
