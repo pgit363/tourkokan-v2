@@ -24,6 +24,7 @@ import Ionicons from 'react-native-vector-icons/Ionicons';
 import {useTranslation} from 'react-i18next';
 import PropTypes from 'prop-types';
 import GlobalText from '../Customs/Text';
+import MapTypeToggle, {useMapType} from './MapTypeToggle';
 import {shortName} from './PlaceMarker';
 import {placeName} from './PlanEditor';
 import {C} from '../Marketplace/theme';
@@ -114,6 +115,7 @@ WholePin.propTypes = {
 const TripWholeMap = ({days, roads, loading, onOpenDay, bottomOffset = 14}) => {
   const {t, i18n} = useTranslation();
   const mapRef = useRef(null);
+  const [mapType, toggleMapType] = useMapType();
   const [ready, setReady] = useState(false);
   const [selectedKey, setSelectedKey] = useState(null);
 
@@ -248,6 +250,7 @@ const TripWholeMap = ({days, roads, loading, onOpenDay, bottomOffset = 14}) => {
         zoomControlEnabled
         rotateEnabled={false}
         pitchEnabled={false}
+        mapType={mapType}
         toolbarEnabled={false}>
         {/* Keyed by day and kind: a dashed line must never be reconciled
             into a road one (it keeps its dash pattern). */}
@@ -282,6 +285,10 @@ const TripWholeMap = ({days, roads, loading, onOpenDay, bottomOffset = 14}) => {
           />
         ))}
       </MapView>
+
+      {allPoints.length > 0 && (
+        <MapTypeToggle mapType={mapType} onToggle={toggleMapType} />
+      )}
 
       {allPoints.length === 0 && (
         <View style={s.emptyNote} pointerEvents="none">
