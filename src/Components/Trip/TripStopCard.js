@@ -31,7 +31,7 @@ import {categoryNames} from '../../Services/trip';
 import {useResponsive} from '../../Services/responsive';
 
 /** The place's main image, else its first gallery photo — as the lists pick. */
-const photoOf = site => {
+export const photoOf = site => {
   if (site.image) {
     return `${AWS_URL}${site.image}`;
   }
