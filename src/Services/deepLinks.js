@@ -1,5 +1,11 @@
 /**
- * Deep links — referral invites.
+ * Deep links — referral invites, and places.
+ *
+ * A link to a place (see placeLinks.js) opens that place's page. It can only
+ * be opened once the traveller is in the app proper: on a cold start the
+ * link arrives before anything is on screen, and signed out there is no page
+ * to show. So the place is parked, and Home opens it when it mounts
+ * (`homeIsUp`) — at once if Home is already there.
  *
  * Two URL shapes resolve to the same thing:
  *
@@ -26,6 +32,7 @@
  */
 import {Linking} from 'react-native';
 import {DEEP_LINK_HOST} from '@env';
+import {parsePlace, placeUrl} from './placeLinks';
 import {saveToStorage} from './Api/CommonServices';
 import STRING from './Constants/STRINGS';
 import {createLogger} from './Logger';
@@ -47,7 +54,43 @@ export const parseReferral = url => {
   return CODE.test(code) ? code : null;
 };
 
+// A place waiting to be opened, and Home's way of opening it.
+let pendingPlaceId = null;
+let openPlace = null;
+
+const openPendingPlace = () => {
+  if (pendingPlaceId === null || !openPlace) {
+    return;
+  }
+  const id = pendingPlaceId;
+  pendingPlaceId = null;
+  openPlace(id);
+};
+
+/**
+ * Home is on screen and can open places: `open(id)` shows a place's page.
+ * Opens one that was waiting. Returns the cleanup for when Home goes (sign
+ * out), after which a link waits for the next Home.
+ */
+export const homeIsUp = open => {
+  openPlace = open;
+  openPendingPlace();
+  return () => {
+    if (openPlace === open) {
+      openPlace = null;
+    }
+  };
+};
+
 const handleUrl = async url => {
+  const placeId = parsePlace(url);
+  if (placeId !== null) {
+    log.flow('[deeplink] place link');
+    pendingPlaceId = placeId;
+    openPendingPlace();
+    return true;
+  }
+
   const code = parseReferral(url);
   if (!code) return false;
   try {
@@ -90,5 +133,8 @@ const HOST = String(DEEP_LINK_HOST || 'tourkokan.com').trim();
 
 export const referralLink = code =>
   `https://${HOST}/invite/${encodeURIComponent(code)}`;
+
+/** The link to share for a place; null for something that is not one. */
+export const placeLink = id => placeUrl(HOST, id);
 
 export default initDeepLinks;

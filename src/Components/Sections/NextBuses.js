@@ -21,6 +21,7 @@
 import React, {useEffect, useRef, useState} from 'react';
 import {
   AppState,
+  Image,
   Modal,
   Pressable,
   ScrollView,
@@ -263,9 +264,12 @@ const NextBuses = ({
         end={{x: 1, y: 1}}
         style={s.board}>
         <View style={s.head}>
-          <View style={s.badge}>
-            <Ionicons name="bus" size={20} color={B.boardTop} />
-          </View>
+          {/* The bus the home screen's timetable card has always carried. */}
+          <Image
+            source={require('../../Assets/Images/Bus1_png_high.png')}
+            style={s.bus}
+            resizeMode="contain"
+          />
           <View style={s.headText}>
             <Text
               style={s.eyebrow}
@@ -400,14 +404,7 @@ const s = StyleSheet.create({
     paddingHorizontal: 16,
     paddingBottom: 12,
   },
-  badge: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: B.amber,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
+  bus: {width: 50, height: 50, flexShrink: 0},
   headText: {flex: 1, minWidth: 0, gap: 3},
   eyebrow: {
     fontSize: 11,

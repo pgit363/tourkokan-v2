@@ -102,12 +102,10 @@ const s = StyleSheet.create({
     height: 38,
     borderRadius: 19,
     backgroundColor: C.white,
-    // Shadow only: on Android a border on an elevated view draws a halo.
-    elevation: 3,
-    shadowColor: '#000',
-    shadowOpacity: 0.15,
-    shadowRadius: 4,
-    shadowOffset: {width: 0, height: 2},
+    // A hairline, and no shadow: on the map's satellite photo the shadow
+    // showed as a dark smudge round the pill's edges.
+    borderWidth: 1,
+    borderColor: C.line,
   },
   txt: {fontSize: 13, fontWeight: '700', color: C.oceanMid},
 });

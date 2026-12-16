@@ -20,6 +20,7 @@ import {comnPost, getFromStorage, saveToStorage} from '../../Services/Api/Common
 import {backPage, checkLogin, useGoBackHandler, navigateTo} from '../../Services/CommonMethods';
 import {useConnectivityGate} from '../../Components/Common/useConnectivityGate';
 import RouteCard, {BUS_IMAGES} from '../../Components/Common/RouteCard';
+import {localDateTime} from '../../Services/busTime';
 import {createLogger} from '../../Services/Logger';
 import {scaleFontSizes} from '../../Services/responsive';
 
@@ -168,6 +169,7 @@ const BusRouteList = ({navigation}) => {
 
   const listRef = useRef([]);
   const currentPageRef = useRef(1);
+  const askedAtRef = useRef(null);
   const lastPageRef = useRef(null);
   const isLoadingMoreRef = useRef(false);
   const isMounted = useRef(true);
@@ -231,8 +233,18 @@ const BusRouteList = ({navigation}) => {
       setIsLoading(true);
     }
 
+    // One time for the whole list, so later pages keep today's buses first
+    // and tomorrow's after in the same places.
+    if (!loadMore) {
+      askedAtRef.current = localDateTime();
+    }
+
     try {
-      const res = await comnPost(`v2/routes?page=${page}`, {}, navigation);
+      const res = await comnPost(
+        `v2/routes?page=${page}`,
+        {datetime: askedAtRef.current},
+        navigation,
+      );
       if (!isMounted.current) return;
 
       if (res?.data?.success) {

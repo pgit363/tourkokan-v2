@@ -21,6 +21,7 @@ import {SystemBars} from 'react-native-edge-to-edge';
 import {s, C} from './CityPlaceSearchStyles';
 import MapView, {Marker} from 'react-native-maps';
 import {mapProvider} from '../../Services/mapProvider';
+import {allInDistrict, keepToDistrict, letMapRoam, useDistrictZoom} from '../../Services/mapBounds';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import LinearGradient from 'react-native-linear-gradient';
 import {connect} from 'react-redux';
@@ -66,6 +67,8 @@ const CityPlaceSearch = ({navigation, route}) => {
   const insets = useSafeAreaInsets();
   const inputRef = useRef(null);
   const mapRef = useRef(null);
+  const [minZoom, onMapLayout] = useDistrictZoom();
+  const [mapHeld, setMapHeld] = useState(false);
   const cardsListRef = useRef(null);
   const currentSearch = useRef({search: '', categoryKey: null});
   const isLoadingMoreRef = useRef(false);
@@ -201,6 +204,15 @@ const CityPlaceSearch = ({navigation, route}) => {
       }))
       .filter(c => !isNaN(c.latitude) && !isNaN(c.longitude));
     if (!coords.length) return;
+    // Held to Sindhudurg while everything found is in it; a search that finds
+    // a stop in Mumbai or Kolhapur has to be able to show it.
+    const held = allInDistrict(coords);
+    setMapHeld(held);
+    if (held) {
+      keepToDistrict(mapRef.current);
+    } else {
+      letMapRoam(mapRef.current);
+    }
     setTimeout(
       () =>
         mapRef.current?.fitToCoordinates(coords, {
@@ -574,13 +586,14 @@ const CityPlaceSearch = ({navigation, route}) => {
     const pageMarkers = pageItems.filter(hasCoords);
 
     return (
-      <View style={s.mapContainer}>
+      <View style={s.mapContainer} onLayout={onMapLayout}>
         {/* Satellite map */}
         <MapView
           ref={mapRef}
           style={s.map}
           provider={mapProvider}
           mapType="hybrid"
+          minZoomLevel={mapHeld ? minZoom : 3}
           onMapReady={() => fitMap(markers)}
           initialRegion={{
             latitude: markers[0] ? parseFloat(markers[0].latitude) : 15.2993,

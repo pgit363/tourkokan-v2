@@ -39,7 +39,7 @@ import {useRoutesOfflineGate} from '../../Components/Common/RoutesOfflineGate';
 import RouteCard, {getBusImage} from '../../Components/Common/RouteCard';
 import {createLogger} from '../../Services/Logger';
 import {scaleFontSizes} from '../../Services/responsive';
-import {busTypeColor, routeSpan} from '../../Services/busTime';
+import {busTypeColor, localDateTime, routeSpan} from '../../Services/busTime';
 
 const log = createLogger('AllRoutesSearch');
 
@@ -239,7 +239,11 @@ const SearchResultCard = ({item, onPress, t}) => {
     <TouchableOpacity style={s.card} onPress={onPress} activeOpacity={0.75}>
       {/* ── Colored type bar at top (mirrors old RouteHeadCard bottom bar) ── */}
       <View style={[s.cardTypeBar, {backgroundColor: busTypeColor(item?.bus_type, C.oceanMid)}]}>
-        <Text style={s.cardTypeBarText}>{busType}</Text>
+        <Text style={[s.cardTypeBarText, s.cardTypeBarName]} numberOfLines={1}>
+          {busType}
+        </Text>
+        {/* Already left today (the list was asked for with the time). */}
+        {!!item?.tomorrow && <Text style={s.cardTypeBarText}>{t('HOME.TOMORROW')}</Text>}
       </View>
 
       {/* ── Their ride first, the whole route below ── */}
@@ -298,6 +302,7 @@ const AllRoutesSearch = ({navigation, route, ...props}) => {
   const [bannerObject, setBannerObject] = useState({});
   const isMounted = useRef(true);
   const currentPageRef = useRef(1);
+  const askedAtRef = useRef(null);
   const lastPageRef = useRef(null);
   const isLoadingMoreRef = useRef(false);
   const listRef = useRef([]);
@@ -390,9 +395,16 @@ const AllRoutesSearch = ({navigation, route, ...props}) => {
       setIsLoading(true);
     }
 
+    // One time for the whole list: asked again for page two it would move
+    // the line between today's buses and tomorrow's while they scroll.
+    if (!loadMore) {
+      askedAtRef.current = localDateTime();
+    }
+
     const payload = {
       source_place_id: source?.id,
       destination_place_id: destination?.id,
+      datetime: askedAtRef.current,
     };
 
     try {
@@ -744,11 +756,15 @@ const s = StyleSheet.create(scaleFontSizes({
   },
   // Rounded to the border's inner edge — see BusRouteList's cardTypeBar.
   cardTypeBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
     paddingHorizontal: 16,
     paddingVertical: 6,
     borderTopLeftRadius: 16.5,
     borderTopRightRadius: 16.5,
   },
+  cardTypeBarName: {flex: 1},
   cardTypeBarText: {
     fontSize: 11,
     fontWeight: '700',

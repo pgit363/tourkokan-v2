@@ -46,7 +46,13 @@ import CategoryArt from '../Components/Common/CategoryArt';
 import {StepFooter, StepHeader} from '../Components/Trip/StepChrome';
 import STRING from '../Services/Constants/STRINGS';
 import {navigateTo} from '../Services/CommonMethods';
-import {useInTrip, useTripCart, useTripPlaces, categoryNames} from '../Services/trip';
+import {keepToDistrict, useDistrictZoom} from '../Services/mapBounds';
+import {
+  useInTrip,
+  useTripCart,
+  useTripPlaces,
+  categoryNames,
+} from '../Services/trip';
 
 /** Sindhudurg, for the map's opening frame when a place has no coordinates. */
 const FALLBACK_REGION = {
@@ -116,6 +122,7 @@ const TripPickScreen = ({navigation}) => {
   const [onMap, setOnMap] = useState(true);
   const [selected, setSelected] = useState(null);
   const mapRef = useRef(null);
+  const [minZoom, onMapLayout] = useDistrictZoom();
 
   const filters = cart.filters || {};
 
@@ -181,7 +188,10 @@ const TripPickScreen = ({navigation}) => {
   const fitMap = useCallback(() => {
     const coords = visible
       .filter(p => p.latitude && p.longitude)
-      .map(p => ({latitude: Number(p.latitude), longitude: Number(p.longitude)}));
+      .map(p => ({
+        latitude: Number(p.latitude),
+        longitude: Number(p.longitude),
+      }));
 
     if (coords.length > 1) {
       mapRef.current?.fitToCoordinates(coords, {
@@ -254,8 +264,18 @@ const TripPickScreen = ({navigation}) => {
         {/* Labelled both ways, so it reads as a choice and not a hidden icon. */}
         <View style={s.seg}>
           {[
-            {map: true, icon: 'map-outline', label: t('TRIP.STEP2_TAB_MAP'), a11y: t('TRIP.STEP2_MAP')},
-            {map: false, icon: 'list', label: t('TRIP.STEP2_TAB_LIST'), a11y: t('TRIP.STEP2_LIST')},
+            {
+              map: true,
+              icon: 'map-outline',
+              label: t('TRIP.STEP2_TAB_MAP'),
+              a11y: t('TRIP.STEP2_MAP'),
+            },
+            {
+              map: false,
+              icon: 'list',
+              label: t('TRIP.STEP2_TAB_LIST'),
+              a11y: t('TRIP.STEP2_LIST'),
+            },
           ].map(opt => {
             const on = onMap === opt.map;
 
@@ -267,8 +287,15 @@ const TripPickScreen = ({navigation}) => {
                 accessibilityRole="tab"
                 accessibilityState={{selected: on}}
                 accessibilityLabel={opt.a11y}>
-                <Ionicons name={opt.icon} size={16} color={on ? C.white : C.oceanMid} />
-                <GlobalText text={opt.label} style={[s.segTxt, on && s.segTxtOn]} />
+                <Ionicons
+                  name={opt.icon}
+                  size={16}
+                  color={on ? C.white : C.oceanMid}
+                />
+                <GlobalText
+                  text={opt.label}
+                  style={[s.segTxt, on && s.segTxtOn]}
+                />
               </TouchableOpacity>
             );
           })}
@@ -280,12 +307,16 @@ const TripPickScreen = ({navigation}) => {
           <ActivityIndicator color={C.oceanMid} />
         </View>
       ) : onMap ? (
-        <View style={s.mapWrap}>
+        <View style={s.mapWrap} onLayout={onMapLayout}>
           <MapView
             ref={mapRef}
             style={s.map}
             initialRegion={region}
-            onMapReady={fitMap}
+            minZoomLevel={minZoom}
+            onMapReady={() => {
+              keepToDistrict(mapRef.current);
+              fitMap();
+            }}
             // Pinch is on by default; the +/- buttons (Android) are not, and a
             // dense beach cluster is easier to pull apart with a tap than a
             // pinch on a phone held one-handed.
@@ -307,8 +338,15 @@ const TripPickScreen = ({navigation}) => {
           {!selected && (
             <>
               <View style={s.mapHint} pointerEvents="none">
-                <Ionicons name="hand-left-outline" size={15} color={C.oceanMid} />
-                <GlobalText text={t('TRIP.STEP2_MAP_HINT')} style={s.mapHintTxt} />
+                <Ionicons
+                  name="hand-left-outline"
+                  size={15}
+                  color={C.oceanMid}
+                />
+                <GlobalText
+                  text={t('TRIP.STEP2_MAP_HINT')}
+                  style={s.mapHintTxt}
+                />
               </View>
               {/* The list's "add your own place" control, kept reachable now
                   that the map is where people start. */}
@@ -317,7 +355,10 @@ const TripPickScreen = ({navigation}) => {
                 accessibilityRole="button"
                 onPress={addOwnPlace}>
                 <Ionicons name="link-outline" size={16} color={C.oceanMid} />
-                <GlobalText text={t('TRIP.ADD_OWN_TITLE')} style={s.mapAddOwnTxt} />
+                <GlobalText
+                  text={t('TRIP.ADD_OWN_TITLE')}
+                  style={s.mapAddOwnTxt}
+                />
               </TouchableOpacity>
             </>
           )}
@@ -485,7 +526,13 @@ const s = StyleSheet.create({
     shadowRadius: 8,
     shadowOffset: {width: 0, height: 2},
   },
-  mapHintTxt: {flex: 1, fontSize: 12.5, fontWeight: '600', color: C.textMid, textAlign: 'left'},
+  mapHintTxt: {
+    flex: 1,
+    fontSize: 12.5,
+    fontWeight: '600',
+    color: C.textMid,
+    textAlign: 'left',
+  },
   mapAddOwn: {
     position: 'absolute',
     bottom: 16,
