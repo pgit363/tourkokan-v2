@@ -34,6 +34,7 @@ import CachedImage from '../../Components/Customs/CachedImage';
 import {comnPost, getFromStorage} from '../../Services/Api/CommonServices';
 import {useConnectivityGate} from '../../Components/Common/useConnectivityGate';
 import {formatClock, navigateTo} from '../../Services/CommonMethods';
+import {placeLink} from '../../Services/deepLinks';
 import {useFavourite, seedFavourites, FAV} from '../../Services/favourites';
 import {
   themeForCategories, tint, detailPolicy, categoryLabels,
@@ -366,8 +367,15 @@ const SiteDetailPage = ({navigation, route}) => {
   const onShare = async () => {
     if (await isGuestUser()) { setIsGuestPopup(true); return; }
     try {
+      // The link opens this place in the app, or on the website for someone
+      // who does not have the app yet.
+      const link = placeLink(city.id);
       await Share.share({
-        message: `${city.name} — ${city.tag_line || ''}\nExplore on TourKokan!`,
+        message: [
+          [city.name, city.tag_line].filter(Boolean).join(' — '),
+          t('SITE_DETAIL.SHARE_TEXT'),
+          link,
+        ].filter(Boolean).join('\n'),
         title: city.name,
       });
     } catch (e) { log.warn("[caught]", e); }
