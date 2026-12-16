@@ -118,11 +118,23 @@ const RouteCard = ({route, stops, onPress, style}) => {
         </View>
 
         <View style={s.journey}>
-          {!!busType && (
-            <View style={[s.type, {backgroundColor: busTypeColor(route?.bus_type)}]}>
-              <Text style={s.typeText} numberOfLines={1}>
-                {busType}
-              </Text>
+          {(!!busType || !!route?.tomorrow) && (
+            <View style={s.chips}>
+              {!!busType && (
+                <View style={[s.type, {backgroundColor: busTypeColor(route?.bus_type)}]}>
+                  <Text style={s.typeText} numberOfLines={1}>
+                    {busType}
+                  </Text>
+                </View>
+              )}
+              {/* Already left today (the list was asked for with the time). */}
+              {!!route?.tomorrow && (
+                <View style={[s.type, s.tomorrow]}>
+                  <Text style={[s.typeText, s.tomorrowText]} numberOfLines={1}>
+                    {t('HOME.TOMORROW')}
+                  </Text>
+                </View>
+              )}
             </View>
           )}
           <View style={s.times}>
@@ -248,6 +260,9 @@ const s = StyleSheet.create(
     },
     bus: {width: 82, height: 82},
     journey: {flex: 1, minWidth: 0, gap: 6},
+    chips: {flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6},
+    tomorrow: {backgroundColor: C.oceanPale},
+    tomorrowText: {color: C.oceanDeep},
     type: {
       alignSelf: 'flex-start',
       maxWidth: '100%',

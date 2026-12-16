@@ -14,6 +14,7 @@ import {
   stopArrival,
   stopTime,
   toMinutes,
+  localDateTime,
 } from '../src/Services/busTime';
 
 const stop = (id, siteId, name, dept, arr = '00:00:00') => ({
@@ -244,5 +245,12 @@ describe('busTypeColor', () => {
     expect(busTypeColor({meta_data: '[{"color_code": "#c42a2e"}]'})).toBe('#c42a2e');
     expect(busTypeColor({meta_data: 'not json'})).toBe('#1B6B7B');
     expect(busTypeColor(null, '#000')).toBe('#000');
+  });
+});
+
+describe('localDateTime', () => {
+  test("the phone's own clock, zero-padded, as the server takes it", () => {
+    expect(localDateTime(new Date(2026, 0, 5, 7, 3, 9))).toBe('2026-01-05 07:03:09');
+    expect(localDateTime(new Date(2026, 11, 17, 23, 59, 0))).toBe('2026-12-17 23:59:00');
   });
 });

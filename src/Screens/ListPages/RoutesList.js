@@ -297,6 +297,9 @@ const tl = StyleSheet.create(scaleFontSizes({
 
 // ─── Main Component ────────────────────────────────────────────────────────────
 
+/** Room left above the boarding stop when the page moves to it: the stop before stays in sight. */
+const BOARD_HEADROOM = 64;
+
 const RoutesList = ({navigation, route}) => {
   const {t, i18n} = useTranslation();
   const insets = useSafeAreaInsets();
@@ -385,6 +388,24 @@ const RoutesList = ({navigation, route}) => {
   // it, and so does every stop.
   const timed = !!routeSpan(routeItem, stops).startAt;
 
+  // Opened for a ride between two stops, the page moves to the stop they get
+  // on at: on a long route it can be forty stops down. Once, when both the
+  // list and that stop have been laid out; after that the scrolling is theirs.
+  const scrollRef = useRef(null);
+  const timelineY = useRef(null);
+  const boardY = useRef(null);
+  const shownBoard = useRef(false);
+  const showBoardingStop = () => {
+    if (shownBoard.current || timelineY.current == null || boardY.current == null) {
+      return;
+    }
+    shownBoard.current = true;
+    scrollRef.current?.scrollTo({
+      y: Math.max(0, timelineY.current + boardY.current - BOARD_HEADROOM),
+      animated: true,
+    });
+  };
+
   const hasBannerFooter = bannerObject?.ROUTE_DETAIL_FOOTER?.length > 0;
   const hasBannerMiddle = bannerObject?.ROUTE_DETAIL_MIDDLE?.length > 0;
   const midBannerIndex = Math.floor(stops.length / 2);
@@ -438,6 +459,7 @@ const RoutesList = ({navigation, route}) => {
 
       {/* ── Content ── */}
       <ScrollView
+        ref={scrollRef}
         style={s.list}
         contentContainerStyle={stops.length === 0 && !isLoading && s.emptyContainer}
         showsVerticalScrollIndicator={false}>
@@ -472,9 +494,23 @@ const RoutesList = ({navigation, route}) => {
               </Text>
             </View>
 
-            <View style={s.timeline}>
+            <View
+              style={s.timeline}
+              onLayout={e => {
+                timelineY.current = e.nativeEvent.layout.y;
+                showBoardingStop();
+              }}>
               {stops.map((item, index) => (
-                <View key={item?.id?.toString() || index.toString()}>
+                <View
+                  key={item?.id?.toString() || index.toString()}
+                  onLayout={
+                    index === board
+                      ? e => {
+                          boardY.current = e.nativeEvent.layout.y;
+                          showBoardingStop();
+                        }
+                      : undefined
+                  }>
                   <TimelineStop
                     item={item}
                     index={index}
