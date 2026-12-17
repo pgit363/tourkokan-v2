@@ -55,6 +55,20 @@ export const parseReferral = url => {
 };
 
 // A place waiting to be opened, and Home's way of opening it.
+/**
+ * The intro screen listens here, so a referral link that arrives while it is
+ * already open (or whose cold-start URL resolves after it mounted) fills its
+ * field. Without this the field stayed empty and, on Done, was saved over the
+ * code the link had stored.
+ */
+let referralListener = null;
+export const onReferralCode = cb => {
+  referralListener = cb;
+  return () => {
+    if (referralListener === cb) referralListener = null;
+  };
+};
+
 let pendingPlaceId = null;
 let openPlace = null;
 
@@ -96,6 +110,7 @@ const handleUrl = async url => {
   try {
     await saveToStorage(STRING.STORAGE.REFERRAL_CODE, code);
     log.flow('[deeplink] referral code stored');
+    referralListener?.(code);
     return true;
   } catch (e) {
     log.warn('[deeplink] could not store referral code', e);

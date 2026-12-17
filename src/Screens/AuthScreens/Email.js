@@ -35,6 +35,7 @@ import {
   backPage,
   resetToHome,
   isPlaceholderLocation,
+  showAlert,
 } from '../../Services/CommonMethods';
 import GlobalText from '../../Components/Customs/Text';
 import AnimatedTagline from '../../Components/Common/AnimatedTagline';
@@ -126,6 +127,10 @@ const Email = ({navigation, route, ...props}) => {
       // sheet is gone the welcome screen goes up, and stays until Home is drawn
       // (resetToHome keeps it; Home takes it down).
       const userInfo = await GoogleSignin.signIn();
+      // Closing Google's account picker is not an error: this version of the
+      // library returns {type: 'cancelled'} instead of throwing, which showed
+      // "idToken missing from Google sign-in response".
+      if (userInfo?.type === 'cancelled') return;
       props.showWelcome();
 
       const idToken = userInfo?.data?.idToken ?? userInfo?.idToken;
@@ -148,6 +153,13 @@ const Email = ({navigation, route, ...props}) => {
       
       const res = await comnPost('v2/auth/googleAuth', payload);
       const resData = res?.data ?? res?.response?.data;
+      // Sent once, then forgotten: a code kept on the phone was sent with
+      // every sign-in, and a wrong one (refused by servers before the fix)
+      // blocked every attempt until the app's data was cleared. A referral
+      // only counts for a new account, so there is nothing to retry with.
+      if (referral_code) {
+        await AsyncStorage.removeItem(t('STORAGE.REFERRAL_CODE'));
+      }
       // The backend answers HTTP 200 with success:false on EVERY failure path, so
       // the status alone says nothing — the body is what matters.
       log.debug('[google] googleAuth', {
@@ -188,6 +200,9 @@ const Email = ({navigation, route, ...props}) => {
         } catch (e) { log.warn('[caught]', e); }
         props.setLoader(false);
         resetToHome(navigation, t('SCREEN.HOME'), returnTo);
+        if (resData.data.referral === 'not_found') {
+          showAlert('', t('ALERT.REFERRAL_NOT_FOUND'), 'info');
+        }
       } else {
         props.hideWelcome();
         setIsAlert(true);

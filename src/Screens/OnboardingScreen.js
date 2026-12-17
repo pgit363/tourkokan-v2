@@ -21,7 +21,8 @@ import Ionicons from 'react-native-vector-icons/Ionicons';
 import TextButton from '../Components/Customs/Buttons/TextButton';
 import PrivacyPolicy from '../Components/Common/PrivacyPolicy';
 import * as LocationEnabler from 'react-native-android-location-enabler';
-import {saveToStorage} from '../Services/Api/CommonServices';
+import {getFromStorage, saveToStorage} from '../Services/Api/CommonServices';
+import {onReferralCode} from '../Services/deepLinks';
 import {showAlert} from '../Services/CommonMethods';
 import COLOR from '../Services/Constants/COLORS';
 import DIMENSIONS from '../Services/Constants/DIMENSIONS';
@@ -89,6 +90,24 @@ const OnboardingScreen = ({onComplete}) => {
   const [isButtonDisabled, setIsButtonDisabled] = useState(false);
   const [referral, setReferral] = useState('');
   const [keyboardHeight, setKeyboardHeight] = useState(0);
+
+  // A referral link saves its code before (or while) the intro shows: start
+  // the field with it, and take one that arrives later too.
+  useEffect(() => {
+    let alive = true;
+    getFromStorage(STRING.STORAGE.REFERRAL_CODE)
+      .then(code => {
+        if (alive && typeof code === 'string' && code.trim()) {
+          setReferral(prev => prev || code.trim());
+        }
+      })
+      .catch(e => log.warn('[onboarding] could not read referral code', e));
+    const off = onReferralCode(code => setReferral(code));
+    return () => {
+      alive = false;
+      off();
+    };
+  }, []);
 
   useEffect(() => {
     const show = Keyboard.addListener('keyboardDidShow', e =>
@@ -234,7 +253,7 @@ const OnboardingScreen = ({onComplete}) => {
     await checkValidation(4);
     await saveToStorage(STRING.STORAGE.IS_FIRST_TIME, 'true');
     await saveToStorage(STRING.STORAGE.LANGUAGE, language);
-    await saveToStorage(STRING.STORAGE.REFERRAL_CODE, referral);
+    await saveToStorage(STRING.STORAGE.REFERRAL_CODE, referral.trim());
     await saveToStorage(STRING.STORAGE.CURRENT_LATITUDE, JSON.stringify(latitude));
     await saveToStorage(STRING.STORAGE.CURRENT_LONGITUDE, JSON.stringify(longitude));
     await saveToStorage(STRING.STORAGE.TERMS_ACCEPTED, JSON.stringify(textValues[4] || false));
