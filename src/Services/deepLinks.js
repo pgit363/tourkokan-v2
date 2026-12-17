@@ -149,6 +149,9 @@ const HOST = String(DEEP_LINK_HOST || 'tourkokan.com').trim();
 export const referralLink = code =>
   `https://${HOST}/invite/${encodeURIComponent(code)}`;
 
+/** A page on this build's website, e.g. siteUrl('/bus-routes'). */
+export const siteUrl = path => `https://${HOST}${path}`;
+
 /** The link to share for a place; null for something that is not one. */
 export const placeLink = id => placeUrl(HOST, id);
 

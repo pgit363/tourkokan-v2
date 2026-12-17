@@ -25,6 +25,8 @@ import RouteCard from '../../Components/Common/RouteCard';
 import ClockText from '../../Components/Common/ClockText';
 import {moderateScale, scaleFontSizes} from '../../Services/responsive';
 import {kmValue, placeName, rideOnRoute, routeSpan, stopArrival, stopTime} from '../../Services/busTime';
+import {noteTimetableView, plannerTownFor, shareRoute} from '../../Services/routeGrowth';
+import STRING from '../../Services/Constants/STRINGS';
 
 const log = createLogger('RoutesList');
 
@@ -355,6 +357,9 @@ const RoutesList = ({navigation, route}) => {
 
       if (stopsRes?.data?.success && Array.isArray(stopsRes.data.data)) {
         setStops(stopsRes.data.data);
+        if (stopsRes.data.data.length) {
+          noteTimetableView();
+        }
       }
 
       setIsLoading(false);
@@ -405,6 +410,23 @@ const RoutesList = ({navigation, route}) => {
       animated: true,
     });
   };
+
+  // A route ending in a town the trip planner covers offers to plan a trip
+  // there: whoever is checking the bus to Malvan may be going to stay.
+  const [plannerTown, setPlannerTown] = useState(null);
+  useEffect(() => {
+    if (!stops.length) {
+      return;
+    }
+    let live = true;
+    plannerTownFor(routeItem, stops, alight).then(town => live && setPlannerTown(town));
+    return () => {
+      live = false;
+    };
+  }, [stops, alight]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const onShare = () =>
+    shareRoute({t, lang: i18n.language, route: routeItem, stops: cardStops, board, alight});
 
   const hasBannerFooter = bannerObject?.ROUTE_DETAIL_FOOTER?.length > 0;
   const hasBannerMiddle = bannerObject?.ROUTE_DETAIL_MIDDLE?.length > 0;
@@ -492,6 +514,15 @@ const RoutesList = ({navigation, route}) => {
               <Text style={s.sectionTitle}>
                 {t('ROUTES_LIST_SCREEN.ALL_STOPS')} · {stops.length}
               </Text>
+              <TouchableOpacity
+                style={s.shareBtn}
+                onPress={onShare}
+                activeOpacity={0.8}
+                hitSlop={{top: 6, bottom: 6, left: 6, right: 6}}
+                accessibilityRole="button"
+                accessibilityLabel={t('ROUTES_LIST_SCREEN.SHARE_BTN')}>
+                <Ionicons name="share-social" size={20} color={C.white} />
+              </TouchableOpacity>
             </View>
 
             <View
@@ -530,6 +561,29 @@ const RoutesList = ({navigation, route}) => {
                 </View>
               ))}
             </View>
+
+            {!!plannerTown && (
+              <TouchableOpacity
+                style={s.planCard}
+                activeOpacity={0.85}
+                accessibilityRole="button"
+                onPress={() =>
+                  navigation.navigate(STRING.SCREEN.TRIP_WHERE, {town: plannerTown.site_id})
+                }>
+                <View style={s.planIcon}>
+                  <Ionicons name="map-outline" size={20} color={C.amberInk} />
+                </View>
+                <View style={s.planText}>
+                  <Text style={s.planTitle}>
+                    {t('ROUTES_LIST_SCREEN.PLAN_TITLE', {
+                      town: placeName(plannerTown, i18n.language),
+                    })}
+                  </Text>
+                  <Text style={s.planSub}>{t('ROUTES_LIST_SCREEN.PLAN_SUB')}</Text>
+                </View>
+                <Ionicons name="chevron-forward" size={18} color={C.amberInk} />
+              </TouchableOpacity>
+            )}
 
             {hasBannerFooter && (
               <View style={s.bannerWrap}>
@@ -599,6 +653,38 @@ const s = StyleSheet.create(scaleFontSizes({
     color: C.white,
     letterSpacing: 0.2,
   },
+  // Round, at the end of the "All stops" line: shares the whole route.
+  shareBtn: {
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    backgroundColor: C.oceanMid,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+
+  planCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    marginHorizontal: 16,
+    marginTop: 16,
+    padding: 14,
+    borderRadius: 14,
+    backgroundColor: C.amberPale,
+  },
+  planIcon: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: C.white,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  planText: {flex: 1},
+  planTitle: {fontSize: 15, fontWeight: '700', color: C.textDark},
+  planSub: {fontSize: 13, color: C.textMid, marginTop: 2},
+
   headerCurve: {
     position: 'absolute',
     bottom: 0,
@@ -638,9 +724,12 @@ const s = StyleSheet.create(scaleFontSizes({
 
   // Section header
   sectionHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
     paddingHorizontal: 20,
-    paddingTop: 22,
-    paddingBottom: 12,
+    paddingTop: 16,
+    paddingBottom: 10,
   },
   sectionTitle: {
     fontSize: 12,
