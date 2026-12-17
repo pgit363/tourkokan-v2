@@ -176,7 +176,14 @@ const TripWhereScreen = ({navigation, route}) => {
     didRestore.current = true;
 
     const saved = cart.filters || {};
-    setTowns(current => (current.length ? current : saved.town_site_ids || []));
+    // Opened from a bus route's "plan a trip there" card: that town is ticked
+    // too, after any already chosen. Too many for the trip's length, and the
+    // limit below keeps the newest, which is this one.
+    const fromRoute = route?.params?.town;
+    setTowns(current => {
+      const base = current.length ? current : saved.town_site_ids || [];
+      return fromRoute && !base.includes(fromRoute) ? [...base, fromRoute] : base;
+    });
     setInterests(current =>
       current.length ? current : saved.category_codes || [],
     );
