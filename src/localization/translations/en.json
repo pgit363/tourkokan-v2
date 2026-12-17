@@ -230,6 +230,7 @@
     "PLEASE_ENTER_VALID_EMAIL": "Please enter valid email",
     "PLEASE_ENTER_VALID_MOBILE": "Please enter valid mobile number",
     "PLEASE_ENTER_VALID_REFERRAL": "Please enter valid referral code",
+    "REFERRAL_NOT_FOUND": "Referral code not found — signed in without it.",
     "PLEASE_ACCEPT_PRIVACY": "Please accept privacy policy",
     "PLEASE_ENABLE_LOCATION": "Please enable your location from settings",
     "LOCATION_SERVICES_DISABLED": "Please enable your loaction from settings",

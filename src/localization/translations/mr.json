@@ -230,6 +230,7 @@
     "PLEASE_ENTER_VALID_EMAIL": "कृपया वैध ईमेल प्रविष्ट करा",
     "PLEASE_ENTER_VALID_MOBILE": "कृपया वैध मोबाईल क्रमांक प्रविष्ट करा",
     "PLEASE_ENTER_VALID_REFERRAL": "कृपया वैध रेफरल कोड प्रविष्ट करा",
+    "REFERRAL_NOT_FOUND": "रेफरल कोड सापडला नाही — त्याशिवाय साइन इन केले.",
     "PLEASE_ACCEPT_PRIVACY": "कृपया गोपनीयता धोरण स्वीकारा",
     "PLEASE_ENABLE_LOCATION": "कृपया स्थान सक्षम करा",
     "LOCATION_SERVICES_DISABLED": "लोकेशन सक्षम करण्यासाठी कृपया सेटिंगमधून आपली लोकेशन चालू करा.",
