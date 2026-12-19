@@ -33,10 +33,15 @@ import GlobalText from '../Components/Customs/Text';
 import CachedImage from '../Components/Customs/CachedImage';
 import CategoryArt from '../Components/Common/CategoryArt';
 import {C} from '../Components/Marketplace/theme';
-import {myTrips, getSavedTrip} from '../Services/Api/TripServices';
+import {
+  myTrips,
+  getSavedTrip,
+  startOwnTrip,
+} from '../Services/Api/TripServices';
 import {backPage, navigateTo} from '../Services/CommonMethods';
 import {createLogger} from '../Services/Logger';
 import {useResponsive} from '../Services/responsive';
+import {MediaListSkeleton} from '../Components/Common/Skeleton';
 
 const log = createLogger('MyTrips');
 
@@ -201,6 +206,9 @@ const TripCard = ({trip, onOpen, opening, t, lang, width}) => {
           </View>
 
           <View style={s.chips}>
+            {!!trip.self_built && (
+              <Chip icon="construct-outline" text={t('TRIP.BUILT_BY_YOU')} />
+            )}
             {trip.days > 0 && (
               <Chip
                 icon="calendar-outline"
@@ -241,11 +249,14 @@ const TripCard = ({trip, onOpen, opening, t, lang, width}) => {
 
       <View style={s.cardFoot}>
         <GlobalText text={madeWhen(trip.created_at, t)} style={s.cardWhen} />
-        {/* Stored on the device by the itinerary screen, so it opens on the road. */}
-        <View style={s.offline}>
-          <Ionicons name="cloud-done-outline" size={13} color={C.forestMid} />
-          <GlobalText text={t('TRIP.OFFLINE_BADGE')} style={s.offlineText} />
-        </View>
+        {/* Stored on the device by the itinerary screen, so it opens on the
+            road. A trip built by hand opens in its own screen, which does not. */}
+        {!trip.self_built && (
+          <View style={s.offline}>
+            <Ionicons name="cloud-done-outline" size={13} color={C.forestMid} />
+            <GlobalText text={t('TRIP.OFFLINE_BADGE')} style={s.offlineText} />
+          </View>
+        )}
       </View>
     </TouchableOpacity>
   );
@@ -293,6 +304,11 @@ const MyTripsScreen = ({navigation}) => {
 
   const open = useCallback(
     async trip => {
+      // Built by hand: its own screen, which loads it itself.
+      if (trip.self_built) {
+        navigateTo(navigation, t('SCREEN.OWN_TRIP'), {tripId: trip.id});
+        return;
+      }
       setOpeningId(trip.id);
       const res = await getSavedTrip(trip.id, navigation);
       const data = res?.data;
@@ -308,6 +324,22 @@ const MyTripsScreen = ({navigation}) => {
     },
     [navigation, t],
   );
+
+  /**
+   * Build my own trip: straight to its own screen, which asks for the towns
+   * and finds places. The AI's questions do not apply to a trip built by hand.
+   */
+  const [startingOwn, setStartingOwn] = useState(false);
+  const buildOwn = useCallback(async () => {
+    setStartingOwn(true);
+    const res = await startOwnTrip(null, 2, navigation);
+    setStartingOwn(false);
+    if (res?.data?.success) {
+      navigateTo(navigation, t('SCREEN.OWN_TRIP'), {data: res.data.data});
+    } else {
+      setError(res?.data?.message || t('ALERT.WENT_WRONG'));
+    }
+  }, [navigation, t]);
 
   const empty = (
     <View style={s.empty}>
@@ -353,9 +385,7 @@ const MyTripsScreen = ({navigation}) => {
       </LinearGradient>
 
       {loading ? (
-        <View style={s.center}>
-          <ActivityIndicator size="large" color={C.oceanMid} />
-        </View>
+        <MediaListSkeleton count={5} thumb={112} thumbHeight={108} style={s.listContent} />
       ) : (
         <FlatList
           // A new key when the column count changes: FlatList cannot change
@@ -412,6 +442,18 @@ const MyTripsScreen = ({navigation}) => {
           activeOpacity={0.9}>
           <Ionicons name="sparkles-outline" size={16} color={C.white} />
           <GlobalText text={t('TRIP.PLAN_NEW')} style={s.ctaText} />
+        </TouchableOpacity>
+        <TouchableOpacity
+          style={s.ctaGhost}
+          onPress={buildOwn}
+          disabled={startingOwn}
+          activeOpacity={0.9}>
+          {startingOwn ? (
+            <ActivityIndicator size="small" color={C.oceanMid} />
+          ) : (
+            <Ionicons name="construct-outline" size={16} color={C.oceanMid} />
+          )}
+          <GlobalText text={t('TRIP.BUILD_OWN')} style={s.ctaGhostText} />
         </TouchableOpacity>
       </View>
     </View>
@@ -587,8 +629,13 @@ const s = StyleSheet.create({
     backgroundColor: C.cream,
     borderTopWidth: 1,
     borderTopColor: C.line,
+    // Side by side, so the bar stays as tall as it was with one button.
+    flexDirection: 'row',
+    gap: 10,
   },
   cta: {
+    flex: 1,
+    paddingHorizontal: 8,
     height: 50,
     borderRadius: 14,
     backgroundColor: C.oceanMid,
@@ -597,7 +644,21 @@ const s = StyleSheet.create({
     justifyContent: 'center',
     gap: 8,
   },
-  ctaText: {fontSize: 15, fontWeight: '700', color: C.white},
+  ctaText: {fontSize: 15, fontWeight: '700', color: C.white, flexShrink: 1},
+  ctaGhost: {
+    flex: 1,
+    paddingHorizontal: 8,
+    height: 50,
+    borderRadius: 14,
+    borderWidth: 1.5,
+    borderColor: C.oceanMid,
+    backgroundColor: C.white,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+  },
+  ctaGhostText: {fontSize: 15, fontWeight: '700', color: C.oceanMid, flexShrink: 1},
 });
 
 export default MyTripsScreen;

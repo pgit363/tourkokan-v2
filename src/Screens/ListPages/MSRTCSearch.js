@@ -1,10 +1,9 @@
-import React, {useEffect, useState, useCallback, useRef} from 'react';
+import React, {useEffect, useState, useCallback} from 'react';
 import {
   View,
   Text,
   TouchableOpacity,
   StyleSheet,
-  Animated,
   Image,
   ScrollView,
   useWindowDimensions,
@@ -25,6 +24,7 @@ import {useRoutesOfflineGate} from '../../Components/Common/RoutesOfflineGate';
 import MSRTCSearchPanel from '../../Components/Common/MSRTCSearchPanel';
 import {createLogger} from '../../Services/Logger';
 import {scaleFontSizes, isTabletDevice} from '../../Services/responsive';
+import {Shape, SkeletonGroup} from '../../Components/Common/Skeleton';
 
 const log = createLogger('MSRTCSearch');
 
@@ -51,32 +51,16 @@ const C = {
 
 // ─── Shimmer hook ─────────────────────────────────────────────────────────────
 
-const useShimmer = () => {
-  const anim = useRef(new Animated.Value(0)).current;
-  useEffect(() => {
-    const loop = Animated.loop(
-      Animated.sequence([
-        Animated.timing(anim, {toValue: 1, duration: 800, useNativeDriver: true}),
-        Animated.timing(anim, {toValue: 0, duration: 800, useNativeDriver: true}),
-      ]),
-    );
-    loop.start();
-    return () => loop.stop();
-  }, [anim]);
-  return anim.interpolate({inputRange: [0, 1], outputRange: [0.35, 0.8]});
-};
-
 // ─── Skeleton ─────────────────────────────────────────────────────────────────
 
 const SkeletonCard = () => {
-  const opacity = useShimmer();
   return (
-    <Animated.View style={[sk.card, {opacity}]}>
-      <View style={sk.fieldFull} />
+    <SkeletonGroup style={sk.card}>
+      <Shape style={sk.fieldFull} />
       <View style={sk.gap} />
-      <View style={sk.fieldFull} />
-      <View style={sk.searchBtn} />
-    </Animated.View>
+      <Shape style={sk.fieldFull} />
+      <Shape style={sk.searchBtn} />
+    </SkeletonGroup>
   );
 };
 

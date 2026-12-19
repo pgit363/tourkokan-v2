@@ -21,6 +21,11 @@ import {backPage, checkLogin, useGoBackHandler, navigateTo} from '../../Services
 import {useConnectivityGate} from '../../Components/Common/useConnectivityGate';
 import RouteCard, {BUS_IMAGES} from '../../Components/Common/RouteCard';
 import {localDateTime} from '../../Services/busTime';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import NetInfo from '@react-native-community/netinfo';
+import {allRoutes} from '../../Services/Timetable/offlineTimetable';
+import {clockOf} from '../../Services/Timetable/timetableRows';
+import {RouteListSkeleton} from '../../Components/Common/Skeleton';
 import {createLogger} from '../../Services/Logger';
 import {scaleFontSizes} from '../../Services/responsive';
 
@@ -185,7 +190,31 @@ const BusRouteList = ({navigation}) => {
     };
   }, []);
 
+  // Every route from the timetable saved on the phone (TK-11), on one page.
+  const showFromPhone = async () => {
+    const local = await allRoutes(clockOf(new Date()));
+    if (!local || !isMounted.current) {
+      return false;
+    }
+    const pageData = local.data.data.data;
+    listRef.current = pageData;
+    setList(pageData);
+    setTotal(pageData.length);
+    currentPageRef.current = 1;
+    lastPageRef.current = 1;
+    setIsLoading(false);
+    return true;
+  };
+
   const init = async () => {
+    // No connection, or offline mode: the phone's timetable, with no "go
+    // online" prompt. Without one on the phone, as before.
+    const net = await NetInfo.fetch();
+    const mode = await AsyncStorage.getItem('mode').catch(() => null);
+    if ((!net.isConnected || mode === 'false') && (await showFromPhone())) {
+      return;
+    }
+
     const cached = await getFromStorage(t('STORAGE.BUS_ROUTES_RESPONSE'));
     if (cached) {
       try {
@@ -247,6 +276,11 @@ const BusRouteList = ({navigation}) => {
       );
       if (!isMounted.current) return;
 
+      // The server can't be reached: the timetable saved on the phone.
+      if (!res?.data?.success && !loadMore && (await showFromPhone())) {
+        return;
+      }
+
       if (res?.data?.success) {
         const pageData = res.data.data?.data || [];
         const last = res.data.data?.last_page ?? 1;
@@ -300,15 +334,6 @@ const BusRouteList = ({navigation}) => {
     [openRoute],
   );
 
-  if (isLoading) {
-    return (
-      <View style={[s.root, {justifyContent: 'center', alignItems: 'center'}]}>
-        <SystemBars style="light" />
-        <ActivityIndicator size="large" color="#1B6B7B" />
-      </View>
-    );
-  }
-
   return (
     <View style={s.root}>
       <SystemBars style="light" />
@@ -352,7 +377,11 @@ const BusRouteList = ({navigation}) => {
         renderItem={renderItem}
         onEndReached={loadMore}
         onEndReachedThreshold={0.3}
-        ListEmptyComponent={!isLoading ? <ComingSoon /> : null}
+        // Loading: the header is already there, and cards the size of the
+        // real ones hold their place, so nothing jumps when the routes land.
+        ListEmptyComponent={
+          isLoading ? <RouteListSkeleton count={5} cardStyle={s.card} /> : <ComingSoon />
+        }
         ListFooterComponent={
           isLoadingMore ? (
             <View style={s.footer}>
@@ -362,7 +391,7 @@ const BusRouteList = ({navigation}) => {
         }
         contentContainerStyle={[
           s.listContent,
-          list.length === 0 && s.emptyContainer,
+          list.length === 0 && !isLoading && s.emptyContainer,
         ]}
         showsVerticalScrollIndicator={false}
       />

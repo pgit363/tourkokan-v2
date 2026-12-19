@@ -24,7 +24,14 @@
  * from step 1, so a trip reopened fresh still reads as words rather than ids.
  */
 import React, {useCallback, useEffect, useMemo, useState} from 'react';
-import {ScrollView, StyleSheet, TouchableOpacity, View} from 'react-native';
+import {
+  ActivityIndicator,
+  Alert,
+  ScrollView,
+  StyleSheet,
+  TouchableOpacity,
+  View,
+} from 'react-native';
 import {SystemBars} from 'react-native-edge-to-edge';
 import {useFocusEffect} from '@react-navigation/native';
 import Ionicons from 'react-native-vector-icons/Ionicons';
@@ -46,6 +53,7 @@ import {
   tripReturn,
 } from '../Services/tripAccount';
 import {isGuestUser} from '../Components/Common/GuestGateModal';
+import {startOwnTrip} from '../Services/Api/TripServices';
 
 // ── Pieces ──────────────────────────────────────────────────────────────────
 
@@ -219,6 +227,24 @@ const TripReviewScreen = ({navigation, route}) => {
     );
   };
 
+  /**
+   * Build it by hand instead: the places become the trip's shortlist and the
+   * traveller puts them on days themselves. Free, so no sign-in is asked for.
+   */
+  const [building, setBuilding] = useState(false);
+  const onBuildOwn = async () => {
+    setBuilding(true);
+    const res = await startOwnTrip(cart.tripId, days, navigation);
+    setBuilding(false);
+    if (res?.data?.success) {
+      // The cart was used up; the next place ticked starts a new one.
+      refresh(undefined, navigation);
+      navigation.navigate(STRING.SCREEN.OWN_TRIP, {data: res.data.data});
+    } else {
+      Alert.alert('', res?.data?.message || t('ALERT.WENT_WRONG'));
+    }
+  };
+
   return (
     <View style={s.screen}>
       <SystemBars style="light" />
@@ -367,6 +393,26 @@ const TripReviewScreen = ({navigation, route}) => {
             />
           </View>
         </View>
+
+        {!express && places.length > 0 && (
+          <TouchableOpacity
+            style={s.own}
+            onPress={onBuildOwn}
+            disabled={building}
+            accessibilityRole="button"
+            activeOpacity={0.85}>
+            <Ionicons name="construct-outline" size={18} color={C.oceanMid} />
+            <View style={s.freeBody}>
+              <GlobalText text={t('TRIP.STEP4_BUILD_OWN')} style={s.ownTitle} />
+              <GlobalText text={t('TRIP.STEP4_BUILD_OWN_SUB')} style={s.freetxt} />
+            </View>
+            {building ? (
+              <ActivityIndicator size="small" color={C.oceanMid} />
+            ) : (
+              <Ionicons name="chevron-forward" size={18} color={C.oceanMid} />
+            )}
+          </TouchableOpacity>
+        )}
       </ScrollView>
 
       <StepFooter
@@ -490,6 +536,18 @@ const s = StyleSheet.create({
     justifyContent: 'center',
   },
   freeBody: {flex: 1, minWidth: 0},
+  own: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    marginTop: 12,
+    padding: 14,
+    borderRadius: 14,
+    borderWidth: 1.5,
+    borderColor: C.oceanMid,
+    backgroundColor: C.white,
+  },
+  ownTitle: {fontSize: 14.5, fontWeight: '800', color: C.oceanMid, textAlign: 'left'},
   freeTitle: {fontSize: 14.5, fontWeight: '800', color: C.oceanDeep, textAlign: 'left'},
   freetxt: {fontSize: 12.5, color: C.textMid, marginTop: 3, lineHeight: 18, textAlign: 'left'},
 });

@@ -43,6 +43,7 @@ import MapView, {Marker} from 'react-native-maps';
 import Clipboard from '@react-native-clipboard/clipboard';
 import CheckNet from '../Components/Common/CheckNet';
 import SkeletonBox from '../Components/Common/SkeletonBox';
+import {SkeletonGroup} from '../Components/Common/Skeleton';
 import {createLogger} from '../Services/Logger';
 import {scaleFontSizes} from '../Services/responsive';
 
@@ -104,9 +105,9 @@ const formatWallet = amount => {
 // ─── Skeleton ──────────────────────────────────────────────────────────────────
 
 const ProfileViewSkeleton = ({onBack}) => (
-  <View>
+  <SkeletonGroup>
     {/* Map area */}
-    <View style={{height: MAP_HEIGHT, backgroundColor: '#C8D1D6', position: 'relative'}}>
+    <View style={{height: MAP_HEIGHT, backgroundColor: '#D3E2E5', position: 'relative'}}>
       <TouchableOpacity
         style={{
           position: 'absolute', top: 14, left: 14,
@@ -141,7 +142,7 @@ const ProfileViewSkeleton = ({onBack}) => (
       left: 16,
       width: PHOTO_SIZE, height: PHOTO_SIZE,
       borderRadius: PHOTO_SIZE / 2,
-      backgroundColor: '#B0BBC1',
+      backgroundColor: '#D3E2E5',
       borderWidth: 3, borderColor: C.white,
     }} />
 
@@ -169,7 +170,7 @@ const ProfileViewSkeleton = ({onBack}) => (
       <SkeletonBox width="100%" height={50} borderRadius={14} style={{marginBottom: 12}} />
       <SkeletonBox width="100%" height={50} borderRadius={14} style={{marginBottom: 20}} />
     </View>
-  </View>
+  </SkeletonGroup>
 );
 
 // ─── Component ─────────────────────────────────────────────────────────────────
@@ -470,8 +471,9 @@ const ProfileView = ({navigation, ...props}) => {
   // ── Derived ───────────────────────────────────────────────────────────────────
   const completion = calcCompletion(profile);
   const personalInfoComplete = !!(profile.gender && profile.dob);
-  const showCompletionCard = profile.id && completion < 100;
-  const showPersonalCard = !!profile.id;
+  // Not for a guest: there is no profile to complete until they sign in.
+  const showCompletionCard = !isGuest && profile.id && completion < 100;
+  const showPersonalCard = !isGuest && !!profile.id;
   const showInfoBox = profile.id && completion < 100;
 
   const photoUri = profile.profile_picture
@@ -641,6 +643,22 @@ const ProfileView = ({navigation, ...props}) => {
 
         {/* ── Content section ── */}
         <View style={s.content}>
+
+          {/* Guests open the app without signing in, so this is where they
+              find it: what an account adds, and one button. */}
+          {isGuest && (
+            <View style={s.guestCard}>
+              <Text style={s.guestTitle}>{t('GUEST_GATE.PROFILE_TITLE')}</Text>
+              <Text style={s.guestText}>{t('GUEST_GATE.PROFILE_TEXT')}</Text>
+              <TouchableOpacity
+                style={s.guestBtn}
+                onPress={handleGuestLogin}
+                activeOpacity={0.85}
+                accessibilityRole="button">
+                <Text style={s.guestBtnText}>{t('SITE_DETAIL.LOGIN_REGISTER')}</Text>
+              </TouchableOpacity>
+            </View>
+          )}
 
           {/* Profile completion card */}
           {showCompletionCard && (
@@ -1072,7 +1090,7 @@ const s = StyleSheet.create(scaleFontSizes({
   },
   mapSkeletonBg: {
     flex: 1,
-    backgroundColor: '#C8D6DA',
+    backgroundColor: '#D3E2E5',
   },
 
   // Back btn — inside mapClip, absolutely positioned
@@ -1189,6 +1207,25 @@ const s = StyleSheet.create(scaleFontSizes({
   },
 
   // ── Completion card
+  guestCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 16,
+    padding: 16,
+    marginBottom: 16,
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+    gap: 8,
+  },
+  guestTitle: {fontSize: 16, fontWeight: '700', color: '#111827'},
+  guestText: {fontSize: 13.5, lineHeight: 19, color: '#4B5563'},
+  guestBtn: {
+    marginTop: 4,
+    backgroundColor: '#1B6B7B',
+    borderRadius: 12,
+    paddingVertical: 12,
+    alignItems: 'center',
+  },
+  guestBtnText: {fontSize: 15, fontWeight: '700', color: '#FFFFFF'},
   completionCard: {
     backgroundColor: '#FEF3C7',
     borderRadius: 14,

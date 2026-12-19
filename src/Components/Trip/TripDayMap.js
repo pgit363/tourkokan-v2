@@ -152,6 +152,8 @@ const TripDayMap = ({
   day,
   tripId,
   allowRoad = true,
+  roadOnTap = false,
+  straightNote,
   navigation,
   bottomOffset = 14,
 }) => {
@@ -172,14 +174,21 @@ const TripDayMap = ({
     navigation,
   );
   const canAsk = allowRoad && tripId != null && points.length >= 2;
+  // With roadOnTap the road is asked only once the traveller taps "Show road
+  // route" (TK-15); a road the plan already stores is drawn straight away,
+  // as it costs nothing.
+  const [wanted, setWanted] = useState(false);
+  useEffect(() => setWanted(false), [dayNumber]);
+  const askNow = canAsk && (!roadOnTap || wanted);
+  const offerRoad = canAsk && roadOnTap && !wanted && !asked;
 
   // Ask for the road once per saved day. Two places are the least a line
   // needs; a trip opened without its id (a sample) stays on straight lines.
   useEffect(() => {
-    if (!asked && canAsk) {
+    if (!asked && askNow) {
       fetchRoad();
     }
-  }, [asked, canAsk, fetchRoad]);
+  }, [asked, askNow, fetchRoad]);
 
   // The road in pieces: one for a day driven end to end; roads and dashed
   // crossings for a day with an island fort in it.
@@ -439,8 +448,10 @@ const TripDayMap = ({
   }
 
   let summary = t('TRIP.PLAN_MAP_STRAIGHT');
-  if (!allowRoad) {
-    summary = t('TRIP.PLAN_MAP_UNSAVED');
+  if (offerRoad) {
+    summary = t('OWN_TRIP.MAP_STRAIGHT');
+  } else if (!allowRoad) {
+    summary = straightNote || t('TRIP.PLAN_MAP_UNSAVED');
   } else if (onRoad) {
     summary = t(
       partByRoad ? 'TRIP.PLAN_MAP_PART_ROAD' : 'TRIP.PLAN_MAP_BY_ROAD',
@@ -735,11 +746,46 @@ const TripDayMap = ({
                   style={s.cardName}
                 />
                 <View style={s.summaryRow}>
-                  {!asked && canAsk && (
+                  {!asked && askNow && (
                     <ActivityIndicator size="small" color={C.oceanMid} />
                   )}
                   <GlobalText text={summary} style={s.cardMeta} />
                 </View>
+                {roadOnTap && points.length >= 2 && (
+                  <View style={s.roadBtns}>
+                    {offerRoad && (
+                      <TouchableOpacity
+                        style={s.roadBtn}
+                        onPress={() => setWanted(true)}
+                        accessibilityRole="button">
+                        <Ionicons
+                          name="trail-sign-outline"
+                          size={15}
+                          color={C.oceanMid}
+                        />
+                        <GlobalText
+                          text={t('OWN_TRIP.SHOW_ROAD')}
+                          style={s.roadBtnTxt}
+                        />
+                      </TouchableOpacity>
+                    )}
+                    {/* Directions for the whole day, from Google Maps. */}
+                    <TouchableOpacity
+                      style={s.roadBtn}
+                      onPress={() => open(navigateUrl(points))}
+                      accessibilityRole="button">
+                      <Ionicons
+                        name="map-outline"
+                        size={15}
+                        color={C.oceanMid}
+                      />
+                      <GlobalText
+                        text={t('OWN_TRIP.OPEN_IN_MAPS')}
+                        style={s.roadBtnTxt}
+                      />
+                    </TouchableOpacity>
+                  </View>
+                )}
                 {missing > 0 && (
                   <GlobalText
                     text={t('TRIP.PLAN_MAP_MISSING', {count: missing})}
@@ -784,6 +830,10 @@ TripDayMap.propTypes = {
   day: PropTypes.object,
   tripId: PropTypes.number,
   allowRoad: PropTypes.bool,
+  /** Ask for the road only when the traveller taps "Show road route". */
+  roadOnTap: PropTypes.bool,
+  /** What the card says while the road is held back, in place of "save". */
+  straightNote: PropTypes.string,
   navigation: PropTypes.object.isRequired,
   bottomOffset: PropTypes.number,
 };
@@ -873,6 +923,19 @@ const s = StyleSheet.create({
   },
   cardMeta: {fontSize: 13, color: C.textMid, textAlign: 'left', flexShrink: 1},
   cardNote: {fontSize: 12, color: C.textLight, textAlign: 'left'},
+  roadBtns: {flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 4},
+  roadBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    gap: 6,
+    paddingVertical: 6,
+    paddingHorizontal: 12,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: C.oceanMid,
+  },
+  roadBtnTxt: {fontSize: 13, fontWeight: '700', color: C.oceanMid},
   summaryRow: {flexDirection: 'row', alignItems: 'center', gap: 6},
 
   cardActions: {flexDirection: 'row', gap: 10},

@@ -27,6 +27,7 @@ import STRING from '../Services/Constants/STRINGS';
 import {backPage} from '../Services/CommonMethods';
 import {createLogger} from '../Services/Logger';
 import {scaleFontSizes, useResponsive} from '../Services/responsive';
+import {MediaListSkeleton} from '../Components/Common/Skeleton';
 
 const log = createLogger('MyEvents');
 
@@ -330,9 +331,7 @@ const MyEvents = ({navigation}) => {
 
       {/* Full-screen loader for initial fetch */}
       {loading && (
-        <View style={styles.loaderWrap}>
-          <ActivityIndicator size="large" color={C.accent} />
-        </View>
+        <MediaListSkeleton count={4} thumb={84} style={styles.listContent} />
       )}
 
       {/* List */}

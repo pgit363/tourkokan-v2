@@ -1,4 +1,4 @@
-import React, {useState, useCallback, useRef, useEffect} from 'react';
+import React, {useState, useCallback} from 'react';
 import {
   View,
   Text,
@@ -7,7 +7,6 @@ import {
   TouchableOpacity,
   Image,
   StyleSheet,
-  Animated,
   Modal,
   Pressable,
   BackHandler,
@@ -28,6 +27,7 @@ import STRING from '../Services/Constants/STRINGS';
 import CategoryArt from '../Components/Common/CategoryArt';
 import {createLogger} from '../Services/Logger';
 import {scaleFontSizes, useResponsive} from '../Services/responsive';
+import {Shape, SkeletonGroup} from '../Components/Common/Skeleton';
 
 const log = createLogger('MySubmissionsScreen');
 
@@ -54,43 +54,27 @@ const STATUS_CONFIG = {
 
 // ─── Shimmer skeleton ─────────────────────────────────────────────────────────
 
-const useShimmer = () => {
-  const anim = useRef(new Animated.Value(0)).current;
-  useEffect(() => {
-    const loop = Animated.loop(
-      Animated.sequence([
-        Animated.timing(anim, {toValue: 1, duration: 800, useNativeDriver: true}),
-        Animated.timing(anim, {toValue: 0, duration: 800, useNativeDriver: true}),
-      ]),
-    );
-    loop.start();
-    return () => loop.stop();
-  }, [anim]);
-  return anim.interpolate({inputRange: [0, 1], outputRange: [0.35, 0.82]});
-};
-
-const SkeletonCard = ({opacity}) => (
-  <Animated.View style={[sk.card, {opacity}]}>
-    <View style={sk.image} />
+const SkeletonCard = () => (
+  <View style={sk.card}>
+    <Shape style={sk.image} />
     <View style={sk.body}>
-      <View style={sk.line} />
-      <View style={sk.lineSm} />
+      <Shape style={sk.line} />
+      <Shape style={sk.lineSm} />
       <View style={sk.row}>
-        <View style={sk.badge} />
-        <View style={sk.badge} />
+        <Shape style={sk.badge} />
+        <Shape style={sk.badge} />
       </View>
     </View>
-  </Animated.View>
+  </View>
 );
 
 const SkeletonList = () => {
-  const opacity = useShimmer();
   return (
-    <>
+    <SkeletonGroup>
       {Array.from({length: 3}).map((_, i) => (
-        <SkeletonCard key={i} opacity={opacity} />
+        <SkeletonCard key={i} />
       ))}
-    </>
+    </SkeletonGroup>
   );
 };
 

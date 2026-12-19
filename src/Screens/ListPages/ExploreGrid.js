@@ -1,4 +1,4 @@
-import React, {useEffect, useState, useCallback, useRef} from 'react';
+import React, {useEffect, useRef, useState, useCallback} from 'react';
 import {
   View,
   Text,
@@ -6,7 +6,6 @@ import {
   StyleSheet,
   FlatList,
   Dimensions,
-  Animated,
   TextInput,
   Platform,
   RefreshControl,
@@ -35,9 +34,9 @@ import {setDestination, setLoader, setSource} from '../../Reducers/CommonActions
 import {checkLogin, useGoBackHandler} from '../../Services/CommonMethods';
 import Popup from '../../Components/Common/Popup';
 import {useConnectivityGate} from '../../Components/Common/useConnectivityGate';
-import {useGuestGate, isGuestUser} from '../../Components/Common/GuestGateModal';
 import {createLogger} from '../../Services/Logger';
 import {useResponsive} from '../../Services/responsive';
+import {Shape, SkeletonGroup} from '../../Components/Common/Skeleton';
 
 const log = createLogger('ExploreGrid');
 
@@ -65,32 +64,16 @@ const C = {
 
 // ─── Shimmer hook ─────────────────────────────────────────────────────────────
 
-const useShimmer = () => {
-  const anim = useRef(new Animated.Value(0)).current;
-  useEffect(() => {
-    const loop = Animated.loop(
-      Animated.sequence([
-        Animated.timing(anim, {toValue: 1, duration: 900, useNativeDriver: true}),
-        Animated.timing(anim, {toValue: 0, duration: 900, useNativeDriver: true}),
-      ]),
-    );
-    loop.start();
-    return () => loop.stop();
-  }, [anim]);
-  return anim.interpolate({inputRange: [0, 1], outputRange: [0.3, 0.8]});
-};
-
 // ─── Skeleton grid ────────────────────────────────────────────────────────────
 
 const SkeletonGrid = ({cellSize}) => {
-  const opacity = useShimmer();
   const sizeStyle = cellSize ? {width: cellSize, height: cellSize} : null;
   return (
-    <Animated.View style={[sk.grid, {opacity}]}>
+    <SkeletonGroup style={sk.grid}>
       {Array.from({length: 30}).map((_, i) => (
-        <View key={i} style={[sk.cell, sizeStyle]} />
+        <Shape key={i} style={[sk.cell, sizeStyle]} />
       ))}
-    </Animated.View>
+    </SkeletonGroup>
   );
 };
 
@@ -119,7 +102,6 @@ const ExploreGrid = ({route, navigation, ...props}) => {
   // On its tab this is a top-level page: no back arrow. Opened on its own
   // from elsewhere in the app, it keeps one.
   const isTabRoot = navigation.getState?.()?.type === 'tab';
-  const {show: showGuestPopup, modal: guestModal} = useGuestGate(navigation);
   const {modal: connectivityModal, ensureOnline} = useConnectivityGate();
   // Live grid sizing — reacts to rotation/split-screen; more columns on tablets.
   const {width: rWidth, isTablet} = useResponsive();
@@ -132,6 +114,9 @@ const ExploreGrid = ({route, navigation, ...props}) => {
   const [offline, setOffline] = useState(false);
   const [searchValue, setSearchValue] = useState('');
   const [loading, setLoading] = useState(true);
+  // A gallery request is on its way: the cache check must not end the
+  // loading state under it, or "No photos yet" flashes before the photos.
+  const fetching = useRef(false);
   const [isModalVisible, setIsModalVisible] = useState(false);
   const [selectedImageIdx, setSelectedImageIdx] = useState(0);
   const [refreshing, setRefreshing] = useState(false);
@@ -170,7 +155,9 @@ const ExploreGrid = ({route, navigation, ...props}) => {
           } catch (e) { log.warn("[caught]", e); }
         }
         props.setLoader(false);
-        setLoading(false);
+        if (!fetching.current) {
+          setLoading(false);
+        }
       });
     });
 
@@ -199,6 +186,7 @@ const ExploreGrid = ({route, navigation, ...props}) => {
     if (loading && !reset) return;
 
     setLoading(true);
+    fetching.current = true;
     comnPost('v2/getGallery', {
       apitype: 'list',
       global: 1,
@@ -221,6 +209,7 @@ const ExploreGrid = ({route, navigation, ...props}) => {
       })
       .catch(() => {})
       .finally(() => {
+        fetching.current = false;
         props.setLoader(false);
         setLoading(false);
         setRefreshing(false);
@@ -235,10 +224,6 @@ const ExploreGrid = ({route, navigation, ...props}) => {
 
   const loadMore = async () => {
     if (!loading && hasMore) {
-      if (nextPage >= 3 && (await isGuestUser())) {
-        showGuestPopup('Login to explore more gallery photos beyond page 2.');
-        return;
-      }
       // Offline mode → prompt to go online before paginating.
       ensureOnline(() => fetchData(nextPage));
     }
@@ -415,7 +400,6 @@ const ExploreGrid = ({route, navigation, ...props}) => {
       />
 
       <Popup message={alertMessage} onPress={() => setIsAlert(false)} visible={isAlert} />
-      {guestModal}
       {connectivityModal}
     </View>
   );

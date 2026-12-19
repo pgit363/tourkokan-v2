@@ -6,7 +6,6 @@ import {
   FlatList,
   TouchableOpacity,
   StyleSheet,
-  Animated,
   ActivityIndicator,
 } from 'react-native';
 import {SystemBars} from 'react-native-edge-to-edge';
@@ -15,11 +14,13 @@ import {connect} from 'react-redux';
 import {useTranslation} from 'react-i18next';
 import Ionicons from 'react-native-vector-icons/Ionicons';
 import {comnPost} from '../Services/Api/CommonServices';
+import NetInfo from '@react-native-community/netinfo';
+import {searchStops} from '../Services/Timetable/offlineTimetable';
 import {setDestination, setSource} from '../Reducers/CommonActions';
 import {checkLogin, useGoBackHandler} from '../Services/CommonMethods';
 import STRING from '../Services/Constants/STRINGS';
-import {useGuestGate, isGuestUser} from '../Components/Common/GuestGateModal';
 import {scaleFontSizes} from '../Services/responsive';
+import {Shape, SkeletonGroup} from '../Components/Common/Skeleton';
 
 // ─── Design tokens ─────────────────────────────────────────────────────────────
 
@@ -37,39 +38,23 @@ const C = {
 
 // ─── Skeleton ──────────────────────────────────────────────────────────────────
 
-const useShimmer = () => {
-  const anim = useRef(new Animated.Value(0)).current;
-  useEffect(() => {
-    const loop = Animated.loop(
-      Animated.sequence([
-        Animated.timing(anim, {toValue: 1, duration: 700, useNativeDriver: true}),
-        Animated.timing(anim, {toValue: 0, duration: 700, useNativeDriver: true}),
-      ]),
-    );
-    loop.start();
-    return () => loop.stop();
-  }, [anim]);
-  return anim.interpolate({inputRange: [0, 1], outputRange: [0.4, 0.85]});
-};
-
-const SkeletonRow = ({opacity}) => (
-  <Animated.View style={[sk.row, {opacity}]}>
-    <View style={sk.icon} />
+const SkeletonRow = () => (
+  <View style={sk.row}>
+    <Shape style={sk.icon} />
     <View style={sk.lines}>
-      <View style={sk.lineTitle} />
-      <View style={sk.lineSub} />
+      <Shape style={sk.lineTitle} />
+      <Shape style={sk.lineSub} />
     </View>
-  </Animated.View>
+  </View>
 );
 
 const SkeletonList = () => {
-  const opacity = useShimmer();
   return (
-    <>
+    <SkeletonGroup>
       {Array.from({length: 10}).map((_, i) => (
-        <SkeletonRow key={i} opacity={opacity} />
+        <SkeletonRow key={i} />
       ))}
-    </>
+    </SkeletonGroup>
   );
 };
 
@@ -92,13 +77,12 @@ const sk = StyleSheet.create(scaleFontSizes({
 // ─── Main Component ────────────────────────────────────────────────────────────
 
 const SearchPlace = ({navigation, route, ...props}) => {
-  const {t} = useTranslation();
+  const {t, i18n} = useTranslation();
   const insets = useSafeAreaInsets();
 
   const fieldType = route.params?.type || '';
   const isSource = fieldType === STRING.LABEL.SOURCE;
 
-  const {show: showGuestPopup, modal: guestModal} = useGuestGate(navigation);
 
   const [searchValue, setSearchValue] = useState('');
   const [placesList, setPlacesList] = useState([]);
@@ -118,9 +102,29 @@ const SearchPlace = ({navigation, route, ...props}) => {
     setTimeout(() => inputRef.current?.focus(), 300);
   }, []);
 
-  const fetchPlaces = (query, page, append) => {
+  // Bus stops from the timetable saved on the phone (TK-11), for picking a
+  // stop with no connection. False when the phone has none.
+  const placesFromPhone = async query => {
+    const rows = await searchStops(query);
+    if (!rows) {
+      return false;
+    }
+    // In Marathi, the Marathi name, as the server sends it.
+    const mr = i18n.language === 'mr';
+    setPlacesList(rows.map(r => ({...r, name: (mr && r.mr_name) || r.name})));
+    setHasMore(false);
+    setCurrentPage(1);
+    return true;
+  };
+
+  const fetchPlaces = async (query, page, append) => {
     if (page === 1) setIsLoading(true);
     else setIsLoadingMore(true);
+
+    if (page === 1 && !(await NetInfo.fetch()).isConnected && (await placesFromPhone(query))) {
+      setIsLoading(false);
+      return;
+    }
 
     comnPost(`v2/sites?page=${page}`, {
       search: query,
@@ -128,6 +132,9 @@ const SearchPlace = ({navigation, route, ...props}) => {
       type: 'bus',
     })
       .then(res => {
+        if (!res?.data?.success && page === 1) {
+          return placesFromPhone(query);
+        }
         if (res?.data?.success) {
           const data = res.data.data.data || [];
           const nextUrl = res.data.data.next_page_url;
@@ -153,10 +160,6 @@ const SearchPlace = ({navigation, route, ...props}) => {
 
   const onEndReached = async () => {
     if (!isLoadingMore && hasMore) {
-      if (currentPage >= 2 && (await isGuestUser())) {
-        showGuestPopup('Login to see more bus stops.');
-        return;
-      }
       fetchPlaces(searchValue, currentPage + 1, true);
     }
   };
@@ -298,7 +301,6 @@ const SearchPlace = ({navigation, route, ...props}) => {
           contentContainerStyle={placesList.length === 0 && s.emptyContainer}
         />
       )}
-      {guestModal}
     </View>
   );
 };

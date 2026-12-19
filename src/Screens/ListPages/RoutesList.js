@@ -1,6 +1,8 @@
 import React, {useEffect, useMemo, useRef, useState} from 'react';
 import {
-  Animated,
+  Linking,
+  Modal,
+  Pressable,
   useWindowDimensions,
   ScrollView,
   StyleSheet,
@@ -25,8 +27,10 @@ import RouteCard from '../../Components/Common/RouteCard';
 import ClockText from '../../Components/Common/ClockText';
 import {moderateScale, scaleFontSizes} from '../../Services/responsive';
 import {kmValue, placeName, rideOnRoute, routeSpan, stopArrival, stopTime} from '../../Services/busTime';
+import {routeStops} from '../../Services/Timetable/offlineTimetable';
 import {noteTimetableView, plannerTownFor, shareRoute} from '../../Services/routeGrowth';
 import STRING from '../../Services/Constants/STRINGS';
+import {Shape, SkeletonGroup} from '../../Components/Common/Skeleton';
 
 const log = createLogger('RoutesList');
 
@@ -64,45 +68,29 @@ const MAX_FONT_SCALE = 1.3;
 
 // ─── Shimmer hook ─────────────────────────────────────────────────────────────
 
-const useShimmer = () => {
-  const anim = useRef(new Animated.Value(0)).current;
-  useEffect(() => {
-    const loop = Animated.loop(
-      Animated.sequence([
-        Animated.timing(anim, {toValue: 1, duration: 750, useNativeDriver: true}),
-        Animated.timing(anim, {toValue: 0, duration: 750, useNativeDriver: true}),
-      ]),
-    );
-    loop.start();
-    return () => loop.stop();
-  }, [anim]);
-  return anim.interpolate({inputRange: [0, 1], outputRange: [0.35, 0.8]});
-};
-
 // ─── Skeleton Components ──────────────────────────────────────────────────────
 
-const SkeletonTimelineRow = ({opacity}) => (
-  <Animated.View style={[sk.timelineRow, {opacity}]}>
-    <View style={sk.time} />
+const SkeletonTimelineRow = () => (
+  <View style={sk.timelineRow}>
+    <Shape style={sk.time} />
     <View style={sk.dotWrap}>
-      <View style={sk.dot} />
-      <View style={sk.line} />
+      <Shape style={sk.dot} />
+      <Shape style={sk.line} />
     </View>
     <View style={sk.contentWrap}>
-      <View style={sk.contentName} />
-      <View style={sk.contentSub} />
+      <Shape style={sk.contentName} />
+      <Shape style={sk.contentSub} />
     </View>
-  </Animated.View>
+  </View>
 );
 
 const SkeletonList = () => {
-  const opacity = useShimmer();
   return (
-    <View style={sk.wrap}>
+    <SkeletonGroup style={sk.wrap}>
       {Array.from({length: 8}).map((_, i) => (
-        <SkeletonTimelineRow key={i} opacity={opacity} />
+        <SkeletonTimelineRow key={i} />
       ))}
-    </View>
+    </SkeletonGroup>
   );
 };
 
@@ -119,6 +107,58 @@ const sk = StyleSheet.create(scaleFontSizes({
 }));
 
 // ─── The traveller's own ride ────────────────────────────────────────────────
+
+/** A depot's name in the reader's language. */
+const depotName = (depot, lang) => (lang === 'mr' && depot?.mr_name ? depot.mr_name : depot?.name);
+
+/**
+ * The ⋮ menu in the header: share the route, call the MSRTC depot that runs
+ * it, report a correction. "Call" shows only when the depot has a number, which is entered in the admin panel; never a guessed one.
+ */
+const RouteMenu = ({open, anchor, onClose, onShare, onReport, depot, lang, t}) => {
+  if (!open) return null;
+  const phone = depot?.phone ? String(depot.phone).trim() : '';
+  const name = depotName(depot, lang);
+  const run = fn => () => {
+    onClose();
+    fn();
+  };
+  const openUrl = url => Linking.openURL(url).catch(e => log.warn('[depot] could not open', e));
+  const items = [
+    {key: 'share', icon: 'share-social-outline', label: t('ROUTES_LIST_SCREEN.MENU_SHARE'), onPress: onShare},
+    !!phone && {
+      key: 'call',
+      icon: 'call-outline',
+      label: t('ROUTES_LIST_SCREEN.MENU_CALL_DEPOT', {name}),
+      sub: t('ROUTES_LIST_SCREEN.DEPOT_NOTE'),
+      onPress: () => openUrl(`tel:${phone.replace(/[^\d+]/g, '')}`),
+    },
+    {key: 'report', icon: 'create-outline', label: t('ROUTES_LIST_SCREEN.MENU_REPORT'), onPress: onReport},
+  ].filter(Boolean);
+
+  return (
+    <Modal visible transparent animationType="fade" statusBarTranslucent onRequestClose={onClose}>
+      <Pressable style={s.menuBackdrop} onPress={onClose}>
+        <View style={[s.menu, {top: anchor.top, right: anchor.right}]}>
+          {items.map((it, i) => (
+            <TouchableOpacity
+              key={it.key}
+              style={[s.menuItem, i > 0 && s.menuItemLine]}
+              onPress={run(it.onPress)}
+              activeOpacity={0.7}
+              accessibilityRole="menuitem">
+              <Ionicons name={it.icon} size={19} color={C.oceanMid} />
+              <View style={s.menuText}>
+                <Text style={s.menuLabel} numberOfLines={2}>{it.label}</Text>
+                {!!it.sub && <Text style={s.menuSub}>{it.sub}</Text>}
+              </View>
+            </TouchableOpacity>
+          ))}
+        </View>
+      </Pressable>
+    </Modal>
+  );
+};
 
 const YourRide = ({board, alight, lang, t}) => {
   const at = time => {
@@ -327,6 +367,12 @@ const RoutesList = ({navigation, route}) => {
     });
 
   const [stops, setStops] = useState([]);
+  const [depot, setDepot] = useState(null);
+  const [menuOpen, setMenuOpen] = useState(false);
+  // Just under the ⋮ button: the header's top padding plus the button.
+  // measureInWindow leaves out the status bar on edge-to-edge Android.
+  const menuAnchor = {top: insets.top + 10 + 36 + 6, right: 16};
+  const openMenu = () => setMenuOpen(true);
   const [isLoading, setIsLoading] = useState(true);
   const [isOffline, setIsOffline] = useState(false);
   const [bannerObject, setBannerObject] = useState({});
@@ -357,8 +403,16 @@ const RoutesList = ({navigation, route}) => {
 
       if (stopsRes?.data?.success && Array.isArray(stopsRes.data.data)) {
         setStops(stopsRes.data.data);
+        setDepot(stopsRes.data.depot ?? null);
         if (stopsRes.data.data.length) {
           noteTimetableView();
+        }
+      } else if (routeItem?.id) {
+        // No connection, or the server can't be reached: the stops from the
+        // timetable saved on the phone (TK-11). No depot number there.
+        const local = await routeStops(routeItem.id);
+        if (local) {
+          setStops(local);
         }
       }
 
@@ -467,17 +521,24 @@ const RoutesList = ({navigation, route}) => {
           </Text>
 
           <TouchableOpacity
-            style={s.contactBtn}
-            onPress={openReport}
+            style={s.backBtn}
+            onPress={openMenu}
             activeOpacity={0.8}
-            hitSlop={{top: 8, bottom: 8, left: 8, right: 8}}>
-            <Ionicons name="create-outline" size={13} color={C.white} />
-            <Text style={s.contactBtnText}>{t('ROUTES_LIST_SCREEN.REPORT_BTN')}</Text>
+            hitSlop={{top: 8, bottom: 8, left: 8, right: 8}}
+            accessibilityRole="button"
+            accessibilityLabel={t('ROUTES_LIST_SCREEN.MENU_A11Y')}>
+            <Ionicons name="ellipsis-vertical" size={18} color={C.white} />
           </TouchableOpacity>
         </View>
 
         <View style={s.headerCurve} pointerEvents="none" />
       </LinearGradient>
+
+      {/* The route card stays put, overlapping the header's curve; the stops
+          scroll beneath it. */}
+      <View style={s.fixedTop}>
+        <RouteCard route={routeItem} stops={cardStops} />
+      </View>
 
       {/* ── Content ── */}
       <ScrollView
@@ -485,9 +546,6 @@ const RoutesList = ({navigation, route}) => {
         style={s.list}
         contentContainerStyle={stops.length === 0 && !isLoading && s.emptyContainer}
         showsVerticalScrollIndicator={false}>
-        {/* The route card overlaps the header's curve, and scrolls with the stops. */}
-        <RouteCard route={routeItem} stops={cardStops} style={s.headCard} />
-
         {board >= 0 && (
           <YourRide
             board={stops[board]}
@@ -514,15 +572,6 @@ const RoutesList = ({navigation, route}) => {
               <Text style={s.sectionTitle}>
                 {t('ROUTES_LIST_SCREEN.ALL_STOPS')} · {stops.length}
               </Text>
-              <TouchableOpacity
-                style={s.shareBtn}
-                onPress={onShare}
-                activeOpacity={0.8}
-                hitSlop={{top: 6, bottom: 6, left: 6, right: 6}}
-                accessibilityRole="button"
-                accessibilityLabel={t('ROUTES_LIST_SCREEN.SHARE_BTN')}>
-                <Ionicons name="share-social" size={20} color={C.white} />
-              </TouchableOpacity>
             </View>
 
             <View
@@ -599,7 +648,20 @@ const RoutesList = ({navigation, route}) => {
         <View style={{height: insets.bottom + 24}} />
       </ScrollView>
       {offlineModal}
-      <DataAccuracyNotice onReport={openReport} deferWhile={offlineGateUp} />
+      <RouteMenu
+        open={menuOpen}
+        anchor={menuAnchor}
+        onClose={() => setMenuOpen(false)}
+        onShare={onShare}
+        onReport={openReport}
+        depot={depot}
+        lang={i18n.language}
+        t={t}
+      />
+      <DataAccuracyNotice
+        onReport={openReport}
+        deferWhile={offlineGateUp || menuOpen}
+      />
     </View>
   );
 };
@@ -636,33 +698,6 @@ const s = StyleSheet.create(scaleFontSizes({
     color: C.white,
     letterSpacing: 0.2,
   },
-  contactBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-    borderRadius: 20,
-    backgroundColor: 'rgba(255,255,255,0.18)',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.3)',
-  },
-  contactBtnText: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: C.white,
-    letterSpacing: 0.2,
-  },
-  // Round, at the end of the "All stops" line: shares the whole route.
-  shareBtn: {
-    width: 42,
-    height: 42,
-    borderRadius: 21,
-    backgroundColor: C.oceanMid,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-
   planCard: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -697,10 +732,30 @@ const s = StyleSheet.create(scaleFontSizes({
   },
 
   // List
-  list: {flex: 1, marginTop: -24},
+  fixedTop: {marginTop: -24, marginHorizontal: 16, zIndex: 1},
+  list: {flex: 1},
   emptyContainer: {flexGrow: 1},
 
-  headCard: {marginTop: 8, marginHorizontal: 16},
+  // The ⋮ menu
+  menuBackdrop: {flex: 1},
+  menu: {
+    position: 'absolute',
+    width: 290,
+    borderRadius: 14,
+    backgroundColor: C.white,
+    paddingVertical: 4,
+    elevation: 8,
+    shadowColor: '#000',
+    shadowOpacity: 0.18,
+    shadowRadius: 12,
+    shadowOffset: {width: 0, height: 4},
+  },
+  menuItem: {flexDirection: 'row', alignItems: 'flex-start', gap: 12, paddingVertical: 12, paddingHorizontal: 14},
+  menuItemLine: {borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: '#E7E1D6'},
+  menuText: {flex: 1, flexShrink: 1},
+  menuLabel: {fontSize: 15, fontWeight: '600', color: C.textDark},
+  menuSub: {fontSize: 12, color: C.textLight, marginTop: 2},
+
 
   // Offline banner
   offlineBanner: {

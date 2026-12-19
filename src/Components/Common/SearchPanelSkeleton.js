@@ -1,27 +1,23 @@
 import React from 'react';
 import {View} from 'react-native';
 import styles from './Styles';
-import {Skeleton} from '@rneui/themed';
+import {Shape as Skeleton, SkeletonGroup} from './Skeleton';
 
 const SearchPanelSkeleton = () => {
   return (
-    <View>
-      <Skeleton
-        animation="pulse"
-        variant="text"
-        style={styles.fieldsViewSkeleton}
-      />
-      <Skeleton
-        animation="pulse"
-        variant="text"
-        style={styles.fieldsViewSkeleton}
-      />
-      <Skeleton
-        animation="pulse"
-        variant="text"
-        style={styles.searchButtonSkeleton}
-      />
-    </View>
+    <SkeletonGroup>
+      <View>
+        <Skeleton
+          style={styles.fieldsViewSkeleton}
+        />
+        <Skeleton
+          style={styles.fieldsViewSkeleton}
+        />
+        <Skeleton
+          style={styles.searchButtonSkeleton}
+        />
+      </View>
+    </SkeletonGroup>
   );
 };
 

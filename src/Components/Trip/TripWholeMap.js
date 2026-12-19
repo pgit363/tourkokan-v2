@@ -113,7 +113,14 @@ WholePin.propTypes = {
 
 // ── The map ─────────────────────────────────────────────────────────────────
 
-const TripWholeMap = ({days, roads, loading, onOpenDay, bottomOffset = 14}) => {
+const TripWholeMap = ({
+  days,
+  roads,
+  loading,
+  onOpenDay,
+  onShowRoads,
+  bottomOffset = 14,
+}) => {
   const {t, i18n} = useTranslation();
   const mapRef = useRef(null);
   const [mapType, toggleMapType] = useMapType();
@@ -220,6 +227,15 @@ const TripWholeMap = ({days, roads, loading, onOpenDay, bottomOffset = 14}) => {
     (sum, l) => sum + (Number(roads?.[l.dayNumber]?.distance_km) || 0),
     0,
   );
+
+  // Days whose road is still unknown: with onShowRoads they are asked only
+  // once the traveller taps "Show road routes" (TK-15).
+  const offerRoads =
+    !!onShowRoads &&
+    !loading &&
+    perDay.some(
+      d => d.points.length >= 2 && roads?.[d.dayNumber] === undefined,
+    );
 
   let summary = t('TRIP.WHOLE_STRAIGHT');
   if (loading) {
@@ -365,6 +381,22 @@ const TripWholeMap = ({days, roads, loading, onOpenDay, bottomOffset = 14}) => {
                 )}
                 <GlobalText text={summary} style={s.cardMeta} />
               </View>
+              {offerRoads && (
+                <TouchableOpacity
+                  style={s.roadBtn}
+                  onPress={onShowRoads}
+                  accessibilityRole="button">
+                  <Ionicons
+                    name="trail-sign-outline"
+                    size={15}
+                    color={C.oceanMid}
+                  />
+                  <GlobalText
+                    text={t('TRIP.WHOLE_SHOW_ROADS')}
+                    style={s.roadBtnTxt}
+                  />
+                </TouchableOpacity>
+              )}
             </View>
             {/* A chip a day, in its colour: the map's key, and the way into
                 each day. */}
@@ -400,6 +432,8 @@ TripWholeMap.propTypes = {
   days: PropTypes.array.isRequired,
   roads: PropTypes.object,
   loading: PropTypes.bool,
+  /** Shows "Show road routes" while some days' roads are unknown. */
+  onShowRoads: PropTypes.func,
   onOpenDay: PropTypes.func.isRequired,
   bottomOffset: PropTypes.number,
 };
@@ -490,6 +524,19 @@ const s = StyleSheet.create({
   },
   cardMeta: {fontSize: 13, color: C.textMid, textAlign: 'left', flexShrink: 1},
   summaryRow: {flexDirection: 'row', alignItems: 'center', gap: 6},
+  roadBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    gap: 6,
+    marginTop: 6,
+    paddingVertical: 6,
+    paddingHorizontal: 12,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: C.oceanMid,
+  },
+  roadBtnTxt: {fontSize: 13, fontWeight: '700', color: C.oceanMid},
 
   mainBtn: {
     flexDirection: 'row',

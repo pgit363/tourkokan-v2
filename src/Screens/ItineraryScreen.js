@@ -502,12 +502,14 @@ const ItineraryScreen = ({navigation, route}) => {
   const [draft, setDraft] = useState(null);
   /** The cards, or the same day on a map in their place. */
   const [view, setView] = useState('list');
-  // Every day's road for the whole-trip map, asked only while it is on screen.
+  // Every day's road for the whole-trip map, asked only once the traveller
+  // taps "Show road routes" on it (TK-15). Roads the plan stores show anyway.
+  const [wholeRoadsOn, setWholeRoadsOn] = useState(false);
   const {roads: tripRoads, loading: roadsLoading} = useTripRoads(
     planTripId,
     shown?.days,
     navigation,
-    whole && view === 'map',
+    whole && view === 'map' && wholeRoadsOn,
   );
   const [saving, setSaving] = useState(false);
   const [justSaved, setJustSaved] = useState(false);
@@ -918,6 +920,9 @@ const ItineraryScreen = ({navigation, route}) => {
               roads={wholeRoads}
               loading={roadsLoading}
               onOpenDay={showDay}
+              onShowRoads={
+                planTripId != null ? () => setWholeRoadsOn(true) : undefined
+              }
             />
           ) : (
             <TripWholeList
@@ -950,6 +955,7 @@ const ItineraryScreen = ({navigation, route}) => {
             day={shownDay}
             tripId={planTripId}
             allowRoad={roadFits}
+            roadOnTap
             navigation={navigation}
           />
         ) : (

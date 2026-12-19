@@ -13,7 +13,7 @@ import Ionicons from 'react-native-vector-icons/Ionicons';
 import {setSource, setDestination, setLoader} from '../../Reducers/CommonActions';
 import {navigateTo} from '../../Services/CommonMethods';
 import STRING from '../../Services/Constants/STRINGS';
-import {useGuestGate, isGuestUser, GUEST_KEYS, incrementGuestCount} from './GuestGateModal';
+import {openWithTimetable} from '../../Services/Timetable/offlineTimetable';
 import {useConnectivityGate} from './useConnectivityGate';
 import {scaleFontSizes} from '../../Services/responsive';
 import {shadow} from '../../Services/shadow';
@@ -37,7 +37,6 @@ const C = {
 
 const MSRTCSearchPanel = ({navigation, ...props}) => {
   const {t} = useTranslation();
-  const {show: showGuestPopup, modal: guestModal} = useGuestGate(navigation);
   const {modal: connectivityModal, ensureOnline} = useConnectivityGate();
   const [errorText, setErrorText] = useState('');
 
@@ -53,9 +52,10 @@ const MSRTCSearchPanel = ({navigation, ...props}) => {
   const isValid = !!(props.source?.id && props.destination?.id);
   const canSwap = !!(srcName || destName);
 
-  // Routes need live data → gate source/destination pickers + search by mode.
+  // A connection is needed only when the timetable is not on the phone (TK-11).
+  const whenReady = openWithTimetable(ensureOnline);
   const pressedSource = () =>
-    ensureOnline(() =>
+    whenReady(() =>
       navigateTo(navigation, t('SCREEN.SEARCH_PLACE'), {
         type: STRING.LABEL.SOURCE,
         from: t('SCREEN.ROUTES'),
@@ -63,7 +63,7 @@ const MSRTCSearchPanel = ({navigation, ...props}) => {
     );
 
   const pressedDest = () =>
-    ensureOnline(() =>
+    whenReady(() =>
       navigateTo(navigation, t('SCREEN.SEARCH_PLACE'), {
         type: STRING.LABEL.DESTINATION,
         from: t('SCREEN.ROUTES'),
@@ -89,14 +89,8 @@ const MSRTCSearchPanel = ({navigation, ...props}) => {
       setErrorText(t('ALERT.SOURCE_DESTINATION_REQUIRED'));
       return;
     }
-    const count = await incrementGuestCount(GUEST_KEYS.ROUTE_SEARCH_COUNT);
-    if (count > 2 && (await isGuestUser())) {
-      showGuestPopup('Login to search more routes. Guest users are limited to 2 searches.');
-      return;
-    }
     setErrorText('');
-    // Offline mode → prompt to go online before searching routes.
-    ensureOnline(() =>
+    whenReady(() =>
       navigateTo(navigation, t('SCREEN.ALL_ROUTES_SEARCH'), {
         source: props.source,
         destination: props.destination,
@@ -200,7 +194,6 @@ const MSRTCSearchPanel = ({navigation, ...props}) => {
         <Text style={s.searchBtnText}>{t('MSRTC_SCREEN.SEARCH_BTN')}</Text>
       </TouchableOpacity>
 
-      {guestModal}
       {connectivityModal}
     </View>
   );

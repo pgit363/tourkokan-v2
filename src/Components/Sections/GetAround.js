@@ -17,6 +17,7 @@ import STRING from '../../Services/Constants/STRINGS';
 import {useCommunityOptions} from '../../Services/community';
 import {pointsFor} from '../../Services/communityPlace';
 import {useResponsive} from '../../Services/responsive';
+import {openWithTimetable} from '../../Services/Timetable/offlineTimetable';
 
 const TILES = [
   {
@@ -26,6 +27,8 @@ const TILES = [
     fg: '#7A5A0E',
     label: 'HOME.TILE_BUS',
     online: true,
+    // Open with no connection when the timetable is on the phone (TK-11).
+    timetable: true,
     screen: () => STRING.SCREEN.BUS_ROUTE_LIST,
   },
   {
@@ -108,7 +111,9 @@ const GetAround = ({navigation, ensureOnline}) => {
 
   const open = tile => {
     const go = () => navigation.navigate(tile.screen(t));
-    if (tile.online && ensureOnline) {
+    if (tile.timetable && ensureOnline) {
+      openWithTimetable(ensureOnline)(go);
+    } else if (tile.online && ensureOnline) {
       ensureOnline(go);
     } else {
       go();

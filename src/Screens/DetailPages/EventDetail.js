@@ -157,8 +157,8 @@ const EventDetail = ({navigation, route}) => {
     }
   };
 
+  // Open to guests: a shared event is how new people find the app.
   const handleShare = async () => {
-    if (await isGuestUser()) { setGuestVisible(true); return; }
     try {
       const result = await Share.share({
         title: event.title,

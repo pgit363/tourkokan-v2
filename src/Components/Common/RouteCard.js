@@ -2,8 +2,8 @@
  * RouteCard — one bus route at a glance. The same card on the Bus routes
  * list, in a bus search and at the top of the route's own page:
  *
- *   [bus]  ORDINARY EXPRESS
- *          12:20 AM  ●────🚌────○  2:13 AM
+ *   ██ ORDINARY EXPRESS ████████████ TOMORROW ██   (the bus type's colour)
+ *   [bus]  12:20 AM  ●────🚌────○  2:13 AM
  *          Kankavli            Sawantwadi
  *   ─────────────────────────────────────
  *   Distance      Stops        Duration
@@ -34,7 +34,13 @@ import PropTypes from 'prop-types';
 import ClockText from './ClockText';
 import {clockParts} from '../../Services/CommonMethods';
 import {formatDuration} from '../../Services/tripMap';
-import {busTypeColor, kmValue, placeName, routeSpan} from '../../Services/busTime';
+import {
+  busTypeColor,
+  busTypeTextColor,
+  kmValue,
+  placeName,
+  routeSpan,
+} from '../../Services/busTime';
 import {scaleFontSizes} from '../../Services/responsive';
 
 export const BUS_IMAGES = {
@@ -107,9 +113,25 @@ const RouteCard = ({route, stops, onPress, style}) => {
   const stopsCount =
     stops?.length || route?.route_stops_count || route?.route_stops?.length || 0;
   const distance = kmValue(route?.distance);
+  const bandColor = busTypeColor(route?.bus_type);
+  const bandText = {color: busTypeTextColor(bandColor)};
 
   const body = (
     <>
+      {/* The bus type across the top, in its MSRTC colour — as on a search
+          result (AllRoutesSearch). */}
+      {(!!busType || !!route?.tomorrow) && (
+        <View style={[s.band, {backgroundColor: bandColor}]}>
+          <Text style={[s.bandText, s.bandName, bandText]} numberOfLines={1}>
+            {busType}
+          </Text>
+          {/* Already left today (the list was asked for with the time). */}
+          {!!route?.tomorrow && (
+            <Text style={[s.bandText, bandText]}>{t('HOME.TOMORROW')}</Text>
+          )}
+        </View>
+      )}
+      <View style={s.inner}>
       <View style={s.top}>
         {/* The bus, where and as large as it has always been. */}
         <View style={s.busWrap}>
@@ -118,25 +140,6 @@ const RouteCard = ({route, stops, onPress, style}) => {
         </View>
 
         <View style={s.journey}>
-          {(!!busType || !!route?.tomorrow) && (
-            <View style={s.chips}>
-              {!!busType && (
-                <View style={[s.type, {backgroundColor: busTypeColor(route?.bus_type)}]}>
-                  <Text style={s.typeText} numberOfLines={1}>
-                    {busType}
-                  </Text>
-                </View>
-              )}
-              {/* Already left today (the list was asked for with the time). */}
-              {!!route?.tomorrow && (
-                <View style={[s.type, s.tomorrow]}>
-                  <Text style={[s.typeText, s.tomorrowText]} numberOfLines={1}>
-                    {t('HOME.TOMORROW')}
-                  </Text>
-                </View>
-              )}
-            </View>
-          )}
           <View style={s.times}>
             <ClockText clock={clockParts(startAt, t)} timeStyle={timeStyle} suffixStyle={suffixStyle} />
             {compact ? (
@@ -198,6 +201,7 @@ const RouteCard = ({route, stops, onPress, style}) => {
           compact={compact}
         />
       </View>
+      </View>
     </>
   );
 
@@ -233,7 +237,7 @@ const s = StyleSheet.create(
       borderRadius: 18,
       borderWidth: 1.5,
       borderColor: 'rgba(0,0,0,0.10)',
-      padding: 12,
+      overflow: 'hidden',
       ...Platform.select({
         ios: {
           shadowColor: C.oceanDeep,
@@ -243,6 +247,24 @@ const s = StyleSheet.create(
         },
       }),
     },
+    // Rounded to the border's inner edge (18 - 1.5), as on a search result.
+    band: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 10,
+      paddingHorizontal: 16,
+      paddingVertical: 6,
+      borderTopLeftRadius: 16.5,
+      borderTopRightRadius: 16.5,
+    },
+    bandName: {flex: 1},
+    bandText: {
+      fontSize: 11,
+      fontWeight: '700',
+      textTransform: 'uppercase',
+      letterSpacing: 0.6,
+    },
+    inner: {padding: 12},
     top: {flexDirection: 'row', alignItems: 'center', gap: 10},
     busWrap: {
       width: 80,
@@ -260,23 +282,6 @@ const s = StyleSheet.create(
     },
     bus: {width: 82, height: 82},
     journey: {flex: 1, minWidth: 0, gap: 6},
-    chips: {flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6},
-    tomorrow: {backgroundColor: C.oceanPale},
-    tomorrowText: {color: C.oceanDeep},
-    type: {
-      alignSelf: 'flex-start',
-      maxWidth: '100%',
-      paddingVertical: 4,
-      paddingHorizontal: 10,
-      borderRadius: 12,
-    },
-    typeText: {
-      fontSize: 10.5,
-      fontWeight: '800',
-      letterSpacing: 0.6,
-      textTransform: 'uppercase',
-      color: C.white,
-    },
     times: {flexDirection: 'row', alignItems: 'center', gap: 8},
     time: {
       fontSize: 20,

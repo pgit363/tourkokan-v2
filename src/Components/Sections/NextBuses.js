@@ -47,6 +47,7 @@ import {
   placeName,
   sameTown,
 } from '../../Services/busTime';
+import {openWithTimetable} from '../../Services/Timetable/offlineTimetable';
 
 const LIMIT = 4;
 const REFRESH_EVERY_MS = 45000;
@@ -249,10 +250,12 @@ const NextBuses = ({
     onPickTown(city);
   };
 
+  // With the timetable on the phone (TK-11), no connection is needed.
+  const whenReady = openWithTimetable(ensureOnline);
   const openTimetable = () =>
-    ensureOnline(() => navigateTo(navigation, STRING.SCREEN.BUS_ROUTE_LIST));
+    whenReady(() => navigateTo(navigation, STRING.SCREEN.BUS_ROUTE_LIST));
   const openRoute = route =>
-    ensureOnline(() =>
+    whenReady(() =>
       navigateTo(navigation, t('SCREEN.ROUTES_LIST'), {item: route}),
     );
 

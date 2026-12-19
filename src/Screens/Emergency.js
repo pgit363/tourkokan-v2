@@ -23,6 +23,7 @@ import i18n from '../localization/i18n';
 import { comnPost, dataSync, getFromStorage, saveToStorage } from '../Services/Api/CommonServices';
 import STRING from '../Services/Constants/STRINGS';
 import styles from './EmergencyStyles';
+import {MediaListSkeleton} from '../Components/Common/Skeleton';
 
 const getStaticOther = t => [
   {
@@ -435,9 +436,7 @@ const Emergency = ({ navigation }) => {
 
   const ListEmpty = () =>
     initialLoading ? (
-      <View style={styles.loaderContainer}>
-        <ActivityIndicator size="large" color="#DC2626" />
-      </View>
+      <MediaListSkeleton count={6} thumb={44} round />
     ) : (
       <View style={styles.loaderContainer}>
         <Text style={styles.emptyText}>{t('EMERGENCY_SCREEN.NO_CONTACTS')}</Text>

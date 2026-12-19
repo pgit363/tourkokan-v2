@@ -57,6 +57,7 @@ import STRING from '../../Services/Constants/STRINGS';
 import Ionicons from 'react-native-vector-icons/Ionicons';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {carryGuestTrip} from '../../Services/trip';
+import {startGuestSession} from '../../Services/Api/guestSession';
 import {returnTarget, withReturn} from '../../Services/tripAccount';
 import {createLogger} from '../../Services/Logger';
 
@@ -391,37 +392,11 @@ const Email = ({navigation, route, ...props}) => {
 
   const guestLogin = async () => {
     props.setLoader(true);
-    const data = {
-      is_guest: true,
-      name: `Guest_${Math.floor(Math.random() * 100000)}`,
-    };
-    try {
-      const res = await comnPost('v2/auth/register', data);
-      if (res?.data?.success) {
-        await AsyncStorage.setItem(t('STORAGE.ACCESS_TOKEN'), res?.data?.data?.access_token);
-        AsyncStorage.setItem(t('STORAGE.USER_ID'), JSON.stringify(res?.data?.data?.user.id));
-        AsyncStorage.setItem(t('STORAGE.USER_EMAIL'), res?.data?.data?.user.email || '');
-        AsyncStorage.setItem(t('STORAGE.USER_NAME'), res?.data?.data?.user.name || '');
-        const isGuestVal = !!res?.data?.data?.isGuest;
-        AsyncStorage.setItem('IS_GUEST', JSON.stringify(isGuestVal));
-        AsyncStorage.setItem(t('STORAGE.IS_FIRST_TIME'), JSON.stringify(true));
-        saveToStorage(STRING.STORAGE.MODE, JSON.stringify(true));
-        props.setMode(true);
-        try {
-          const landingRes = await comnPost('v2/landingpage', {});
-          if (landingRes?.data?.data) {
-            await saveToStorage(t('STORAGE.LANDING_RESPONSE'), JSON.stringify(landingRes.data.data));
-          }
-        } catch (e) { log.warn("[caught]", e); }
-        props.setLoader(false);
-        resetToHome(navigation, t('SCREEN.HOME'));
-      } else {
-        props.setLoader(false);
-        setIsAlert(true);
-        setAlertMessage(res?.data?.message || t('ALERT.WENT_WRONG'));
-      }
-    } catch (_) {
-      props.setLoader(false);
+    const ok = await startGuestSession();
+    props.setLoader(false);
+    if (ok) {
+      resetToHome(navigation, t('SCREEN.HOME'));
+    } else {
       setIsAlert(true);
       setAlertMessage(t('ALERT.WENT_WRONG'));
     }

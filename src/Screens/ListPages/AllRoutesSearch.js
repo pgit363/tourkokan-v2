@@ -1,7 +1,6 @@
 import React, {useCallback, useEffect, useRef, useState} from 'react';
 import {
   ActivityIndicator,
-  Animated,
   FlatList,
   Image,
   Platform,
@@ -26,7 +25,6 @@ import {
   saveToStorage,
 } from '../../Services/Api/CommonServices';
 import {setLoader, setMode} from '../../Reducers/CommonActions';
-import {useGuestGate, isGuestUser} from '../../Components/Common/GuestGateModal';
 import {
   backPage,
   checkLogin,
@@ -39,7 +37,9 @@ import {useRoutesOfflineGate} from '../../Components/Common/RoutesOfflineGate';
 import RouteCard, {getBusImage} from '../../Components/Common/RouteCard';
 import {createLogger} from '../../Services/Logger';
 import {scaleFontSizes} from '../../Services/responsive';
-import {busTypeColor, localDateTime, routeSpan} from '../../Services/busTime';
+import {busTypeColor, busTypeTextColor, localDateTime, routeSpan} from '../../Services/busTime';
+import {searchRoutes} from '../../Services/Timetable/offlineTimetable';
+import {Shape, SkeletonGroup} from '../../Components/Common/Skeleton';
 
 const log = createLogger('AllRoutesSearch');
 
@@ -67,54 +67,38 @@ const MAX_RECENT = 5;
 
 // ─── Shimmer hook ─────────────────────────────────────────────────────────────
 
-const useShimmer = () => {
-  const anim = useRef(new Animated.Value(0)).current;
-  useEffect(() => {
-    const loop = Animated.loop(
-      Animated.sequence([
-        Animated.timing(anim, {toValue: 1, duration: 800, useNativeDriver: true}),
-        Animated.timing(anim, {toValue: 0, duration: 800, useNativeDriver: true}),
-      ]),
-    );
-    loop.start();
-    return () => loop.stop();
-  }, [anim]);
-  return anim.interpolate({inputRange: [0, 1], outputRange: [0.35, 0.82]});
-};
-
 // ─── Skeleton ─────────────────────────────────────────────────────────────────
 
-const SkeletonCard = ({opacity}) => (
-  <Animated.View style={[sk.card, {opacity}]}>
+const SkeletonCard = () => (
+  <View style={sk.card}>
     {/* Type bar skeleton */}
-    <View style={sk.typeBar} />
+    <Shape style={sk.typeBar} />
     {/* Body */}
     <View style={sk.body}>
       <View style={sk.headerRow}>
-        <View style={sk.icon} />
+        <Shape style={sk.icon} />
         <View style={sk.titleBlock}>
-          <View style={sk.titleLine} />
-          <View style={sk.titleLineSm} />
+          <Shape style={sk.titleLine} />
+          <Shape style={sk.titleLineSm} />
         </View>
       </View>
-      <View style={sk.divider} />
+      <Shape style={sk.divider} />
       <View style={sk.statsRow}>
-        <View style={sk.statBlock} />
-        <View style={sk.statBlock} />
-        <View style={sk.statBlock} />
+        <Shape style={sk.statBlock} />
+        <Shape style={sk.statBlock} />
+        <Shape style={sk.statBlock} />
       </View>
     </View>
-  </Animated.View>
+  </View>
 );
 
 const SkeletonList = () => {
-  const opacity = useShimmer();
   return (
-    <>
+    <SkeletonGroup>
       {Array.from({length: 5}).map((_, i) => (
-        <SkeletonCard key={i} opacity={opacity} />
+        <SkeletonCard key={i} />
       ))}
-    </>
+    </SkeletonGroup>
   );
 };
 
@@ -234,16 +218,18 @@ const SearchResultCard = ({item, onPress, t}) => {
   // is wrong on some long routes (see routeSpan).
   const {startAt, endAt} = routeSpan(item);
   const routeTimes = [clock(startAt, t), clock(endAt, t)].filter(Boolean).join(' – ');
+  const bandColor = busTypeColor(item?.bus_type, C.oceanMid);
+  const bandText = {color: busTypeTextColor(bandColor)};
 
   return (
     <TouchableOpacity style={s.card} onPress={onPress} activeOpacity={0.75}>
       {/* ── Colored type bar at top (mirrors old RouteHeadCard bottom bar) ── */}
-      <View style={[s.cardTypeBar, {backgroundColor: busTypeColor(item?.bus_type, C.oceanMid)}]}>
-        <Text style={[s.cardTypeBarText, s.cardTypeBarName]} numberOfLines={1}>
+      <View style={[s.cardTypeBar, {backgroundColor: bandColor}]}>
+        <Text style={[s.cardTypeBarText, s.cardTypeBarName, bandText]} numberOfLines={1}>
           {busType}
         </Text>
         {/* Already left today (the list was asked for with the time). */}
-        {!!item?.tomorrow && <Text style={s.cardTypeBarText}>{t('HOME.TOMORROW')}</Text>}
+        {!!item?.tomorrow && <Text style={[s.cardTypeBarText, bandText]}>{t('HOME.TOMORROW')}</Text>}
       </View>
 
       {/* ── Their ride first, the whole route below ── */}
@@ -294,9 +280,10 @@ const AllRoutesSearch = ({navigation, route, ...props}) => {
   // The server's count of matching routes — see BusRouteList.
   const [total, setTotal] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
-  const {show: showGuestPopup, modal: guestModal} = useGuestGate(navigation);
   const [isLoadingMore, setIsLoadingMore] = useState(false);
   const [isOffline, setIsOffline] = useState(false);
+  // The list came from the timetable saved on the phone.
+  const [onPhone, setOnPhone] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
   const [lastPage, setLastPage] = useState(null);
   const [bannerObject, setBannerObject] = useState({});
@@ -407,9 +394,33 @@ const AllRoutesSearch = ({navigation, route, ...props}) => {
       datetime: askedAtRef.current,
     };
 
+    // The timetable on the phone (TK-11): used straight away with no
+    // connection or in offline mode, and when the server can't be reached.
+    // It holds every match on one page, so it is never asked for more.
+    const fromPhone = () =>
+      source?.id && destination?.id
+        ? searchRoutes(source.id, destination.id, askedAtRef.current?.slice(11, 16))
+        : Promise.resolve(null);
+
     try {
-      const res = await comnPost(`v2/routes?page=${page}`, payload, navigation);
+      let res = null;
+      if (!loadMore) {
+        const net = await NetInfo.fetch();
+        if (props.mode === false || !net.isConnected) {
+          res = await fromPhone();
+        }
+      }
+      if (!res) {
+        res = await comnPost(`v2/routes?page=${page}`, payload, navigation);
+        if (!res?.data?.success && !loadMore) {
+          res = (await fromPhone()) || res;
+        }
+      }
       if (!isMounted.current) return;
+      if (!loadMore) {
+        setOnPhone(!!res?.offline);
+        if (res?.offline) setIsOffline(true);
+      }
 
       if (res?.data?.success) {
         const pageData = res.data.data?.data || [];
@@ -426,7 +437,9 @@ const AllRoutesSearch = ({navigation, route, ...props}) => {
         } else {
           listRef.current = pageData;
           setList(pageData);
-          saveToStorage(t('STORAGE.ROUTES_RESPONSE'), JSON.stringify(res));
+          if (!res.offline) {
+            saveToStorage(t('STORAGE.ROUTES_RESPONSE'), JSON.stringify(res));
+          }
 
           // Save to recent routes for MSRTCSearch history
           if (source?.id && destination?.id) {
@@ -487,10 +500,6 @@ const AllRoutesSearch = ({navigation, route, ...props}) => {
       lastPageRef.current &&
       currentPageRef.current < lastPageRef.current
     ) {
-      if (currentPageRef.current >= 2 && (await isGuestUser())) {
-        showGuestPopup('Login to explore more routes beyond page 2.');
-        return;
-      }
       fetchRoutes(true);
     }
   };
@@ -529,7 +538,9 @@ const AllRoutesSearch = ({navigation, route, ...props}) => {
       {isOffline && (
         <View style={s.offlineBanner}>
           <Ionicons name="cloud-offline-outline" size={15} color={C.offlineText} />
-          <Text style={s.offlineText}>{t('ALL_ROUTES_SCREEN.OFFLINE_MSG')}</Text>
+          <Text style={s.offlineText}>
+            {t(onPhone ? 'ALL_ROUTES_SCREEN.OFFLINE_SAVED' : 'ALL_ROUTES_SCREEN.OFFLINE_MSG')}
+          </Text>
         </View>
       )}
     </>
@@ -658,7 +669,6 @@ const AllRoutesSearch = ({navigation, route, ...props}) => {
           keyboardShouldPersistTaps="handled"
         />
       )}
-      {guestModal}
       {offlineModal}
     </View>
   );

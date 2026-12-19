@@ -9,10 +9,12 @@
  * only useful when it names a specific route, and that is the one screen where
  * the user is looking at one. It also keeps the notice off the browsing path.
  *
- * Shown EVERY TIME the screen is opened. Closing it lasts only for that visit;
- * coming back re-arms it.
+ * Shown once: the first time any route is opened. After that "Report" stays
+ * in the route screen's ⋮ menu. It used to appear on every visit, which asked
+ * a daily rider the same thing each trip.
  */
 import React, {useCallback, useEffect, useState} from 'react';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import {View, Text, Modal, Pressable, TouchableOpacity, ScrollView, StyleSheet} from 'react-native';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {useIsFocused} from '@react-navigation/native';
@@ -49,6 +51,8 @@ const POINTS = [
  *                    outright on iOS. Being deferred does NOT count as being
  *                    closed, so the notice appears once the way is clear.
  */
+const SEEN_KEY = 'accuracyNoticeSeenOnce';
+
 const DataAccuracyNotice = ({onReport, deferWhile = false}) => {
   const {t} = useTranslation();
   const insets = useSafeAreaInsets();
@@ -58,14 +62,25 @@ const DataAccuracyNotice = ({onReport, deferWhile = false}) => {
   // whatever the user moved on to and swallow every touch there. It is also how
   // "opened" is detected at all, since a tab screen mounts only once.
   const isFocused = useIsFocused();
-  const [closed, setClosed] = useState(false);
+  // Closed until storage says it has never been seen, so the notice never
+  // flashes up and away.
+  const [closed, setClosed] = useState(true);
 
-  // Re-arm on every arrival. Closing it applies only to the current visit.
   useEffect(() => {
-    if (isFocused) setClosed(false);
+    if (!isFocused) return undefined;
+    let live = true;
+    AsyncStorage.getItem(SEEN_KEY)
+      .then(seen => live && setClosed(!!seen))
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
   }, [isFocused]);
 
-  const dismiss = useCallback(() => setClosed(true), []);
+  const dismiss = useCallback(() => {
+    setClosed(true);
+    AsyncStorage.setItem(SEEN_KEY, String(Date.now())).catch(() => {});
+  }, []);
 
   const report = useCallback(() => {
     dismiss();

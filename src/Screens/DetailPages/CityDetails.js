@@ -39,7 +39,7 @@ import MaterialIcons from 'react-native-vector-icons/MaterialIcons';
 import ReadMore from 'react-native-read-more-text';
 import TextButton from '../../Components/Customs/Buttons/TextButton';
 import CityCardSkeleton from '../../Components/Cards/CityCardSkeleton';
-import {Skeleton} from '@rneui/themed';
+import {Shape as Skeleton, SkeletonGroup} from '../../Components/Common/Skeleton';
 import MapContainer from '../../Components/Common/MapContainer';
 import MapSkeleton from '../../Components/Common/MapSkeleton';
 import {useTranslation} from 'react-i18next';
@@ -73,6 +73,7 @@ const CityDetails = ({navigation, route, offline, ...props}) => {
   const [rating, setRating] = useState(0);
   const [commentCount, setCommentCount] = useState(0);
   const [isLoading, setLoader] = useState(true);
+  const PageWrap = isLoading ? SkeletonGroup : View;
   const [initialRegion, setInitialRegion] = useState({});
   const [currentLatitude, setCurrentLatitude] = useState();
   const [currentLongitude, setCurrentLongitude] = useState();
@@ -438,11 +439,12 @@ const CityDetails = ({navigation, route, offline, ...props}) => {
         <Loader />
 
         {city && (
-          <View>
+          // While loading, every placeholder on the page sweeps together.
+          <PageWrap>
             {/* ── Hero Image ── */}
             <View style={styles.placeImageView}>
               {isLoading ? (
-                <Skeleton animation="pulse" variant="text" style={styles.placeImage} />
+                <Skeleton style={styles.placeImage} />
               ) : city?.gallery?.length > 0 ? (
                 <GalleryView images={city.gallery.slice(0, 3)} />
               ) : city?.image ? (
@@ -467,9 +469,9 @@ const CityDetails = ({navigation, route, offline, ...props}) => {
               {/* 1 ── Name + Heart + TagLine + Rating summary ── */}
               {isLoading ? (
                 <View style={{gap: 8, marginBottom: 16}}>
-                  <Skeleton animation="pulse" variant="text" style={{width: 160, height: 22}} />
-                  <Skeleton animation="pulse" variant="text" style={{width: 220, height: 16}} />
-                  <Skeleton animation="pulse" variant="text" style={{width: 120, height: 14}} />
+                  <Skeleton style={{width: 160, height: 22}} />
+                  <Skeleton style={{width: 220, height: 16}} />
+                  <Skeleton style={{width: 120, height: 14}} />
                 </View>
               ) : (
                 <View style={cd.nameRow}>
@@ -506,7 +508,7 @@ const CityDetails = ({navigation, route, offline, ...props}) => {
               {isLoading ? (
                 <View style={{gap: 6, marginBottom: 16}}>
                   {[300, 320, 200, 280, 240].map((w, i) => (
-                    <Skeleton key={i} animation="pulse" variant="text" style={{width: w}} />
+                    <Skeleton key={i} style={{width: w}} />
                   ))}
                 </View>
               ) : city.description ? (
@@ -611,8 +613,8 @@ const CityDetails = ({navigation, route, offline, ...props}) => {
               {/* 5 ── Villages (places within this city) ── */}
               {isLoading ? (
                 <View style={styles.flexAroundSkeleton}>
-                  <Skeleton animation="pulse" variant="text" style={{width: 100, height: 30}} />
-                  <Skeleton animation="pulse" variant="text" style={{width: 100, height: 30}} />
+                  <Skeleton style={{width: 100, height: 30}} />
+                  <Skeleton style={{width: 100, height: 30}} />
                 </View>
               ) : city?.sites?.[0] ? (
                 <View style={cd.section}>
@@ -660,7 +662,7 @@ const CityDetails = ({navigation, route, offline, ...props}) => {
               )}
 
             </View>
-          </View>
+          </PageWrap>
         )}
         {!isLoading && (
           <>

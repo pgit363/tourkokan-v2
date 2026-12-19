@@ -53,6 +53,7 @@ import {
   useTripPlaces,
   categoryNames,
 } from '../Services/trip';
+import {MediaListSkeleton} from '../Components/Common/Skeleton';
 
 /** Sindhudurg, for the map's opening frame when a place has no coordinates. */
 const FALLBACK_REGION = {
@@ -303,9 +304,7 @@ const TripPickScreen = ({navigation}) => {
       </View>
 
       {loading && places.length === 0 ? (
-        <View style={s.centered}>
-          <ActivityIndicator color={C.oceanMid} />
-        </View>
+        <MediaListSkeleton count={6} thumb={64} style={s.skeleton} />
       ) : onMap ? (
         <View style={s.mapWrap} onLayout={onMapLayout}>
           <MapView
@@ -419,6 +418,7 @@ const TripPickScreen = ({navigation}) => {
 };
 
 const s = StyleSheet.create({
+  skeleton: {paddingHorizontal: 16, paddingTop: 12},
   screen: {flex: 1, backgroundColor: C.cream},
   centered: {flex: 1, alignItems: 'center', justifyContent: 'center'},
 
