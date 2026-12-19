@@ -8,7 +8,7 @@
  * asks), and the messages tile the unread count the bell shows.
  */
 import React from 'react';
-import {View, Text, TouchableOpacity, StyleSheet} from 'react-native';
+import {View, Text, TouchableOpacity, StyleSheet, Image} from 'react-native';
 import Ionicons from 'react-native-vector-icons/Ionicons';
 import {useTranslation} from 'react-i18next';
 import {useSelector} from 'react-redux';
@@ -23,6 +23,8 @@ const TILES = [
   {
     key: 'bus',
     icon: 'bus-outline',
+    // The red MSRTC (ST) bus, as on the Next buses card.
+    image: require('../../Assets/Images/Bus1_png_high.png'),
     bg: '#FBF3DC',
     fg: '#7A5A0E',
     label: 'HOME.TILE_BUS',
@@ -136,7 +138,11 @@ const GetAround = ({navigation, ensureOnline}) => {
               accessibilityRole="button"
               accessibilityLabel={label}>
               <View style={[s.icon, {backgroundColor: tile.bg}]}>
-                <Ionicons name={tile.icon} size={26} color={tile.fg} />
+                {tile.image ? (
+                  <Image source={tile.image} style={s.image} resizeMode="contain" />
+                ) : (
+                  <Ionicons name={tile.icon} size={26} color={tile.fg} />
+                )}
                 {!!badge && (
                   <View style={s.badge}>
                     <Text style={s.badgeText}>{badge}</Text>
@@ -177,6 +183,7 @@ const s = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  image: {width: 36, height: 34},
   badge: {
     position: 'absolute',
     top: -6,
