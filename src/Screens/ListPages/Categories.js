@@ -8,7 +8,6 @@ import {
   TouchableOpacity,
   Text,
   StyleSheet,
-  Animated,
   LayoutAnimation,
   Platform,
   UIManager,
@@ -36,6 +35,7 @@ import {
 import ModePopup from '../../Components/Common/ModePopup';
 import {createLogger} from '../../Services/Logger';
 import {scaleFontSizes, isTabletDevice} from '../../Services/responsive';
+import {Shape, SkeletonGroup} from '../../Components/Common/Skeleton';
 
 const log = createLogger('Categories');
 
@@ -83,24 +83,18 @@ const getCategoryEmoji = name => {
 };
 
 // ---- Skeleton Card ----
-const SkeletonCard = ({shimmer}) => {
-  const opacity = shimmer.interpolate({
-    inputRange: [0, 1],
-    outputRange: [0.4, 1],
-  });
-  return (
-    <Animated.View style={[styles.categoryCard, {opacity}]}>
-      <View style={styles.categoryRow}>
-        <View style={[styles.iconCircle, {backgroundColor: '#E5E7EB'}]} />
-        <View style={{flex: 1, marginLeft: 16}}>
-          <View style={{height: 17, width: '60%', backgroundColor: '#E5E7EB', borderRadius: 8, marginBottom: 9}} />
-          <View style={{height: 13, width: '40%', backgroundColor: '#F3F4F6', borderRadius: 6}} />
-        </View>
-        <View style={{width: 22, height: 22, backgroundColor: '#F3F4F6', borderRadius: 4}} />
+const SkeletonCard = () => (
+  <View style={styles.categoryCard}>
+    <View style={styles.categoryRow}>
+      <Shape style={styles.iconCircle} />
+      <View style={{flex: 1, marginLeft: 16}}>
+        <Shape style={{height: 17, width: '60%', borderRadius: 8, marginBottom: 9}} />
+        <Shape style={{height: 13, width: '40%', borderRadius: 6}} />
       </View>
-    </Animated.View>
-  );
-};
+      <Shape style={{width: 22, height: 22, borderRadius: 4}} />
+    </View>
+  </View>
+);
 
 // ---- Category Item ----
 const CategoryItem = ({item, isExpanded, onToggle, onSubCatPress}) => {
@@ -219,23 +213,11 @@ const Categories = ({route, navigation, ...props}) => {
   const [offline, setOffline] = useState(false);
   const [showOnlineMode, setShowOnlineMode] = useState(false);
 
-  const shimmer = useRef(new Animated.Value(0)).current;
   // Ref keeps mode current inside stale closures (e.g. NetInfo listener)
   const modeRef = useRef(props.mode);
   useEffect(() => {
     modeRef.current = props.mode;
   }, [props.mode]);
-
-  useEffect(() => {
-    const loop = Animated.loop(
-      Animated.sequence([
-        Animated.timing(shimmer, {toValue: 1, duration: 800, useNativeDriver: true}),
-        Animated.timing(shimmer, {toValue: 0, duration: 800, useNativeDriver: true}),
-      ]),
-    );
-    loop.start();
-    return () => loop.stop();
-  }, [shimmer]);
 
   useGoBackHandler(navigation);
 
@@ -443,7 +425,9 @@ const Categories = ({route, navigation, ...props}) => {
           {/* Category list */}
           <View style={styles.categoriesList}>
             {isLoading && categories.length === 0 ? (
-              [0, 1, 2, 3, 4, 5].map(i => <SkeletonCard key={i} shimmer={shimmer} />)
+              <SkeletonGroup>
+                {[0, 1, 2, 3, 4, 5].map(i => <SkeletonCard key={i} />)}
+              </SkeletonGroup>
             ) : categories.length === 0 ? (
               <View style={styles.emptyContainer}>
                 <Text style={styles.emptyTitle}>{t('CATEGORIES_SCREEN.NO_CATEGORIES')}</Text>

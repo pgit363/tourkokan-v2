@@ -44,6 +44,8 @@ import HomeScreenSkeleton from '../Components/Common/HomeScreenSkeleton';
 import Banner, {footerBannerHeight} from '../Components/Customs/Banner';
 import store from '../../Store';
 import {welcomeHidden} from '../Reducers/welcomeSlice';
+import {homeIsUp} from '../Services/deepLinks';
+import {localDateTime} from '../Services/busTime';
 import {unreadSet} from '../Reducers/notificationsSlice';
 import CategoryArt from '../Components/Common/CategoryArt';
 import {useFavourite, FAV, favKey, seedFavourites} from '../Services/favourites';
@@ -248,15 +250,6 @@ let LANDING_HIT_COUNT = 0;
 // SPLASH_ARM_MS, so a scroll or a touch already on its way is not a click.
 const SPLASH_ARM_MS = 700;
 const TAP_SLOP = 12;
-
-/**
- * The phone's date and time, "YYYY-MM-DD HH:mm:ss". Sent with the landing
- * request, it makes the page's `routes` the next buses leaving (NextBuses).
- */
-const localDateTime = (d = new Date()) => {
-  const pad = n => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
-};
 
 const HomeScreen = ({navigation, route, ...props}) => {
   const {t, i18n} = useTranslation();
@@ -820,6 +813,18 @@ const HomeScreen = ({navigation, route, ...props}) => {
 
   const openProfile = () => navigateTo(navigation, t('SCREEN.PROFILE_VIEW'));
   const getSiteDetails = site => navigateTo(navigation, t('SCREEN.SITE_DETAIL'), {city: site});
+
+  // A shared link to a place opens its page from here: Home is the first
+  // screen that exists once the traveller is signed in (deepLinks.js). The
+  // page loads the place by its id.
+  useEffect(
+    () =>
+      homeIsUp(id =>
+        navigateTo(navigation, t('SCREEN.SITE_DETAIL'), {city: {id}}),
+      ),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [],
+  );
   const openLocationSheet = () => refRBSheet.current.open();
   const closeLocationSheet = () => refRBSheet.current.close();
 

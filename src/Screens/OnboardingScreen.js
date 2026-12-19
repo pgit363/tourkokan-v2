@@ -21,7 +21,9 @@ import Ionicons from 'react-native-vector-icons/Ionicons';
 import TextButton from '../Components/Customs/Buttons/TextButton';
 import PrivacyPolicy from '../Components/Common/PrivacyPolicy';
 import * as LocationEnabler from 'react-native-android-location-enabler';
-import {saveToStorage} from '../Services/Api/CommonServices';
+import {getFromStorage, saveToStorage} from '../Services/Api/CommonServices';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import {onReferralCode} from '../Services/deepLinks';
 import {showAlert} from '../Services/CommonMethods';
 import COLOR from '../Services/Constants/COLORS';
 import DIMENSIONS from '../Services/Constants/DIMENSIONS';
@@ -85,10 +87,31 @@ const OnboardingScreen = ({onComplete}) => {
   const [isPrivacyChecked, setIsPrivacyChecked] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [locationStatus, setLocationStatus] = useState('Share Location');
-  const [buttonColor, setButtonColor] = useState(COLOR.themeBlue);
+  const [buttonColor, setButtonColor] = useState(ACCENT);
   const [isButtonDisabled, setIsButtonDisabled] = useState(false);
   const [referral, setReferral] = useState('');
+  // Whether the traveller typed in the field. An untouched empty field must
+  // not overwrite a code a referral link parked meanwhile.
+  const [referralTouched, setReferralTouched] = useState(false);
   const [keyboardHeight, setKeyboardHeight] = useState(0);
+
+  // A referral link saves its code before (or while) the intro shows: start
+  // the field with it, and take one that arrives later too.
+  useEffect(() => {
+    let alive = true;
+    getFromStorage(STRING.STORAGE.REFERRAL_CODE)
+      .then(code => {
+        if (alive && typeof code === 'string' && code.trim()) {
+          setReferral(prev => prev || code.trim());
+        }
+      })
+      .catch(e => log.warn('[onboarding] could not read referral code', e));
+    const off = onReferralCode(code => setReferral(code));
+    return () => {
+      alive = false;
+      off();
+    };
+  }, []);
 
   useEffect(() => {
     const show = Keyboard.addListener('keyboardDidShow', e =>
@@ -234,7 +257,13 @@ const OnboardingScreen = ({onComplete}) => {
     await checkValidation(4);
     await saveToStorage(STRING.STORAGE.IS_FIRST_TIME, 'true');
     await saveToStorage(STRING.STORAGE.LANGUAGE, language);
-    await saveToStorage(STRING.STORAGE.REFERRAL_CODE, referral);
+    const code = referral.trim();
+    if (code) {
+      await saveToStorage(STRING.STORAGE.REFERRAL_CODE, code);
+    } else if (referralTouched) {
+      // They cleared a code on purpose.
+      await AsyncStorage.removeItem(STRING.STORAGE.REFERRAL_CODE);
+    }
     await saveToStorage(STRING.STORAGE.CURRENT_LATITUDE, JSON.stringify(latitude));
     await saveToStorage(STRING.STORAGE.CURRENT_LONGITUDE, JSON.stringify(longitude));
     await saveToStorage(STRING.STORAGE.TERMS_ACCEPTED, JSON.stringify(textValues[4] || false));
@@ -251,10 +280,14 @@ const OnboardingScreen = ({onComplete}) => {
         <View style={styles.bottomFields}>
           {item.type === 'language' ? (
             <Dropdown
-              style={[styles.dropdown, {width: fieldW}]}
-              selectedTextStyle={styles.selectedTextStyle}
-              itemTextStyle={styles.itemTextStyle}
-              dropdownTextStyle={styles.dropdownText}
+              style={[kb.langField, {width: fieldW}]}
+              containerStyle={kb.langList}
+              itemContainerStyle={kb.langItem}
+              selectedTextStyle={kb.langSelected}
+              placeholderStyle={kb.langPlaceholder}
+              itemTextStyle={kb.langItemText}
+              activeColor={ACCENT_PALE}
+              iconColor={ACCENT}
               data={languagesList}
               labelField="label"
               valueField="value"
@@ -299,7 +332,7 @@ const OnboardingScreen = ({onComplete}) => {
                 title={STRING.ACCEPT_TNC}
                 onPress={() => privacyClicked()}
                 checked={isPrivacyChecked}
-                checkedColor={COLOR.themeBlue}
+                checkedColor={ACCENT}
                 containerStyle={[styles.termsCheckboxContainer, {width: fieldW}]}
                 textStyle={styles.termsCheckboxText}
               />
@@ -314,14 +347,14 @@ const OnboardingScreen = ({onComplete}) => {
 
   const renderDoneButton = () =>
     keyboardOpen ? <View style={kb.placeholder} /> : (
-      <View style={styles.buttonCircle}>
+      <View style={[styles.buttonCircle, kb.accentFill]}>
         <Ionicons name="checkmark" color={COLOR.white} size={30} />
       </View>
     );
 
   const renderNextButton = () =>
     keyboardOpen ? <View style={kb.placeholder} /> : (
-      <View style={styles.buttonCircle}>
+      <View style={[styles.buttonCircle, kb.accentFill]}>
         <Ionicons
           name="arrow-forward"
           color={COLOR.white}
@@ -332,7 +365,7 @@ const OnboardingScreen = ({onComplete}) => {
     );
 
   const renderNewButton = () => (
-    <View style={styles.backCircle}>
+    <View style={[styles.backCircle, kb.accentFill]}>
       <Ionicons
         name="arrow-back"
         color={COLOR.white}
@@ -350,7 +383,7 @@ const OnboardingScreen = ({onComplete}) => {
         renderItem={renderItem}
         data={slides}
         onDone={onDone}
-        activeDotColor={COLOR.themeBlue}
+        activeDotColor={ACCENT}
         dotStyle={{
           width: 10,
           height: 10,
@@ -361,7 +394,7 @@ const OnboardingScreen = ({onComplete}) => {
           width: 15,
           height: 15,
           borderRadius: 10,
-          backgroundColor: COLOR.themeBlue,
+          backgroundColor: ACCENT,
         }}
         renderDoneButton={renderDoneButton}
         renderNextButton={renderNextButton}
@@ -388,7 +421,7 @@ const OnboardingScreen = ({onComplete}) => {
               onPress={() => { Keyboard.dismiss(); handleBackButton(); }}
               activeOpacity={0.6}
               hitSlop={{top: 8, bottom: 8, left: 8, right: 8}}>
-              <Ionicons name="chevron-back" color={COLOR.themeBlue} size={28} />
+              <Ionicons name="chevron-back" color={ACCENT} size={28} />
             </TouchableOpacity>
           )}
           <View key="input" style={keyboardOpen ? kb.fieldWrapOpen : {width: fieldW}}>
@@ -397,7 +430,10 @@ const OnboardingScreen = ({onComplete}) => {
               placeholder={t('ALERT.ENTER_REFERRAL')}
               placeholderTextColor="#9A9A9A"
               value={referral}
-              onChangeText={setReferral}
+              onChangeText={v => {
+                setReferralTouched(true);
+                setReferral(v);
+              }}
               autoCapitalize="characters"
               autoCorrect={false}
               returnKeyType="next"
@@ -423,7 +459,34 @@ const OnboardingScreen = ({onComplete}) => {
   );
 };
 
+// The app's teal, as the login page and Home use it; the intro was still in
+// the old blue.
+const ACCENT = '#1B6B7B';
+const ACCENT_DEEP = '#0D3D4A';
+const ACCENT_PALE = '#E6F1F3';
+
 const kb = StyleSheet.create({
+  accentFill: {backgroundColor: ACCENT},
+  // The language field: the same pill as the referral field on the next slide.
+  langField: {
+    height: 46,
+    borderRadius: 23,
+    borderWidth: 1,
+    borderColor: ACCENT,
+    backgroundColor: COLOR.white,
+    paddingHorizontal: 18,
+  },
+  langList: {
+    marginTop: 6,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: ACCENT_PALE,
+    overflow: 'hidden',
+  },
+  langItem: {paddingHorizontal: 6},
+  langItemText: {fontSize: 16, color: ACCENT_DEEP},
+  langSelected: {fontSize: 16, fontWeight: '600', color: ACCENT_DEEP},
+  langPlaceholder: {fontSize: 16, color: '#78716C'},
   placeholder: {width: 44, height: 44},
   // Closed state: plain centered input sitting below the collage.
   closedBar: {
@@ -477,7 +540,7 @@ const kb = StyleSheet.create({
     height: 46,
     borderRadius: 23,
     borderWidth: 1,
-    borderColor: COLOR.themeBlue,
+    borderColor: ACCENT,
     backgroundColor: COLOR.white,
     paddingHorizontal: 16,
     paddingVertical: 0,
@@ -489,7 +552,7 @@ const kb = StyleSheet.create({
     width: 44,
     height: 44,
     borderRadius: 22,
-    backgroundColor: COLOR.themeBlue,
+    backgroundColor: ACCENT,
     alignItems: 'center',
     justifyContent: 'center',
   },

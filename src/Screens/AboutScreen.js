@@ -14,6 +14,7 @@ import {SystemBars} from 'react-native-edge-to-edge';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {useNavigation, useFocusEffect} from '@react-navigation/native';
 import {useTranslation} from 'react-i18next';
+import {appLink} from '../Services/deepLinks';
 import Ionicons from 'react-native-vector-icons/Ionicons';
 import VersionCheck from 'react-native-version-check';
 import {scaleFontSizes} from '../Services/responsive';
@@ -90,10 +91,7 @@ const AboutScreen = () => {
 
   const handleShare = () => {
     Share.share({
-      message: t('ABOUT_SCREEN.SHARE_MSG', {
-        defaultValue:
-          'Explore the beautiful Kokan region with Tourkokan! 🏖️ Download the app and start your journey.',
-      }),
+      message: `${t('ABOUT_SCREEN.SHARE_MSG')}\n${appLink()}`,
     }).catch(() => {});
   };
 

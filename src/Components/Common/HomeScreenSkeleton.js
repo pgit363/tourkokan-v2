@@ -1,6 +1,6 @@
-import React, {useEffect, useRef} from 'react';
-import {View, ScrollView, StyleSheet, Dimensions, Animated} from 'react-native';
-import LinearGradient from 'react-native-linear-gradient';
+import React from 'react';
+import {View, ScrollView, StyleSheet, Dimensions} from 'react-native';
+import {Bone, Shape, SkeletonGroup} from './Skeleton';
 
 const {width: SW} = Dimensions.get('window');
 
@@ -8,65 +8,27 @@ const {width: SW} = Dimensions.get('window');
 const BANNER_H = Math.round(SW / 1.35);
 const RADIUS = 18;
 const CREAM = '#FAF7F0';
-const S1 = '#D4CFC9';             // standard grey shimmer
-const S2 = '#E0DCD6';             // light grey shimmer
-const S3 = 'rgba(255,255,255,0.3)'; // shimmer on dark bg (banner)
+// The app's skeleton look (Skeleton.js): white cards, grey-teal shapes.
+const CARD = '#FFFFFF';
+const LINE = 'rgba(0,0,0,0.08)';
+const DEEP = '#D3E2E5';
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
-const Sh = ({w, h, r = 8, color = S1, style}) => (
-  <View style={[{width: w, height: h, borderRadius: r, backgroundColor: color}, style]} />
-);
+const Sh = ({w, h, r = 8, style}) => <Shape width={w} height={h} radius={r} style={style} />;
 
 // ─── 1. Banner (animated shimmer wave) ───────────────────────────────────────
 
 const BannerSkel = () => {
-  const anim = useRef(new Animated.Value(0)).current;
-
-  useEffect(() => {
-    Animated.loop(
-      Animated.timing(anim, {
-        toValue: 1,
-        duration: 1600,
-        useNativeDriver: true,
-      }),
-    ).start();
-    return () => anim.stopAnimation();
-  }, [anim]);
-
-  const translateX = anim.interpolate({
-    inputRange: [0, 1],
-    outputRange: [-SW * 0.8, SW * 1.2],
-  });
-
   return (
     <View style={sk.bannerWrap}>
-      {/* Grey base matching rest of skeleton */}
-      <View style={[StyleSheet.absoluteFill, {backgroundColor: '#C8C3BD'}]} />
-
-      {/* Shimmer wave sweeping across */}
-      <Animated.View
-        style={[StyleSheet.absoluteFill, {transform: [{translateX}]}]}
-        pointerEvents="none">
-        <LinearGradient
-          colors={[
-            'transparent',
-            'rgba(255,255,255,0.25)',
-            'rgba(255,255,255,0.45)',
-            'rgba(255,255,255,0.25)',
-            'transparent',
-          ]}
-          start={{x: 0, y: 0}}
-          end={{x: 1, y: 0}}
-          style={{width: SW * 0.7, height: '100%'}}
-        />
-      </Animated.View>
+      <Bone height={BANNER_H} radius={0} deep style={StyleSheet.absoluteFill} />
 
       {/* Grey content placeholders at bottom */}
       <View style={sk.bannerContent}>
         <View style={sk.bannerLines}>
-          <Sh w={SW * 0.55} h={18} r={9} color="rgba(0,0,0,0.1)" style={{marginBottom: 8}} />
-          <Sh w={SW * 0.35} h={13} r={6} color="rgba(0,0,0,0.07)" />
+          <Sh w={SW * 0.55} h={18} r={9} style={{marginBottom: 8}} />
+          <Sh w={SW * 0.35} h={13} r={6} />
         </View>
         <View style={sk.bannerDots}>
           {[1, 2, 3].map(i => (
@@ -90,8 +52,8 @@ const BannerSkel = () => {
 const SearchSkel = () => (
   <View style={sk.searchSection}>
     <View style={sk.searchBox}>
-      <Sh w={22} h={22} r={11} color={S1} />
-      <Sh w={SW * 0.48} h={15} r={8} color={S1} />
+      <Sh w={22} h={22} r={11} />
+      <Sh w={SW * 0.48} h={15} r={8} />
     </View>
   </View>
 );
@@ -100,7 +62,7 @@ const SearchSkel = () => (
 // Matches: sectionTitle (fontSize:20, pH:20, mb:14)
 
 const TitleSkel = () => (
-  <Sh w={180} h={22} r={9} color={S1} style={{marginHorizontal: 20, marginBottom: 14}} />
+  <Sh w={180} h={22} r={9} style={{marginHorizontal: 20, marginBottom: 14}} />
 );
 
 // ─── 4. Taluka card ───────────────────────────────────────────────────────────
@@ -110,16 +72,16 @@ const TitleSkel = () => (
 const TalukaCardSkel = () => (
   <View style={sk.talukaCard}>
     {/* image area */}
-    <View style={sk.talukaImg} />
+    <Bone height={120} radius={0} deep />
     {/* info area */}
     <View style={sk.talukaInfo}>
-      <Sh w={120} h={14} r={6} color={S1} style={{marginBottom: 6}} />
-      <Sh w={140} h={10} r={5} color={S2} style={{marginBottom: 4}} />
-      <Sh w={100} h={10} r={5} color={S2} style={{marginBottom: 6}} />
+      <Sh w={120} h={14} r={6} style={{marginBottom: 6}} />
+      <Sh w={140} h={10} r={5} style={{marginBottom: 4}} />
+      <Sh w={100} h={10} r={5} style={{marginBottom: 6}} />
       {/* rating row: star + number */}
       <View style={{flexDirection: 'row', alignItems: 'center', gap: 4}}>
-        <Sh w={12} h={12} r={6} color={S1} />
-        <Sh w={28} h={10} r={5} color={S2} />
+        <Sh w={12} h={12} r={6} />
+        <Sh w={28} h={10} r={5} />
       </View>
     </View>
   </View>
@@ -144,12 +106,12 @@ const TalukasSkel = () => (
 const BusSkel = () => (
   <View style={sk.sectionPad}>
     <View style={sk.busCard}>
-      <Sh w={54} h={54} r={10} color={S3} />
+      <Sh w={54} h={54} r={10} />
       <View style={{flex: 1, gap: 8}}>
-        <Sh w={SW * 0.38} h={17} r={7} color={S3} />
-        <Sh w={SW * 0.28} h={12} r={5} color={S3} />
+        <Sh w={SW * 0.38} h={17} r={7} />
+        <Sh w={SW * 0.28} h={12} r={5} />
       </View>
-      <Sh w={22} h={22} r={11} color={S3} />
+      <Sh w={22} h={22} r={11} />
     </View>
   </View>
 );
@@ -161,11 +123,11 @@ const AdSkel = ({height}) => (
   <View style={sk.sectionPad}>
     <View style={[sk.adBox, {height}]}>
       {/* "Premium Ad" label badge top-right */}
-      <Sh w={80} h={22} r={11} color="#C8C3BD" style={{position: 'absolute', top: 10, right: 10}} />
+      <Sh w={80} h={22} r={11} style={{position: 'absolute', top: 10, right: 10}} />
       {/* center content */}
-      <Sh w={34} h={34} r={17} color={S1} style={{marginBottom: 10}} />
-      <Sh w={140} h={14} r={6} color={S1} style={{marginBottom: 6}} />
-      <Sh w={180} h={11} r={5} color={S2} />
+      <Sh w={34} h={34} r={17} style={{marginBottom: 10}} />
+      <Sh w={140} h={14} r={6} style={{marginBottom: 6}} />
+      <Sh w={180} h={11} r={5} />
     </View>
   </View>
 );
@@ -176,16 +138,16 @@ const AdSkel = ({height}) => (
 
 const SpotCardSkel = () => (
   <View style={sk.spotCard}>
-    <View style={sk.spotImg} />
+    <Bone height={150} radius={0} deep />
     <View style={{padding: 13, gap: 6}}>
       {/* badge positioned absolute — skip in skel, just add title line */}
-      <Sh w={180} h={15} r={6} color={S1} style={{marginBottom: 5}} />
-      <Sh w={120} h={12} r={5} color={S2} style={{marginBottom: 7}} />
+      <Sh w={180} h={15} r={6} style={{marginBottom: 5}} />
+      <Sh w={120} h={12} r={5} style={{marginBottom: 7}} />
       {/* meta row: star + dot + km */}
       <View style={{flexDirection: 'row', alignItems: 'center', gap: 6}}>
-        <Sh w={40} h={11} r={5} color={S2} />
-        <Sh w={4} h={4} r={2} color={S2} />
-        <Sh w={40} h={11} r={5} color={S2} />
+        <Sh w={40} h={11} r={5} />
+        <Sh w={4} h={4} r={2} />
+        <Sh w={40} h={11} r={5} />
       </View>
     </View>
   </View>
@@ -200,7 +162,7 @@ const SpotsSkel = () => (
       showsHorizontalScrollIndicator={false}
       contentContainerStyle={{paddingHorizontal: 20, gap: 8, paddingBottom: 8}}>
       {[90, 60, 80, 70, 65].map((w, i) => (
-        <Sh key={i} w={w} h={38} r={50} color={S1} />
+        <Sh key={i} w={w} h={38} r={50} />
       ))}
     </ScrollView>
     {/* Spot cards */}
@@ -220,14 +182,14 @@ const SpotsSkel = () => (
 const NearbyCardSkel = () => (
   <View style={sk.nearbyCard}>
     {/* emoji circle */}
-    <Sh w={52} h={52} r={26} color={S1} style={{marginBottom: 8}} />
+    <Sh w={52} h={52} r={26} style={{marginBottom: 8}} />
     {/* category badge */}
-    <Sh w={60} h={22} r={11} color="#C8C3BD" style={{marginBottom: 8}} />
+    <Sh w={60} h={22} r={11} style={{marginBottom: 8}} />
     {/* name */}
-    <Sh w={(SW - 52) / 2 - 40} h={13} r={5} color={S1} style={{marginBottom: 4}} />
-    <Sh w={(SW - 52) / 2 - 60} h={13} r={5} color={S2} style={{marginBottom: 4}} />
+    <Sh w={(SW - 52) / 2 - 40} h={13} r={5} style={{marginBottom: 4}} />
+    <Sh w={(SW - 52) / 2 - 60} h={13} r={5} style={{marginBottom: 4}} />
     {/* distance */}
-    <Sh w={60} h={11} r={5} color={S2} />
+    <Sh w={60} h={11} r={5} />
   </View>
 );
 
@@ -235,8 +197,8 @@ const NearbySkel = () => (
   <View style={sk.section}>
     {/* header row: title + taluka selector pill */}
     <View style={sk.nearbyHeader}>
-      <Sh w={160} h={22} r={9} color={S1} />
-      <Sh w={110} h={34} r={17} color={S1} />
+      <Sh w={160} h={22} r={9} />
+      <Sh w={110} h={34} r={17} />
     </View>
     <View style={sk.nearbyGrid}>
       {[1, 2, 3, 4].map(i => <NearbyCardSkel key={i} />)}
@@ -250,6 +212,7 @@ const HomeScreenSkeleton = () => (
   <ScrollView
     style={sk.scroll}
     showsVerticalScrollIndicator={false}>
+    <SkeletonGroup>
     <BannerSkel />
     <SearchSkel />
     <TalukasSkel />
@@ -259,11 +222,12 @@ const HomeScreenSkeleton = () => (
     <NearbySkel />
     <View style={[sk.sectionPad, {paddingBottom: 32}]}>
       <View style={[sk.adBox, {height: Math.round(SW / 3.5)}]}>
-        <Sh w={34} h={34} r={17} color={S1} style={{marginBottom: 10}} />
-        <Sh w={140} h={14} r={6} color={S1} style={{marginBottom: 6}} />
-        <Sh w={160} h={11} r={5} color={S2} />
+        <Sh w={34} h={34} r={17} style={{marginBottom: 10}} />
+        <Sh w={140} h={14} r={6} style={{marginBottom: 6}} />
+        <Sh w={160} h={11} r={5} />
       </View>
     </View>
+    </SkeletonGroup>
   </ScrollView>
 );
 
@@ -276,7 +240,7 @@ const sk = StyleSheet.create({
   bannerWrap: {
     width: '100%',
     height: BANNER_H,
-    backgroundColor: '#C8C3BD',
+    backgroundColor: DEEP,
     overflow: 'hidden',
     justifyContent: 'flex-end',
   },
@@ -307,12 +271,12 @@ const sk = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    backgroundColor: '#EDEAE5',
+    backgroundColor: CARD,
     borderRadius: 20,
     paddingHorizontal: 18,
     paddingVertical: 14,
     borderWidth: 1,
-    borderColor: '#E0DCD6',
+    borderColor: LINE,
   },
 
   // Spacing — matches s.section + s.sectionPad
@@ -322,16 +286,16 @@ const sk = StyleSheet.create({
   // Taluka card — matches ts.talukaCard (w:180, br:18, overflow:hidden)
   talukaCard: {
     width: 180,
-    backgroundColor: '#EDEAE5',
+    backgroundColor: CARD,
     borderRadius: RADIUS,
     overflow: 'hidden',
     borderWidth: 1,
-    borderColor: '#E0DCD6',
+    borderColor: LINE,
   },
   talukaImg: {
     width: '100%',
     height: 120,
-    backgroundColor: '#C8C3BD',
+    backgroundColor: DEEP,
   },
   talukaInfo: {
     padding: 12,           // matches ts.talukaInfo
@@ -345,17 +309,17 @@ const sk = StyleSheet.create({
     gap: 16,
     borderRadius: RADIUS,
     padding: 20,
-    backgroundColor: '#D4C9A8',
+    backgroundColor: CARD,
     borderWidth: 1,
-    borderColor: '#C8BC96',
+    borderColor: LINE,
   },
 
   // Ad banner — matches ts.adBannerWrap (sandPale bg, dashed sandMid border, br:18)
   adBox: {
-    backgroundColor: '#EDEAE5',
+    backgroundColor: CARD,
     borderRadius: RADIUS,
     borderWidth: 2,
-    borderColor: '#C8C3BD',
+    borderColor: DEEP,
     borderStyle: 'dashed',
     alignItems: 'center',
     justifyContent: 'center',
@@ -365,16 +329,16 @@ const sk = StyleSheet.create({
   // Spot card — matches ts.spotCard (w:240, br:18, overflow:hidden)
   spotCard: {
     width: 240,
-    backgroundColor: '#EDEAE5',
+    backgroundColor: CARD,
     borderRadius: RADIUS,
     overflow: 'hidden',
     borderWidth: 1,
-    borderColor: '#E0DCD6',
+    borderColor: LINE,
   },
   spotImg: {
     width: '100%',
     height: 150,
-    backgroundColor: '#C8C3BD',
+    backgroundColor: DEEP,
   },
 
   // Nearby section header
@@ -398,12 +362,12 @@ const sk = StyleSheet.create({
   // Nearby card — matches ts.nearbyCard (w:(SW-52)/2, p:16, center)
   nearbyCard: {
     width: (SW - 52) / 2,
-    backgroundColor: '#EDEAE5',
+    backgroundColor: CARD,
     borderRadius: RADIUS,
     padding: 16,
     alignItems: 'center',
     borderWidth: 1,
-    borderColor: '#E0DCD6',
+    borderColor: LINE,
   },
 });
 

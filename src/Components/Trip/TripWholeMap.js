@@ -25,6 +25,7 @@ import {useTranslation} from 'react-i18next';
 import PropTypes from 'prop-types';
 import GlobalText from '../Customs/Text';
 import MapTypeToggle, {useMapType} from './MapTypeToggle';
+import {keepToDistrict, useDistrictZoom} from '../../Services/mapBounds';
 import {shortName} from './PlaceMarker';
 import {placeName} from './PlanEditor';
 import {C} from '../Marketplace/theme';
@@ -112,10 +113,18 @@ WholePin.propTypes = {
 
 // ── The map ─────────────────────────────────────────────────────────────────
 
-const TripWholeMap = ({days, roads, loading, onOpenDay, bottomOffset = 14}) => {
+const TripWholeMap = ({
+  days,
+  roads,
+  loading,
+  onOpenDay,
+  onShowRoads,
+  bottomOffset = 14,
+}) => {
   const {t, i18n} = useTranslation();
   const mapRef = useRef(null);
   const [mapType, toggleMapType] = useMapType();
+  const [minZoom, onMapLayout] = useDistrictZoom();
   const [ready, setReady] = useState(false);
   const [selectedKey, setSelectedKey] = useState(null);
 
@@ -186,7 +195,7 @@ const TripWholeMap = ({days, roads, loading, onOpenDay, bottomOffset = 14}) => {
       return;
     }
     mapRef.current.fitToCoordinates(coords, {
-      edgePadding: {top: 40, right: 40, bottom: 250, left: 40},
+      edgePadding: {top: 60, right: 40, bottom: 50, left: 40},
       animated: true,
     });
   }, [allPoints, lines]);
@@ -219,6 +228,15 @@ const TripWholeMap = ({days, roads, loading, onOpenDay, bottomOffset = 14}) => {
     0,
   );
 
+  // Days whose road is still unknown: with onShowRoads they are asked only
+  // once the traveller taps "Show road routes" (TK-15).
+  const offerRoads =
+    !!onShowRoads &&
+    !loading &&
+    perDay.some(
+      d => d.points.length >= 2 && roads?.[d.dayNumber] === undefined,
+    );
+
   let summary = t('TRIP.WHOLE_STRAIGHT');
   if (loading) {
     summary = t('TRIP.WHOLE_DRAWING');
@@ -229,75 +247,82 @@ const TripWholeMap = ({days, roads, loading, onOpenDay, bottomOffset = 14}) => {
   }
 
   return (
-    <View style={s.mapWrap}>
-      <MapView
-        ref={mapRef}
-        style={s.map}
-        initialRegion={
-          allPoints[0]
-            ? {
-                latitude: allPoints[0].latitude,
-                longitude: allPoints[0].longitude,
-                latitudeDelta: 0.4,
-                longitudeDelta: 0.4,
-              }
-            : DISTRICT
-        }
-        onMapReady={() => setReady(true)}
-        onPress={() => setSelectedKey(null)}
-        moveOnMarkerPress={false}
-        zoomEnabled
-        zoomControlEnabled
-        rotateEnabled={false}
-        pitchEnabled={false}
-        mapType={mapType}
-        toolbarEnabled={false}>
-        {/* Keyed by day and kind: a dashed line must never be reconciled
+    <View style={s.wrap}>
+      <View style={s.mapWrap} onLayout={onMapLayout}>
+        <MapView
+          ref={mapRef}
+          style={s.map}
+          initialRegion={
+            allPoints[0]
+              ? {
+                  latitude: allPoints[0].latitude,
+                  longitude: allPoints[0].longitude,
+                  latitudeDelta: 0.4,
+                  longitudeDelta: 0.4,
+                }
+              : DISTRICT
+          }
+          minZoomLevel={minZoom}
+          onMapReady={() => {
+            keepToDistrict(mapRef.current);
+            setReady(true);
+          }}
+          onPress={() => setSelectedKey(null)}
+          moveOnMarkerPress={false}
+          zoomEnabled
+          zoomControlEnabled
+          rotateEnabled={false}
+          pitchEnabled={false}
+          mapType={mapType}
+          toolbarEnabled={false}>
+          {/* Keyed by day and kind: a dashed line must never be reconciled
             into a road one (it keeps its dash pattern). */}
-        {lines.flatMap(l =>
-          l.pieces.map((piece, i) =>
-            piece.byRoad ? (
-              <Polyline
-                key={`whole-road-${l.dayNumber}-${i}`}
-                coordinates={piece.coordinates}
-                strokeColor={l.color}
-                strokeWidth={4}
-                lineJoin="round"
-                lineCap="round"
-              />
-            ) : (
-              <Polyline
-                key={`whole-straight-${l.dayNumber}-${i}`}
-                coordinates={piece.coordinates}
-                strokeColor={l.color}
-                strokeWidth={2.5}
-                lineDashPattern={[8, 7]}
-              />
+          {lines.flatMap(l =>
+            l.pieces.map((piece, i) =>
+              piece.byRoad ? (
+                <Polyline
+                  key={`whole-road-${l.dayNumber}-${i}`}
+                  coordinates={piece.coordinates}
+                  strokeColor={l.color}
+                  strokeWidth={4}
+                  lineJoin="round"
+                  lineCap="round"
+                />
+              ) : (
+                <Polyline
+                  key={`whole-straight-${l.dayNumber}-${i}`}
+                  coordinates={piece.coordinates}
+                  strokeColor={l.color}
+                  strokeWidth={2.5}
+                  lineDashPattern={[8, 7]}
+                />
+              ),
             ),
-          ),
+          )}
+          {allPoints.map(p => (
+            <WholePin
+              key={p.key}
+              point={p}
+              selected={p.key === selectedKey}
+              onPress={setSelectedKey}
+            />
+          ))}
+        </MapView>
+
+        {allPoints.length > 0 && (
+          <MapTypeToggle mapType={mapType} onToggle={toggleMapType} />
         )}
-        {allPoints.map(p => (
-          <WholePin
-            key={p.key}
-            point={p}
-            selected={p.key === selectedKey}
-            onPress={setSelectedKey}
-          />
-        ))}
-      </MapView>
 
-      {allPoints.length > 0 && (
-        <MapTypeToggle mapType={mapType} onToggle={toggleMapType} />
-      )}
+        {allPoints.length === 0 && (
+          <View style={s.emptyNote} pointerEvents="none">
+            <Ionicons name="location-outline" size={17} color={C.oceanMid} />
+            <GlobalText text={t('TRIP.PLAN_MAP_NONE')} style={s.emptyNoteTxt} />
+          </View>
+        )}
+      </View>
 
-      {allPoints.length === 0 && (
-        <View style={s.emptyNote} pointerEvents="none">
-          <Ionicons name="location-outline" size={17} color={C.oceanMid} />
-          <GlobalText text={t('TRIP.PLAN_MAP_NONE')} style={s.emptyNoteTxt} />
-        </View>
-      )}
-
-      <View style={[s.card, {bottom: bottomOffset}]}>
+      {/* Under the map, not over it, so it hides none of the trip. */}
+      <View style={[s.card, {marginBottom: bottomOffset}]}>
         {selected ? (
           <>
             <View style={s.cardHead}>
@@ -345,7 +370,7 @@ const TripWholeMap = ({days, roads, loading, onOpenDay, bottomOffset = 14}) => {
           </>
         ) : (
           <>
-            <View style={s.cardText}>
+            <View style={s.cardSummary}>
               <GlobalText
                 text={t('TRIP.WHOLE_TITLE', {count: days.length})}
                 style={s.cardName}
@@ -356,6 +381,22 @@ const TripWholeMap = ({days, roads, loading, onOpenDay, bottomOffset = 14}) => {
                 )}
                 <GlobalText text={summary} style={s.cardMeta} />
               </View>
+              {offerRoads && (
+                <TouchableOpacity
+                  style={s.roadBtn}
+                  onPress={onShowRoads}
+                  accessibilityRole="button">
+                  <Ionicons
+                    name="trail-sign-outline"
+                    size={15}
+                    color={C.oceanMid}
+                  />
+                  <GlobalText
+                    text={t('TRIP.WHOLE_SHOW_ROADS')}
+                    style={s.roadBtnTxt}
+                  />
+                </TouchableOpacity>
+              )}
             </View>
             {/* A chip a day, in its colour: the map's key, and the way into
                 each day. */}
@@ -391,11 +432,14 @@ TripWholeMap.propTypes = {
   days: PropTypes.array.isRequired,
   roads: PropTypes.object,
   loading: PropTypes.bool,
+  /** Shows "Show road routes" while some days' roads are unknown. */
+  onShowRoads: PropTypes.func,
   onOpenDay: PropTypes.func.isRequired,
   bottomOffset: PropTypes.number,
 };
 
 const s = StyleSheet.create({
+  wrap: {flex: 1, backgroundColor: C.cream},
   mapWrap: {flex: 1, backgroundColor: C.cream, overflow: 'hidden'},
   map: {flex: 1},
 
@@ -443,9 +487,8 @@ const s = StyleSheet.create({
   emptyNoteTxt: {flex: 1, fontSize: 13, color: C.textMid, textAlign: 'left'},
 
   card: {
-    position: 'absolute',
-    left: 14,
-    right: 14,
+    marginHorizontal: 14,
+    marginTop: 10,
     padding: 14,
     gap: 12,
     borderRadius: 18,
@@ -463,6 +506,9 @@ const s = StyleSheet.create({
   },
   cardBadgeTxt: {fontSize: 14, fontWeight: '800', color: C.white},
   cardText: {flex: 1, minWidth: 0, gap: 3},
+  // The same text straight in the card's column, where `flex: 1` would
+  // give it no height at all.
+  cardSummary: {gap: 3},
   eyebrow: {
     fontSize: 11.5,
     fontWeight: '800',
@@ -478,6 +524,19 @@ const s = StyleSheet.create({
   },
   cardMeta: {fontSize: 13, color: C.textMid, textAlign: 'left', flexShrink: 1},
   summaryRow: {flexDirection: 'row', alignItems: 'center', gap: 6},
+  roadBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    gap: 6,
+    marginTop: 6,
+    paddingVertical: 6,
+    paddingHorizontal: 12,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: C.oceanMid,
+  },
+  roadBtnTxt: {fontSize: 13, fontWeight: '700', color: C.oceanMid},
 
   mainBtn: {
     flexDirection: 'row',

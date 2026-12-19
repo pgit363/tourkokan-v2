@@ -46,6 +46,7 @@ import {setMode} from '../../Reducers/CommonActions';
 import {createLogger} from '../../Services/Logger';
 import {scaleFontSizes} from '../../Services/responsive';
 import {shadow} from '../../Services/shadow';
+import {Shape, SkeletonGroup} from '../../Components/Common/Skeleton';
 
 // The same support channels the website and the About screen offer.
 const SUPPORT_EMAIL = 'support@tourkokan.com';
@@ -152,12 +153,12 @@ const getStatusLabel = (t, status) => {
 const SkeletonCard = () => (
   <View style={styles.skeletonCard}>
     <View style={styles.skeletonHeader}>
-      <View style={[styles.skeletonLine, styles.skeletonTitle]} />
-      <View style={[styles.skeletonLine, styles.skeletonBadge]} />
+      <Shape style={[styles.skeletonLine, styles.skeletonTitle]} />
+      <Shape style={[styles.skeletonLine, styles.skeletonBadge]} />
     </View>
-    <View style={[styles.skeletonLine, styles.skeletonText]} />
-    <View style={[styles.skeletonLine, {height: 12, width: '80%', marginBottom: 4}]} />
-    <View style={[styles.skeletonLine, styles.skeletonFooter]} />
+    <Shape style={[styles.skeletonLine, styles.skeletonText]} />
+    <Shape style={[styles.skeletonLine, {height: 12, width: '80%', marginBottom: 4}]} />
+    <Shape style={[styles.skeletonLine, styles.skeletonFooter]} />
   </View>
 );
 
@@ -761,9 +762,11 @@ const QueriesList = ({navigation, route, ...props}) => {
           style={styles.body}
           contentContainerStyle={[styles.bodyContent, {paddingBottom: insets.bottom + 40}]}
           showsVerticalScrollIndicator={false}>
-          {[...Array(6)].map((_, i) => (
-            <SkeletonCard key={i} />
-          ))}
+          <SkeletonGroup>
+            {[...Array(6)].map((_, i) => (
+              <SkeletonCard key={i} />
+            ))}
+          </SkeletonGroup>
         </ScrollView>
       ) : (
         <FlatList

@@ -374,6 +374,8 @@ export const AddPlaceSheet = ({
   inPlan,
   onPick,
   onClose,
+  title,
+  inPlanLabel,
 }) => {
   const {t, i18n} = useTranslation();
   const insets = useSafeAreaInsets();
@@ -427,7 +429,7 @@ export const AddPlaceSheet = ({
             <Ionicons name="close" size={20} color={C.oceanDeep} />
           </TouchableOpacity>
           <GlobalText
-            text={t('TRIP.EDIT_ADD_TITLE', {n: day})}
+            text={title || t('TRIP.EDIT_ADD_TITLE', {n: day})}
             style={s.addTitle}
           />
         </View>
@@ -486,7 +488,11 @@ export const AddPlaceSheet = ({
                 {onDay != null ? (
                   <View style={s.onDay}>
                     <GlobalText
-                      text={t('TRIP.EDIT_ON_DAY', {n: onDay})}
+                      text={
+                        inPlanLabel
+                          ? inPlanLabel(onDay)
+                          : t('TRIP.EDIT_ON_DAY', {n: onDay})
+                      }
                       style={s.onDayTxt}
                     />
                   </View>
@@ -516,6 +522,10 @@ AddPlaceSheet.propTypes = {
   inPlan: PropTypes.instanceOf(Map).isRequired,
   onPick: PropTypes.func.isRequired,
   onClose: PropTypes.func.isRequired,
+  /** Replaces "Add to Day N", for a sheet that adds somewhere else. */
+  title: PropTypes.string,
+  /** Replaces "Day N" beside a place already there; given the Map's value. */
+  inPlanLabel: PropTypes.func,
 };
 
 const s = StyleSheet.create({

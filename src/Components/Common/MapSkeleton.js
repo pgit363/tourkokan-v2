@@ -1,10 +1,12 @@
-import {Skeleton} from '@rneui/themed';
+import {Shape as Skeleton, SkeletonGroup} from './Skeleton';
 import React from 'react';
 import styles from './Styles';
 
 const MapSkeleton = () => {
   return (
-    <Skeleton animation="pulse" variant="text" style={styles.profileMapView} />
+    <SkeletonGroup>
+      <Skeleton style={styles.profileMapView} />
+    </SkeletonGroup>
   );
 };
 

@@ -67,6 +67,9 @@
                     android:scheme="https"
                     android:host="${deepLinkHost}"
                     android:pathPrefix="/invite" />
+                <!-- A shared place: the website's own page for it, opened in
+                     the app instead (src/Services/placeLinks.js). -->
+                <data android:pathPrefix="/destinations/" />
             </intent-filter>
 
             <!--

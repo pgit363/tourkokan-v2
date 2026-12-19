@@ -7,7 +7,8 @@ import NetInfo from '@react-native-community/netinfo';
 import {API_PATH} from '@env';
 import store from '../../../Store';
 import {createLogger} from '../Logger';
-import {rejectsCurrentSession} from './session';
+import {after401, rejectsCurrentSession} from './session';
+import {renewToken, RENEWAL} from './tokenRenewal';
 
 const log = createLogger('CommonServices');
 
@@ -127,102 +128,109 @@ const buildErrorResponse = err => {
   };
 };
 
-export const comnGet = async (url, apiToken, navigation, opts = {}) => {
-  let myUrl = API_PATH + url;
-  const config = {
-    headers: {Authorization: `Bearer ${apiToken}`},
-    timeout: opts.timeout ?? TIMEOUT.DEFAULT,
-    // Without this a timeout is indistinguishable from a real abort: both
-    // arrive as ECONNABORTED.
-    transitional: {clarifyTimeoutError: true},
-  };
+/**
+ * Sends one request, and deals with a 401 before giving up on it.
+ *
+ * `run(token)` makes the call with the given token. A refusal is first taken
+ * as a token that has run out: if another request has already renewed it the
+ * call goes again with the new one, otherwise the token is renewed and the call
+ * goes again. Only when the renewal itself is refused does the person get
+ * signed out (handle401). A renewal that fails for want of a network keeps the
+ * session and returns the original error.
+ */
+const send = async (run, token, navigation) => {
   try {
-    const res = await axios.get(myUrl, config);
-    return res;
+    return await run(token);
   } catch (err) {
-    if (err.response?.status == 401) await handle401(navigation, apiToken);
-    return buildErrorResponse(err);
+    if (err.response?.status != 401) return buildErrorResponse(err);
+
+    const current = await AsyncStorage.getItem(STRING.STORAGE.ACCESS_TOKEN);
+    const action = after401(token || null, current);
+    let retryWith = null;
+    if (action === 'retry') {
+      retryWith = current;
+    } else if (action === 'renew') {
+      const renewal = await renewToken(token);
+      if (renewal.status === RENEWAL.OK) retryWith = renewal.token;
+      else if (renewal.status === RENEWAL.FAILED) return buildErrorResponse(err);
+    }
+    if (!retryWith) {
+      await handle401(navigation, token);
+      return buildErrorResponse(err);
+    }
+
+    try {
+      return await run(retryWith);
+    } catch (err2) {
+      if (err2.response?.status == 401) await handle401(navigation, retryWith);
+      return buildErrorResponse(err2);
+    }
   }
+};
+
+const authHeaders = (token, contentType) => {
+  const headers = contentType ? {'Content-Type': contentType} : {};
+  if (token) headers.Authorization = `Bearer ${token}`;
+  return headers;
+};
+
+// Without `transitional.clarifyTimeoutError` a timeout is indistinguishable
+// from a real abort: both arrive as ECONNABORTED.
+const baseConfig = timeout => ({timeout, transitional: {clarifyTimeoutError: true}});
+
+export const comnGet = async (url, apiToken, navigation, opts = {}) => {
+  const myUrl = API_PATH + url;
+  const config = baseConfig(opts.timeout ?? TIMEOUT.DEFAULT);
+  return send(
+    token => axios.get(myUrl, {...config, headers: authHeaders(token)}),
+    apiToken,
+    navigation,
+  );
 };
 
 export const comnPost = async (url, data, navigation, opts = {}) => {
   const myUrl = API_PATH + url;
   const token = await AsyncStorage.getItem(STRING.STORAGE.ACCESS_TOKEN);
-  const headers = {'Content-Type': 'application/json'};
-  if (token) headers.Authorization = `Bearer ${token}`;
-  const config = {
-    headers,
-    timeout: opts.timeout ?? TIMEOUT.DEFAULT,
-    transitional: {clarifyTimeoutError: true},
-  };
-
-  try {
-    const res = await axios.post(myUrl, data, config);
-    return res;
-  } catch (err) {
-    if (err.response?.status == 401) {
-      await handle401(navigation, token);
-    }
-    return buildErrorResponse(err);
-  }
+  const config = baseConfig(opts.timeout ?? TIMEOUT.DEFAULT);
+  return send(
+    tok => axios.post(myUrl, data, {...config, headers: authHeaders(tok, 'application/json')}),
+    token,
+    navigation,
+  );
 };
 
 export const comnPostForm = async (url, formData, navigation, opts = {}) => {
   const myUrl = API_PATH + url;
   const token = await AsyncStorage.getItem(STRING.STORAGE.ACCESS_TOKEN);
-  const headers = {'Content-Type': 'multipart/form-data'};
-  if (token) headers.Authorization = `Bearer ${token}`;
-  const config = {
-    headers,
-    // An upload is slow by nature, so it starts from a longer leash.
-    timeout: opts.timeout ?? TIMEOUT.UPLOAD,
-    transitional: {clarifyTimeoutError: true},
-  };
-  try {
-    const res = await axios.post(myUrl, formData, config);
-    return res;
-  } catch (err) {
-    if (err.response?.status == 401) await handle401(navigation, token);
-    return buildErrorResponse(err);
-  }
+  // An upload is slow by nature, so it starts from a longer leash.
+  const config = baseConfig(opts.timeout ?? TIMEOUT.UPLOAD);
+  return send(
+    tok => axios.post(myUrl, formData, {...config, headers: authHeaders(tok, 'multipart/form-data')}),
+    token,
+    navigation,
+  );
 };
 
 export const comnPut = async (url, data, navigation, opts = {}) => {
   const myUrl = API_PATH + url;
   const token = await AsyncStorage.getItem(STRING.STORAGE.ACCESS_TOKEN);
-  const headers = {'Content-Type': 'application/json'};
-  if (token) headers.Authorization = `Bearer ${token}`;
-  const config = {
-    headers,
-    timeout: opts.timeout ?? TIMEOUT.DEFAULT,
-    transitional: {clarifyTimeoutError: true},
-  };
-  try {
-    const res = await axios.put(myUrl, data, config);
-    return res;
-  } catch (err) {
-    if (err.response?.status == 401) await handle401(navigation, token);
-    return buildErrorResponse(err);
-  }
+  const config = baseConfig(opts.timeout ?? TIMEOUT.DEFAULT);
+  return send(
+    tok => axios.put(myUrl, data, {...config, headers: authHeaders(tok, 'application/json')}),
+    token,
+    navigation,
+  );
 };
 
 export const comnDel = async (url, data, navigation, opts = {}) => {
   const myUrl = API_PATH + url;
   const token = await AsyncStorage.getItem(STRING.STORAGE.ACCESS_TOKEN);
-  const headers = {'Content-Type': 'application/json'};
-  if (token) headers.Authorization = `Bearer ${token}`;
-  const config = {
-    headers,
-    timeout: opts.timeout ?? TIMEOUT.DEFAULT,
-    transitional: {clarifyTimeoutError: true},
-  };
-  try {
-    const res = await axios.delete(myUrl, {data, ...config});
-    return res;
-  } catch (err) {
-    if (err.response?.status == 401) await handle401(navigation, token);
-    return buildErrorResponse(err);
-  }
+  const config = baseConfig(opts.timeout ?? TIMEOUT.DEFAULT);
+  return send(
+    tok => axios.delete(myUrl, {data, ...config, headers: authHeaders(tok, 'application/json')}),
+    token,
+    navigation,
+  );
 };
 
 export const login = async () => {

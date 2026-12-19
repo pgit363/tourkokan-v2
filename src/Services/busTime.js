@@ -6,6 +6,16 @@
  * own stops on a route.
  */
 
+/**
+ * The phone's date and time, "YYYY-MM-DD HH:mm:ss". Sent with the landing
+ * request it makes the page's `routes` the next buses leaving (NextBuses);
+ * sent with a routes list, the list starts at the next bus.
+ */
+export const localDateTime = (d = new Date()) => {
+  const pad = n => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+};
+
 /** "HH:MM[:SS]" → minutes since midnight; null for a missing time (00:00). */
 export const toMinutes = value => {
   const m = /^(\d{1,2}):(\d{2})/.exec(String(value ?? '').trim());
@@ -208,4 +218,17 @@ export const busTypeColor = (busType, fallback = '#1B6B7B') => {
   } catch {
     return fallback;
   }
+};
+
+/**
+ * The text colour on a bus type's band: dark on a pale colour (the AC buses
+ * are a light grey), white on the rest.
+ */
+export const busTypeTextColor = background => {
+  const hex = /^#([0-9a-f]{6})$/i.exec(background || '')?.[1];
+  if (!hex) {
+    return '#FFFFFF';
+  }
+  const [r, g, b] = [0, 2, 4].map(i => parseInt(hex.slice(i, i + 2), 16) / 255);
+  return 0.299 * r + 0.587 * g + 0.114 * b > 0.65 ? '#0D3D4A' : '#FFFFFF';
 };

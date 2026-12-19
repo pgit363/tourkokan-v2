@@ -36,8 +36,8 @@ import {useTranslation} from 'react-i18next';
 import styles from './Styles';
 import ComingSoon from '../../Components/Common/ComingSoon';
 import Popup from '../../Components/Common/Popup';
-import {useGuestGate, isGuestUser} from '../../Components/Common/GuestGateModal';
-import FlatListSkeleton from './FlatListSkeleton';
+import PackageCardSkeleton from '../../Components/Cards/PackageCardSkeleton';
+import {SkeletonGroup} from '../../Components/Common/Skeleton';
 import CityCardSmall from '../../Components/Cards/CityCardSmall';
 import PlaceCard from '../../Components/Cards/PlaceCard';
 import PackageCard from '../../Components/Cards/PackageCard';
@@ -54,7 +54,6 @@ const CityList = ({navigation, route, ...props}) => {
   const [error, setError] = useState(null); // State to store error message
   const [isLandingDataFetched, setIsLandingDataFetched] = useState(false);
   const [offline, setOffline] = useState(false);
-  const {show: showGuestPopup, modal: guestModal} = useGuestGate(navigation);
   const [nextPage, setNextPage] = useState(1);
   const [loading, setLoading] = useState(false);
   const [lastPage, setLastPage] = useState(null);
@@ -217,10 +216,6 @@ const CityList = ({navigation, route, ...props}) => {
   ), [getCityDetails]);
 
   const loadMoreCities = async () => {
-    if (nextPage >= 3 && (await isGuestUser())) {
-      showGuestPopup('Login to explore more cities beyond page 2.');
-      return;
-    }
     const mode = JSON.parse(await getFromStorage(STRING.STORAGE.MODE));
     // Check the internet connectivity state
     const state = await NetInfo.fetch();
@@ -258,7 +253,8 @@ const CityList = ({navigation, route, ...props}) => {
   };
 
   const renderFooter = () => {
-    if (!loading) return null;
+    // The first page has its skeleton (ListEmptyComponent).
+    if (!loading || !cities.length) return null;
     return (
       <View style={{paddingVertical: 20}}>
         <ActivityIndicator size="small" color={COLOR.primary} />
@@ -299,8 +295,12 @@ const CityList = ({navigation, route, ...props}) => {
         }
         ListEmptyComponent={
           loading ? (
-            // Still fetching — show the skeleton placeholder.
-            <FlatListSkeleton />
+            // Still fetching: town cards drawn as the app's skeleton.
+            <SkeletonGroup>
+              {[0, 1, 2, 3].map(i => (
+                <PackageCardSkeleton key={i} cardType="long" />
+              ))}
+            </SkeletonGroup>
           ) : (
             // Loaded: either offline, or a genuinely empty result.
             <View style={cityListEmpty.wrap}>
@@ -319,7 +319,6 @@ const CityList = ({navigation, route, ...props}) => {
         visible={showOnlineMode}
         toggleOverlay={() => setShowOnlineMode(false)}
       />
-      {guestModal}
     </SafeAreaView>
   );
 };

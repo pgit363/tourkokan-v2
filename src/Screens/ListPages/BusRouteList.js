@@ -19,7 +19,14 @@ import {useTranslation} from 'react-i18next';
 import {comnPost, getFromStorage, saveToStorage} from '../../Services/Api/CommonServices';
 import {backPage, checkLogin, useGoBackHandler, navigateTo} from '../../Services/CommonMethods';
 import {useConnectivityGate} from '../../Components/Common/useConnectivityGate';
+import {useGuestGate, isGuestUser} from '../../Components/Common/GuestGateModal';
 import RouteCard, {BUS_IMAGES} from '../../Components/Common/RouteCard';
+import {localDateTime} from '../../Services/busTime';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import NetInfo from '@react-native-community/netinfo';
+import {allRoutes} from '../../Services/Timetable/offlineTimetable';
+import {clockOf} from '../../Services/Timetable/timetableRows';
+import {RouteListSkeleton} from '../../Components/Common/Skeleton';
 import {createLogger} from '../../Services/Logger';
 import {scaleFontSizes} from '../../Services/responsive';
 
@@ -154,10 +161,16 @@ const ComingSoon = () => {
   );
 };
 
+/** Pages of bus routes a guest sees before being asked to sign in (as the server). */
+const GUEST_PAGES = 2;
+/** The server's page size for route lists. */
+const PAGE_SIZE = 15;
+
 const BusRouteList = ({navigation}) => {
   const {t} = useTranslation();
   const insets = useSafeAreaInsets();
   const {modal: connectivityModal, ensureOnline} = useConnectivityGate();
+  const {show: showGuestPopup, modal: guestModal} = useGuestGate(navigation);
 
   const [list, setList] = useState([]);
   // The server's count of every route, not the length of what has loaded:
@@ -168,6 +181,7 @@ const BusRouteList = ({navigation}) => {
 
   const listRef = useRef([]);
   const currentPageRef = useRef(1);
+  const askedAtRef = useRef(null);
   const lastPageRef = useRef(null);
   const isLoadingMoreRef = useRef(false);
   const isMounted = useRef(true);
@@ -183,7 +197,34 @@ const BusRouteList = ({navigation}) => {
     };
   }, []);
 
+  // Every route from the timetable saved on the phone (TK-11), on one page.
+  // A guest gets the same two pages the server gives them, then the popup.
+  const showFromPhone = async () => {
+    const local = await allRoutes(clockOf(new Date()));
+    if (!local || !isMounted.current) {
+      return false;
+    }
+    const all = local.data.data.data;
+    const guest = await isGuestUser();
+    const pageData = guest ? all.slice(0, GUEST_PAGES * PAGE_SIZE) : all;
+    listRef.current = pageData;
+    setList(pageData);
+    setTotal(all.length);
+    currentPageRef.current = guest ? GUEST_PAGES : 1;
+    lastPageRef.current = pageData.length < all.length ? GUEST_PAGES + 1 : currentPageRef.current;
+    setIsLoading(false);
+    return true;
+  };
+
   const init = async () => {
+    // No connection, or offline mode: the phone's timetable, with no "go
+    // online" prompt. Without one on the phone, as before.
+    const net = await NetInfo.fetch();
+    const mode = await AsyncStorage.getItem('mode').catch(() => null);
+    if ((!net.isConnected || mode === 'false') && (await showFromPhone())) {
+      return;
+    }
+
     const cached = await getFromStorage(t('STORAGE.BUS_ROUTES_RESPONSE'));
     if (cached) {
       try {
@@ -231,9 +272,24 @@ const BusRouteList = ({navigation}) => {
       setIsLoading(true);
     }
 
+    // One time for the whole list, so later pages keep today's buses first
+    // and tomorrow's after in the same places.
+    if (!loadMore) {
+      askedAtRef.current = localDateTime();
+    }
+
     try {
-      const res = await comnPost(`v2/routes?page=${page}`, {}, navigation);
+      const res = await comnPost(
+        `v2/routes?page=${page}`,
+        {datetime: askedAtRef.current},
+        navigation,
+      );
       if (!isMounted.current) return;
+
+      // The server can't be reached: the timetable saved on the phone.
+      if (!res?.data?.success && !loadMore && (await showFromPhone())) {
+        return;
+      }
 
       if (res?.data?.success) {
         const pageData = res.data.data?.data || [];
@@ -266,12 +322,16 @@ const BusRouteList = ({navigation}) => {
     }
   };
 
-  const loadMore = () => {
+  const loadMore = async () => {
     if (
       !isLoadingMoreRef.current &&
       lastPageRef.current &&
       currentPageRef.current < lastPageRef.current
     ) {
+      if (currentPageRef.current >= GUEST_PAGES && (await isGuestUser())) {
+        showGuestPopup(t('GUEST_GATE.MORE_ROUTES'));
+        return;
+      }
       // Offline mode → prompt to go online before loading the next page.
       ensureOnline(() => fetchRoutes(true));
     }
@@ -287,15 +347,6 @@ const BusRouteList = ({navigation}) => {
     ({item}) => <RouteCard route={item} onPress={openRoute} style={s.card} />,
     [openRoute],
   );
-
-  if (isLoading) {
-    return (
-      <View style={[s.root, {justifyContent: 'center', alignItems: 'center'}]}>
-        <SystemBars style="light" />
-        <ActivityIndicator size="large" color="#1B6B7B" />
-      </View>
-    );
-  }
 
   return (
     <View style={s.root}>
@@ -340,7 +391,11 @@ const BusRouteList = ({navigation}) => {
         renderItem={renderItem}
         onEndReached={loadMore}
         onEndReachedThreshold={0.3}
-        ListEmptyComponent={!isLoading ? <ComingSoon /> : null}
+        // Loading: the header is already there, and cards the size of the
+        // real ones hold their place, so nothing jumps when the routes land.
+        ListEmptyComponent={
+          isLoading ? <RouteListSkeleton count={5} cardStyle={s.card} /> : <ComingSoon />
+        }
         ListFooterComponent={
           isLoadingMore ? (
             <View style={s.footer}>
@@ -350,11 +405,12 @@ const BusRouteList = ({navigation}) => {
         }
         contentContainerStyle={[
           s.listContent,
-          list.length === 0 && s.emptyContainer,
+          list.length === 0 && !isLoading && s.emptyContainer,
         ]}
         showsVerticalScrollIndicator={false}
       />
       {connectivityModal}
+      {guestModal}
     </View>
   );
 };

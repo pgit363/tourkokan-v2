@@ -31,6 +31,8 @@ import {useTranslation} from 'react-i18next';
 import {Overlay} from '@rneui/themed';
 import {initializeApp, getApps} from 'firebase/app';
 import {setupAxiosInterceptors} from './src/Services/Api/AxiosInterceptor';
+import {renewIfOld} from './src/Services/Api/tokenRenewal';
+import {syncTimetable} from './src/Services/Timetable/offlineTimetable';
 import VersionCheck from 'react-native-version-check';
 import {APP_URL} from '@env';
 import {UpdateContext} from './src/Context/UpdateContext';
@@ -76,7 +78,14 @@ export default function App() {
       // poll lived inside HomeScreen's useFocusEffect, so a user sitting on any
       // other tab — or returning after hours in the background — kept seeing a
       // stale badge until they navigated back to Home.
-      if (state === 'active') refreshUnreadCount();
+      if (state === 'active') {
+        // A sign-in a few days old is renewed before it can run out.
+        renewIfOld();
+        refreshUnreadCount();
+        // The bus timetable on the phone, for searching with no connection.
+        // Checked at most every few hours; downloaded only when it changed.
+        syncTimetable();
+      }
     });
     return () => subscription.remove();
   }, []);
@@ -100,12 +109,18 @@ export default function App() {
         new Promise(resolve => setTimeout(resolve, 3000)),
       ]);
       log.flow('bootstrap: isFirstTime=', isFirstTimeValue, 'hasToken=', !!token);
+      // No sign-in: the sign-in screen, where "Continue as guest" is one tap.
+      const signedIn = !!token;
       setIsFirstTime(isFirstTimeValue);
-      setHasToken(!!token);
-      setInitialRoute(token ? STRING.SCREEN.HOME : STRING.SCREEN.EMAIL);
+      setHasToken(signedIn);
+      setInitialRoute(signedIn ? STRING.SCREEN.HOME : STRING.SCREEN.EMAIL);
       setLoading(false);
       SplashScreen.hide();
+      if (signedIn) {
+        syncTimetable();
+      }
       if (token) {
+        renewIfOld();
         log.flow('bootstrap: token present → callAPI() [landingpage trigger #App-bootstrap]');
         callAPI();
       } else {

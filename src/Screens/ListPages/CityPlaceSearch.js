@@ -12,7 +12,6 @@ import {
   ActivityIndicator,
   Image,
   Keyboard,
-  Animated,
   Platform,
   useWindowDimensions,
   Linking,
@@ -21,6 +20,7 @@ import {SystemBars} from 'react-native-edge-to-edge';
 import {s, C} from './CityPlaceSearchStyles';
 import MapView, {Marker} from 'react-native-maps';
 import {mapProvider} from '../../Services/mapProvider';
+import {allInDistrict, keepToDistrict, letMapRoam, useDistrictZoom} from '../../Services/mapBounds';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import LinearGradient from 'react-native-linear-gradient';
 import {connect} from 'react-redux';
@@ -37,6 +37,7 @@ import {useConnectivityGate} from '../../Components/Common/useConnectivityGate';
 import CategoryArt from '../../Components/Common/CategoryArt';
 import {createLogger} from '../../Services/Logger';
 import {useResponsive} from '../../Services/responsive';
+import {Shape, SkeletonGroup} from '../../Components/Common/Skeleton';
 
 const log = createLogger('CityPlaceSearch');
 
@@ -66,6 +67,8 @@ const CityPlaceSearch = ({navigation, route}) => {
   const insets = useSafeAreaInsets();
   const inputRef = useRef(null);
   const mapRef = useRef(null);
+  const [minZoom, onMapLayout] = useDistrictZoom();
+  const [mapHeld, setMapHeld] = useState(false);
   const cardsListRef = useRef(null);
   const currentSearch = useRef({search: '', categoryKey: null});
   const isLoadingMoreRef = useRef(false);
@@ -201,6 +204,15 @@ const CityPlaceSearch = ({navigation, route}) => {
       }))
       .filter(c => !isNaN(c.latitude) && !isNaN(c.longitude));
     if (!coords.length) return;
+    // Held to Sindhudurg while everything found is in it; a search that finds
+    // a stop in Mumbai or Kolhapur has to be able to show it.
+    const held = allInDistrict(coords);
+    setMapHeld(held);
+    if (held) {
+      keepToDistrict(mapRef.current);
+    } else {
+      letMapRoam(mapRef.current);
+    }
     setTimeout(
       () =>
         mapRef.current?.fitToCoordinates(coords, {
@@ -574,13 +586,14 @@ const CityPlaceSearch = ({navigation, route}) => {
     const pageMarkers = pageItems.filter(hasCoords);
 
     return (
-      <View style={s.mapContainer}>
+      <View style={s.mapContainer} onLayout={onMapLayout}>
         {/* Satellite map */}
         <MapView
           ref={mapRef}
           style={s.map}
           provider={mapProvider}
           mapType="hybrid"
+          minZoomLevel={mapHeld ? minZoom : 3}
           onMapReady={() => fitMap(markers)}
           initialRegion={{
             latitude: markers[0] ? parseFloat(markers[0].latitude) : 15.2993,
@@ -928,75 +941,56 @@ const CityPlaceSearch = ({navigation, route}) => {
   );
 };
 
-// ─── Shared shimmer hook ────────────────────────────────────────────────────────
-
-const useShimmer = () => {
-  const anim = useRef(new Animated.Value(0)).current;
-  useEffect(() => {
-    const loop = Animated.loop(
-      Animated.sequence([
-        Animated.timing(anim, {toValue: 1, duration: 800, useNativeDriver: true}),
-        Animated.timing(anim, {toValue: 0, duration: 800, useNativeDriver: true}),
-      ]),
-    );
-    loop.start();
-    return () => loop.stop();
-  }, [anim]);
-  return anim.interpolate({inputRange: [0, 1], outputRange: [0.3, 0.75]});
-};
-
 // ── Grid skeleton ──────────────────────────────────────────────────────────────
 
-const SkeletonGridItem = ({opacity}) => (
-  <Animated.View style={[s.skeletonCard, {opacity}]}>
-    <View style={s.skeletonImage} />
+const SkeletonGridItem = () => (
+  <View style={s.skeletonCard}>
+    <Shape style={s.skeletonImage} />
     <View style={s.skeletonInfo}>
-      <View style={s.skeletonTitleLine} />
-      <View style={s.skeletonMetaLine} />
-      <View style={s.skeletonMetaShort} />
+      <Shape style={s.skeletonTitleLine} />
+      <Shape style={s.skeletonMetaLine} />
+      <Shape style={s.skeletonMetaShort} />
     </View>
-  </Animated.View>
+  </View>
 );
 
 const SkeletonCards = () => {
-  const opacity = useShimmer();
   // Fill the visible height — taller screens (tablets) get more placeholders
   // instead of a blank lower half. ~222dp per grid card incl. margin.
   const {height: winH} = useWindowDimensions();
   const count = Math.max(6, Math.ceil((winH - 250) / 222));
   return (
-    <View style={{paddingHorizontal: 16, paddingTop: 12}}>
+    <SkeletonGroup style={{paddingHorizontal: 16, paddingTop: 12}}>
       {Array.from({length: count}).map((_, i) => (
-        <SkeletonGridItem key={i} opacity={opacity} />
+        <SkeletonGridItem key={i} />
       ))}
-    </View>
+    </SkeletonGroup>
   );
 };
 
 // ── List skeleton ──────────────────────────────────────────────────────────────
 
-const SkeletonListItem = ({opacity}) => (
-  <Animated.View style={[s.skeletonListRow, {opacity}]}>
-    <View style={s.skeletonThumb} />
+const SkeletonListItem = () => (
+  <View style={s.skeletonListRow}>
+    <Shape style={s.skeletonThumb} />
     <View style={s.skeletonListContent}>
-      <View style={s.skeletonListTitle} />
-      <View style={s.skeletonListMeta} />
+      <Shape style={s.skeletonListTitle} />
+      <Shape style={s.skeletonListMeta} />
     </View>
-    <View style={{width: 16, height: 16, borderRadius: 8, backgroundColor: '#E4F2F4'}} />
-  </Animated.View>
+    <Shape width={16} height={16} circle />
+  </View>
 );
 
 const SkeletonListCards = () => {
-  const opacity = useShimmer();
   // ~94dp per list row incl. margin — fill the visible height on any device.
   const {height: winH} = useWindowDimensions();
   const count = Math.max(8, Math.ceil((winH - 250) / 94));
   return (
-    <View style={{paddingHorizontal: 16, paddingTop: 12}}>
+    <SkeletonGroup style={{paddingHorizontal: 16, paddingTop: 12}}>
       {Array.from({length: count}).map((_, i) => (
-        <SkeletonListItem key={i} opacity={opacity} />
+        <SkeletonListItem key={i} />
       ))}
-    </View>
+    </SkeletonGroup>
   );
 };
 
@@ -1004,13 +998,12 @@ const SkeletonListCards = () => {
 
 const SkeletonMapView = () => {
   const {t: tSkel} = useTranslation();
-  const opacity = useShimmer();
   return (
-    <Animated.View style={[s.skeletonMapBg, {opacity}]}>
+    <View style={s.skeletonMapBg}>
       <Text style={s.skeletonMapIcon}>🛰️</Text>
       <ActivityIndicator size="large" color={C.oceanMid} />
       <Text style={s.skeletonMapText}>{tSkel('SEARCH_SCREEN.MAP_LOADING')}</Text>
-    </Animated.View>
+    </View>
   );
 };
 

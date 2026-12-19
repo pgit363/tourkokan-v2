@@ -6,7 +6,6 @@ import {
   TouchableOpacity,
   ScrollView,
   RefreshControl,
-  Animated,
   useWindowDimensions,
   Platform,
   BackHandler,
@@ -24,6 +23,12 @@ import {mapProvider} from '../../Services/mapProvider';
 import {connect} from 'react-redux';
 import {useTranslation} from 'react-i18next';
 import Ionicons from 'react-native-vector-icons/Ionicons';
+import {
+  Bone,
+  PlaceBodySkeleton,
+  PlaceHeroSkeleton,
+  SkeletonGroup,
+} from '../../Components/Common/Skeleton';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {isGuestUser} from '../../Components/Common/GuestGateModal';
 import NetInfo from '@react-native-community/netinfo';
@@ -34,6 +39,7 @@ import CachedImage from '../../Components/Customs/CachedImage';
 import {comnPost, getFromStorage} from '../../Services/Api/CommonServices';
 import {useConnectivityGate} from '../../Components/Common/useConnectivityGate';
 import {formatClock, navigateTo} from '../../Services/CommonMethods';
+import {placeLink} from '../../Services/deepLinks';
 import {useFavourite, seedFavourites, FAV} from '../../Services/favourites';
 import {
   themeForCategories, tint, detailPolicy, categoryLabels,
@@ -76,21 +82,6 @@ const RADIUS = 18;
 const money = n => (n == null ? '' : '₹' + Number(n).toLocaleString('en-IN'));
 
 // ─── Shimmer hook ─────────────────────────────────────────────────────────────
-const useShimmer = () => {
-  const anim = useRef(new Animated.Value(0)).current;
-  useEffect(() => {
-    const loop = Animated.loop(
-      Animated.sequence([
-        Animated.timing(anim, {toValue: 1, duration: 800, useNativeDriver: true}),
-        Animated.timing(anim, {toValue: 0, duration: 800, useNativeDriver: true}),
-      ]),
-    );
-    loop.start();
-    return () => loop.stop();
-  }, [anim]);
-  return anim.interpolate({inputRange: [0, 1], outputRange: [0.35, 0.8]});
-};
-
 // ─── Ad Banner (matches HomeScreen AdBanner component) ────────────────────────
 const AdBanner = ({bannerImages, label, width, minHeight}) => {
   const {t} = useTranslation();
@@ -119,53 +110,12 @@ const AdBanner = ({bannerImages, label, width, minHeight}) => {
   );
 };
 
-// ─── Skeleton components ──────────────────────────────────────────────────────
-const SkLine = ({w, h = 12, style, opacity}) => (
-  <Animated.View
-    style={[
-      {height: h, borderRadius: h / 2, backgroundColor: '#D1E8EC', width: w || '100%'},
-      style, {opacity},
-    ]}
-  />
+// ─── Skeleton (shared: Components/Common/Skeleton) ────────────────────────────
+const SkeletonAdBanner = () => (
+  <SkeletonGroup>
+    <Bone height={120} radius={18} />
+  </SkeletonGroup>
 );
-const SkeletonHero = ({height}) => {
-  const opacity = useShimmer();
-  return (
-    <Animated.View
-      style={[st.heroWrap, height && {height}, {backgroundColor: '#C4D9E0', opacity}]}>
-      <View style={st.heroPlaceholder}><Text style={{fontSize: 60, opacity: 0.3}}>🛕</Text></View>
-    </Animated.View>
-  );
-};
-const SkeletonInfo = () => {
-  const opacity = useShimmer();
-  return (
-    <View style={{padding: 20, gap: 10}}>
-      <SkLine w="40%" h={10} opacity={opacity} />
-      <SkLine w="75%" h={22} style={{marginTop: 4}} opacity={opacity} />
-      <SkLine w="85%" h={14} style={{marginTop: 6}} opacity={opacity} />
-      <SkLine w="50%" h={12} style={{marginTop: 2}} opacity={opacity} />
-    </View>
-  );
-};
-const SkeletonContent = () => {
-  const opacity = useShimmer();
-  return (
-    <View style={{padding: 16, gap: 12}}>
-      {[0, 1, 2, 3, 4, 5].map(i => (
-        <SkLine key={i} w={i % 3 === 2 ? '65%' : '100%'} h={13} opacity={opacity} />
-      ))}
-    </View>
-  );
-};
-const SkeletonAdBanner = () => {
-  const opacity = useShimmer();
-  return (
-    <Animated.View style={[{
-      backgroundColor: '#E4F2F4', borderRadius: 18, minHeight: 120,
-    }, {opacity}]} />
-  );
-};
 // ─── Main component ───────────────────────────────────────────────────────────
 const SiteDetailPage = ({navigation, route}) => {
   const {t} = useTranslation();
@@ -363,11 +313,18 @@ const SiteDetailPage = ({navigation, route}) => {
   };
 
   // ── Share ─────────────────────────────────────────────────────────────────────
+  // Open to guests: a shared place is how new people find the app.
   const onShare = async () => {
-    if (await isGuestUser()) { setIsGuestPopup(true); return; }
     try {
+      // The link opens this place in the app, or on the website for someone
+      // who does not have the app yet.
+      const link = placeLink(city.id);
       await Share.share({
-        message: `${city.name} — ${city.tag_line || ''}\nExplore on TourKokan!`,
+        message: [
+          [city.name, city.tag_line].filter(Boolean).join(' — '),
+          t('SITE_DETAIL.SHARE_TEXT'),
+          link,
+        ].filter(Boolean).join('\n'),
         title: city.name,
       });
     } catch (e) { log.warn("[caught]", e); }
@@ -1047,16 +1004,35 @@ const SiteDetailPage = ({navigation, route}) => {
           />
         }>
 
-        {booting ? <SkeletonHero height={heroH} /> : renderHero()}
+        {booting ? (
+          // Opened from a link there is only an id until the place arrives.
+          // The photo's space is held, and Back works from the first frame.
+          <SkeletonGroup>
+            <View style={[st.heroWrap, {height: heroH}]}>
+              <PlaceHeroSkeleton height={heroH} />
+              <View style={[st.heroTopRow, {top: insets.top + 12, left: gutter, right: gutter}]}>
+                <TouchableOpacity
+                  style={st.heroCircle}
+                  onPress={() => navigation.goBack()}
+                  activeOpacity={0.85}
+                  accessibilityRole="button"
+                  accessibilityLabel={t('TRIP.BACK')}>
+                  <Ionicons name="arrow-back" size={20} color={C.white} />
+                </TouchableOpacity>
+              </View>
+            </View>
+          </SkeletonGroup>
+        ) : (
+          renderHero()
+        )}
 
         {/* Content sheet — rounded top overlapping the hero. Centred and capped
             on tablets so the column never stretches to a 1000dp line length. */}
         <View style={[st.sheet, {width: m.contentW, marginLeft: m.sideInset}]}>
           {booting ? (
-            <>
-              <SkeletonInfo />
-              <SkeletonContent />
-            </>
+            <SkeletonGroup>
+              <PlaceBodySkeleton />
+            </SkeletonGroup>
           ) : (
             policy.order.map(key => {
               const node = SECTIONS[key]?.();
@@ -1222,7 +1198,6 @@ const st = StyleSheet.create({
     width: 46, height: 46, borderRadius: 13, alignItems: 'center', justifyContent: 'center',
     backgroundColor: C.white, borderWidth: 1, borderColor: 'rgba(0,0,0,0.08)',
   },
-  heroPlaceholder: {flex: 1, alignItems: 'center', justifyContent: 'center'},
   heroOverlay: {...StyleSheet.absoluteFillObject},
   offlineBadge: {
     position: 'absolute', bottom: 12, left: 16,

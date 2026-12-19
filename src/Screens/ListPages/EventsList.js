@@ -6,7 +6,6 @@ import {
   TouchableOpacity,
   ActivityIndicator,
   StyleSheet,
-  Animated,
   RefreshControl,
   ScrollView,
   TextInput,
@@ -30,6 +29,7 @@ import ImagePlaceholder from '../../Components/Common/ImagePlaceholder';
 import STRING from '../../Services/Constants/STRINGS';
 import {createLogger} from '../../Services/Logger';
 import {useResponsive} from '../../Services/responsive';
+import {Shape, SkeletonGroup} from '../../Components/Common/Skeleton';
 
 const log = createLogger('EventsList');
 
@@ -71,36 +71,21 @@ const strToDisp  = s => { if (!s) return null; const [y,m,d] = s.split('-'); ret
 
 // ─── Shimmer ──────────────────────────────────────────────────────────────────
 
-const useShimmer = () => {
-  const anim = useRef(new Animated.Value(0)).current;
-  useEffect(() => {
-    const loop = Animated.loop(
-      Animated.sequence([
-        Animated.timing(anim, {toValue: 1, duration: 800, useNativeDriver: true}),
-        Animated.timing(anim, {toValue: 0, duration: 800, useNativeDriver: true}),
-      ]),
-    );
-    loop.start();
-    return () => loop.stop();
-  }, [anim]);
-  return anim.interpolate({inputRange: [0, 1], outputRange: [0.35, 0.82]});
-};
-
-const SkeletonCard = ({opacity}) => (
-  <Animated.View style={[sk.card, {opacity}]}>
-    <View style={sk.img} />
+const SkeletonCard = () => (
+  <View style={sk.card}>
+    <Shape style={sk.img} />
     <View style={sk.body}>
-      <View style={sk.line} />
-      <View style={sk.lineSm} />
+      <Shape style={sk.line} />
+      <Shape style={sk.lineSm} />
       <View style={sk.statsRow}>
-        <View style={sk.stat} /><View style={sk.stat} /><View style={sk.stat} />
+        <Shape style={sk.stat} /><Shape style={sk.stat} /><Shape style={sk.stat} />
       </View>
     </View>
-  </Animated.View>
+  </View>
 );
+
 const SkeletonList = () => {
-  const opacity = useShimmer();
-  return <>{Array.from({length: 4}).map((_, i) => <SkeletonCard key={i} opacity={opacity} />)}</>;
+  return <SkeletonGroup>{Array.from({length: 4}).map((_, i) => <SkeletonCard key={i} />)}</SkeletonGroup>;
 };
 const sk = StyleSheet.create({
   card: {backgroundColor: C.white, borderRadius: 18, marginHorizontal: 16, marginBottom: 14,

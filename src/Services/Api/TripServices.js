@@ -139,6 +139,32 @@ export const getSavedTrip = (trip_id, navigation) =>
 export const updatePlan = (trip_id, days, navigation) =>
   comnPost('v2/trip/updatePlan', {trip_id, days}, navigation);
 
+// ── Build my own trip ──────────────────────────────────────────────────────
+
+/**
+ * Turn the cart into a trip the traveller builds by hand, with `days` empty
+ * days. The cart's places become its shortlist. Free: no AI, no plan spent.
+ * Answers `{trip_id, title, days, itinerary, shortlist, contacted, max_days}`.
+ */
+export const startOwnTrip = (trip_id, days, navigation) =>
+  comnPost('v2/trip/startOwn', trip_id ? {trip_id, days} : {days}, navigation);
+
+/** A hand-built trip, in the same shape startOwnTrip answers. */
+export const getOwnTrip = (trip_id, navigation) =>
+  comnPost('v2/trip/getOwn', {trip_id}, navigation);
+
+/**
+ * Save a hand-built trip: each day's places in order, `[{stops: [{site_id}]}]`.
+ * Days may be empty. `extra` may carry `title` or `town_site_ids`. Answers
+ * like getOwnTrip, or `{reason}` when refused.
+ */
+export const saveOwnTrip = (trip_id, days, navigation, extra = {}) =>
+  comnPost('v2/trip/saveOwn', {trip_id, days, ...extra}, navigation);
+
+/** The traveller's own mark that they have contacted a shortlisted place. */
+export const markContacted = (trip_id, site_id, contacted, navigation) =>
+  comnPost('v2/trip/markContacted', {trip_id, site_id, contacted}, navigation);
+
 /**
  * One day of a saved plan along the roads, for the trip map:
  * `{trip_id, day, road}`, where `road` is `{polyline, distance_km, minutes,

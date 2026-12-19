@@ -21,6 +21,7 @@
 import React, {useEffect, useRef, useState} from 'react';
 import {
   AppState,
+  Image,
   Modal,
   Pressable,
   ScrollView,
@@ -46,6 +47,7 @@ import {
   placeName,
   sameTown,
 } from '../../Services/busTime';
+import {openWithTimetable} from '../../Services/Timetable/offlineTimetable';
 
 const LIMIT = 4;
 const REFRESH_EVERY_MS = 45000;
@@ -248,10 +250,12 @@ const NextBuses = ({
     onPickTown(city);
   };
 
+  // With the timetable on the phone (TK-11), no connection is needed.
+  const whenReady = openWithTimetable(ensureOnline);
   const openTimetable = () =>
-    ensureOnline(() => navigateTo(navigation, STRING.SCREEN.BUS_ROUTE_LIST));
+    whenReady(() => navigateTo(navigation, STRING.SCREEN.BUS_ROUTE_LIST));
   const openRoute = route =>
-    ensureOnline(() =>
+    whenReady(() =>
       navigateTo(navigation, t('SCREEN.ROUTES_LIST'), {item: route}),
     );
 
@@ -263,9 +267,12 @@ const NextBuses = ({
         end={{x: 1, y: 1}}
         style={s.board}>
         <View style={s.head}>
-          <View style={s.badge}>
-            <Ionicons name="bus" size={20} color={B.boardTop} />
-          </View>
+          {/* The bus the home screen's timetable card has always carried. */}
+          <Image
+            source={require('../../Assets/Images/Bus1_png_high.png')}
+            style={s.bus}
+            resizeMode="contain"
+          />
           <View style={s.headText}>
             <Text
               style={s.eyebrow}
@@ -400,14 +407,7 @@ const s = StyleSheet.create({
     paddingHorizontal: 16,
     paddingBottom: 12,
   },
-  badge: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: B.amber,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
+  bus: {width: 50, height: 50, flexShrink: 0},
   headText: {flex: 1, minWidth: 0, gap: 3},
   eyebrow: {
     fontSize: 11,

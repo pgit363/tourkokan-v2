@@ -1,43 +1,21 @@
 /**
- * SkeletonBox — pulsing placeholder for loading states.
- * All instances share one Animated value so they pulse in perfect sync.
+ * SkeletonBox — one placeholder shape, kept for the screens that use it.
+ * Drawn by the app's skeleton (Skeleton.js): put it inside a SkeletonGroup so
+ * every shape on the screen sweeps together.
  */
-import React, {useEffect} from 'react';
-import {Animated} from 'react-native';
+import React from 'react';
+import PropTypes from 'prop-types';
+import {Shape} from './Skeleton';
 
-const pulse = new Animated.Value(0.4);
-let running = false;
+const SkeletonBox = ({width, height, borderRadius = 6, style}) => (
+  <Shape width={width} height={height} radius={borderRadius} style={style} />
+);
 
-const startPulse = () => {
-  if (running) return;
-  running = true;
-  Animated.loop(
-    Animated.sequence([
-      Animated.timing(pulse, {toValue: 0.85, duration: 750, useNativeDriver: true}),
-      Animated.timing(pulse, {toValue: 0.4, duration: 750, useNativeDriver: true}),
-    ]),
-  ).start();
-};
-
-const SkeletonBox = ({width, height, borderRadius = 6, style}) => {
-  useEffect(() => {
-    startPulse();
-  }, []);
-
-  return (
-    <Animated.View
-      style={[
-        {
-          width,
-          height,
-          borderRadius,
-          backgroundColor: '#C8D1D6',
-          opacity: pulse,
-        },
-        style,
-      ]}
-    />
-  );
+SkeletonBox.propTypes = {
+  width: PropTypes.oneOfType([PropTypes.number, PropTypes.string]),
+  height: PropTypes.number,
+  borderRadius: PropTypes.number,
+  style: PropTypes.any,
 };
 
 export default SkeletonBox;

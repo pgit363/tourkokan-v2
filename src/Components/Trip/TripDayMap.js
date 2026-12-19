@@ -37,6 +37,11 @@ import {useTranslation} from 'react-i18next';
 import PropTypes from 'prop-types';
 import GlobalText from '../Customs/Text';
 import MapTypeToggle, {useMapType} from './MapTypeToggle';
+import {
+  keepToDistrict,
+  letMapRoam,
+  useDistrictZoom,
+} from '../../Services/mapBounds';
 import {shortName} from './PlaceMarker';
 import {placeName} from './PlanEditor';
 import {C} from '../Marketplace/theme';
@@ -147,12 +152,15 @@ const TripDayMap = ({
   day,
   tripId,
   allowRoad = true,
+  roadOnTap = false,
+  straightNote,
   navigation,
   bottomOffset = 14,
 }) => {
   const {t, i18n} = useTranslation();
   const mapRef = useRef(null);
   const [mapType, toggleMapType] = useMapType();
+  const [minZoom, onMapLayout] = useDistrictZoom();
   const current = day || NO_STOPS;
   const dayNumber = current.day ?? 1;
   const [selectedKey, setSelectedKey] = useState(null);
@@ -166,14 +174,21 @@ const TripDayMap = ({
     navigation,
   );
   const canAsk = allowRoad && tripId != null && points.length >= 2;
+  // With roadOnTap the road is asked only once the traveller taps "Show road
+  // route" (TK-15); a road the plan already stores is drawn straight away,
+  // as it costs nothing.
+  const [wanted, setWanted] = useState(false);
+  useEffect(() => setWanted(false), [dayNumber]);
+  const askNow = canAsk && (!roadOnTap || wanted);
+  const offerRoad = canAsk && roadOnTap && !wanted && !asked;
 
   // Ask for the road once per saved day. Two places are the least a line
   // needs; a trip opened without its id (a sample) stays on straight lines.
   useEffect(() => {
-    if (!asked && canAsk) {
+    if (!asked && askNow) {
       fetchRoad();
     }
-  }, [asked, canAsk, fetchRoad]);
+  }, [asked, askNow, fetchRoad]);
 
   // The road in pieces: one for a day driven end to end; roads and dashed
   // crossings for a day with an island fort in it.
@@ -222,7 +237,7 @@ const TripDayMap = ({
       // Layout points on both platforms: react-native-maps scales them by
       // density itself on Android. The sides leave room for a pin's label,
       // which is centred on its point; the bottom keeps pins clear of the card.
-      edgePadding: {top: 50, right: 80, bottom: 220, left: 80},
+      edgePadding: {top: 60, right: 80, bottom: 60, left: 80},
       animated: true,
     });
   }, [straight, roadLine]);
@@ -389,7 +404,7 @@ const TripDayMap = ({
       mapRef.current.fitToCoordinates(
         [pos, {latitude: target.latitude, longitude: target.longitude}],
         {
-          edgePadding: {top: 70, right: 70, bottom: 240, left: 70},
+          edgePadding: {top: 70, right: 70, bottom: 70, left: 70},
           animated: true,
         },
       );
@@ -397,6 +412,19 @@ const TripDayMap = ({
       mapRef.current.animateCamera({center: pos, zoom: 16}, {duration: 600});
     }
   }, [navigating, follow, pos, target]);
+
+  // The map stays on Sindhudurg, except while navigating: the traveller may
+  // still be on the road into the district, and the map has to follow them.
+  useEffect(() => {
+    if (!ready) {
+      return;
+    }
+    if (navigating) {
+      letMapRoam(mapRef.current);
+    } else {
+      keepToDistrict(mapRef.current);
+    }
+  }, [ready, navigating]);
 
   const goTo = index => {
     setTargetIndex(Math.min(Math.max(index, 0), points.length - 1));
@@ -420,8 +448,10 @@ const TripDayMap = ({
   }
 
   let summary = t('TRIP.PLAN_MAP_STRAIGHT');
-  if (!allowRoad) {
-    summary = t('TRIP.PLAN_MAP_UNSAVED');
+  if (offerRoad) {
+    summary = t('OWN_TRIP.MAP_STRAIGHT');
+  } else if (!allowRoad) {
+    summary = straightNote || t('TRIP.PLAN_MAP_UNSAVED');
   } else if (onRoad) {
     summary = t(
       partByRoad ? 'TRIP.PLAN_MAP_PART_ROAD' : 'TRIP.PLAN_MAP_BY_ROAD',
@@ -442,123 +472,133 @@ const TripDayMap = ({
   };
 
   return (
-    <View style={s.mapWrap}>
-      <MapView
-        ref={mapRef}
-        style={s.map}
-        initialRegion={
-          points[0]
-            ? {...straight[0], latitudeDelta: 0.2, longitudeDelta: 0.2}
-            : DISTRICT
-        }
-        onMapReady={() => setReady(true)}
-        onPress={() => setSelectedKey(null)}
-        showsUserLocation={navigating}
-        showsMyLocationButton={false}
-        onPanDrag={() => navigating && setFollow(false)}
-        // Android pans to a tapped pin by default, which can slide the
-        // day out of view and the pin under the card. The day stays put.
-        moveOnMarkerPress={false}
-        zoomEnabled
-        zoomControlEnabled
-        rotateEnabled={false}
-        pitchEnabled={false}
-        mapType={mapType}
-        toolbarEnabled={false}>
-        {/* Keyed apart: reconciled as one line, the road kept the straight
+    <View style={s.wrap}>
+      <View style={s.mapWrap} onLayout={onMapLayout}>
+        <MapView
+          ref={mapRef}
+          style={s.map}
+          initialRegion={
+            points[0]
+              ? {...straight[0], latitudeDelta: 0.2, longitudeDelta: 0.2}
+              : DISTRICT
+          }
+          // Free while navigating: from the road into the district, the
+          // traveller and the next stop may be far apart.
+          minZoomLevel={navigating ? 3 : minZoom}
+          onMapReady={() => {
+            keepToDistrict(mapRef.current);
+            setReady(true);
+          }}
+          onPress={() => setSelectedKey(null)}
+          showsUserLocation={navigating}
+          showsMyLocationButton={false}
+          onPanDrag={() => navigating && setFollow(false)}
+          // Android pans to a tapped pin by default, which can slide the
+          // day out of view and the pin under the card. The day stays put.
+          moveOnMarkerPress={false}
+          zoomEnabled
+          zoomControlEnabled
+          rotateEnabled={false}
+          pitchEnabled={false}
+          mapType={mapType}
+          toolbarEnabled={false}>
+          {/* Keyed apart: reconciled as one line, the road kept the straight
             line's dash pattern when the day switched to it. */}
-        {navigating ? (
-          navLine.length >= 2 ? (
-            <Polyline
-              key={`nav-road-${targetKey}`}
-              coordinates={navLine}
-              strokeColor={C.oceanMid}
-              strokeWidth={6}
-              lineJoin="round"
-              lineCap="round"
-            />
-          ) : (
-            !!pos &&
-            !!target && (
+          {navigating ? (
+            navLine.length >= 2 ? (
               <Polyline
-                key={`nav-straight-${targetKey}`}
-                coordinates={[
-                  pos,
-                  {latitude: target.latitude, longitude: target.longitude},
-                ]}
+                key={`nav-road-${targetKey}`}
+                coordinates={navLine}
+                strokeColor={C.oceanMid}
+                strokeWidth={6}
+                lineJoin="round"
+                lineCap="round"
+              />
+            ) : (
+              !!pos &&
+              !!target && (
+                <Polyline
+                  key={`nav-straight-${targetKey}`}
+                  coordinates={[
+                    pos,
+                    {latitude: target.latitude, longitude: target.longitude},
+                  ]}
+                  strokeColor={C.oceanMid}
+                  strokeWidth={3}
+                  lineDashPattern={[10, 8]}
+                />
+              )
+            )
+          ) : onRoad ? (
+            // Kinds in the key too: a dashed piece must never be reconciled
+            // into a road one (see above).
+            pieces.map((piece, i) =>
+              piece.byRoad ? (
+                <Polyline
+                  key={`road-${dayNumber}-${i}`}
+                  coordinates={piece.coordinates}
+                  strokeColor={C.oceanMid}
+                  strokeWidth={5}
+                  lineJoin="round"
+                  lineCap="round"
+                />
+              ) : (
+                <Polyline
+                  key={`crossing-${dayNumber}-${i}`}
+                  coordinates={piece.coordinates}
+                  strokeColor={C.oceanMid}
+                  strokeWidth={3}
+                  lineDashPattern={[10, 8]}
+                />
+              ),
+            )
+          ) : (
+            straight.length >= 2 && (
+              <Polyline
+                key={`straight-${dayNumber}`}
+                coordinates={straight}
                 strokeColor={C.oceanMid}
                 strokeWidth={3}
                 lineDashPattern={[10, 8]}
               />
             )
-          )
-        ) : onRoad ? (
-          // Kinds in the key too: a dashed piece must never be reconciled
-          // into a road one (see above).
-          pieces.map((piece, i) =>
-            piece.byRoad ? (
-              <Polyline
-                key={`road-${dayNumber}-${i}`}
-                coordinates={piece.coordinates}
-                strokeColor={C.oceanMid}
-                strokeWidth={5}
-                lineJoin="round"
-                lineCap="round"
-              />
-            ) : (
-              <Polyline
-                key={`crossing-${dayNumber}-${i}`}
-                coordinates={piece.coordinates}
-                strokeColor={C.oceanMid}
-                strokeWidth={3}
-                lineDashPattern={[10, 8]}
-              />
-            ),
-          )
-        ) : (
-          straight.length >= 2 && (
-            <Polyline
-              key={`straight-${dayNumber}`}
-              coordinates={straight}
-              strokeColor={C.oceanMid}
-              strokeWidth={3}
-              lineDashPattern={[10, 8]}
+          )}
+          {points.map((p, i) => (
+            <StopPin
+              key={`${dayNumber}-${p.key}-${p.number}`}
+              point={p}
+              selected={navigating ? i === targetIndex : p.key === selectedKey}
+              // While navigating, a tap makes that stop the next one.
+              onPress={navigating ? () => goTo(i) : setSelectedKey}
             />
-          )
+          ))}
+        </MapView>
+
+        {points.length > 0 && (
+          <MapTypeToggle mapType={mapType} onToggle={toggleMapType} />
         )}
-        {points.map((p, i) => (
-          <StopPin
-            key={`${dayNumber}-${p.key}-${p.number}`}
-            point={p}
-            selected={navigating ? i === targetIndex : p.key === selectedKey}
-            // While navigating, a tap makes that stop the next one.
-            onPress={navigating ? () => goTo(i) : setSelectedKey}
-          />
-        ))}
-      </MapView>
 
-      {points.length > 0 && (
-        <MapTypeToggle mapType={mapType} onToggle={toggleMapType} />
-      )}
+        {points.length === 0 && (
+          <View style={s.emptyNote} pointerEvents="none">
+            <Ionicons name="location-outline" size={17} color={C.oceanMid} />
+            <GlobalText text={t('TRIP.PLAN_MAP_NONE')} style={s.emptyNoteTxt} />
+          </View>
+        )}
 
-      {points.length === 0 && (
-        <View style={s.emptyNote} pointerEvents="none">
-          <Ionicons name="location-outline" size={17} color={C.oceanMid} />
-          <GlobalText text={t('TRIP.PLAN_MAP_NONE')} style={s.emptyNoteTxt} />
-        </View>
-      )}
+        {navigating && !follow && (
+          <TouchableOpacity
+            style={s.recenter}
+            onPress={() => setFollow(true)}
+            accessibilityRole="button"
+            accessibilityLabel={t('TRIP.NAV_RECENTER')}>
+            <Ionicons name="locate" size={20} color={C.oceanMid} />
+          </TouchableOpacity>
+        )}
+      </View>
 
-      {navigating && !follow && (
-        <TouchableOpacity
-          style={[s.recenter, {bottom: bottomOffset + 196}]}
-          onPress={() => setFollow(true)}
-          accessibilityRole="button"
-          accessibilityLabel={t('TRIP.NAV_RECENTER')}>
-          <Ionicons name="locate" size={20} color={C.oceanMid} />
-        </TouchableOpacity>
-      )}
-
-      <View style={[s.card, {bottom: bottomOffset}]}>
+      {/* Under the map, not over it: the card used to cover the lower third
+          of the map, pins and all. The map takes the height that is left. */}
+      <View style={[s.card, {marginBottom: bottomOffset}]}>
         {navigating && target ? (
           <>
             <View style={s.cardHead}>
@@ -706,11 +746,46 @@ const TripDayMap = ({
                   style={s.cardName}
                 />
                 <View style={s.summaryRow}>
-                  {!asked && canAsk && (
+                  {!asked && askNow && (
                     <ActivityIndicator size="small" color={C.oceanMid} />
                   )}
                   <GlobalText text={summary} style={s.cardMeta} />
                 </View>
+                {roadOnTap && points.length >= 2 && (
+                  <View style={s.roadBtns}>
+                    {offerRoad && (
+                      <TouchableOpacity
+                        style={s.roadBtn}
+                        onPress={() => setWanted(true)}
+                        accessibilityRole="button">
+                        <Ionicons
+                          name="trail-sign-outline"
+                          size={15}
+                          color={C.oceanMid}
+                        />
+                        <GlobalText
+                          text={t('OWN_TRIP.SHOW_ROAD')}
+                          style={s.roadBtnTxt}
+                        />
+                      </TouchableOpacity>
+                    )}
+                    {/* Directions for the whole day, from Google Maps. */}
+                    <TouchableOpacity
+                      style={s.roadBtn}
+                      onPress={() => open(navigateUrl(points))}
+                      accessibilityRole="button">
+                      <Ionicons
+                        name="map-outline"
+                        size={15}
+                        color={C.oceanMid}
+                      />
+                      <GlobalText
+                        text={t('OWN_TRIP.OPEN_IN_MAPS')}
+                        style={s.roadBtnTxt}
+                      />
+                    </TouchableOpacity>
+                  </View>
+                )}
                 {missing > 0 && (
                   <GlobalText
                     text={t('TRIP.PLAN_MAP_MISSING', {count: missing})}
@@ -755,11 +830,16 @@ TripDayMap.propTypes = {
   day: PropTypes.object,
   tripId: PropTypes.number,
   allowRoad: PropTypes.bool,
+  /** Ask for the road only when the traveller taps "Show road route". */
+  roadOnTap: PropTypes.bool,
+  /** What the card says while the road is held back, in place of "save". */
+  straightNote: PropTypes.string,
   navigation: PropTypes.object.isRequired,
   bottomOffset: PropTypes.number,
 };
 
 const s = StyleSheet.create({
+  wrap: {flex: 1, backgroundColor: C.cream},
   mapWrap: {flex: 1, backgroundColor: C.cream, overflow: 'hidden'},
   map: {flex: 1},
 
@@ -814,9 +894,8 @@ const s = StyleSheet.create({
   emptyNoteTxt: {flex: 1, fontSize: 13, color: C.textMid, textAlign: 'left'},
 
   card: {
-    position: 'absolute',
-    left: 14,
-    right: 14,
+    marginHorizontal: 14,
+    marginTop: 10,
     padding: 14,
     gap: 12,
     borderRadius: 18,
@@ -844,6 +923,19 @@ const s = StyleSheet.create({
   },
   cardMeta: {fontSize: 13, color: C.textMid, textAlign: 'left', flexShrink: 1},
   cardNote: {fontSize: 12, color: C.textLight, textAlign: 'left'},
+  roadBtns: {flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 4},
+  roadBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    gap: 6,
+    paddingVertical: 6,
+    paddingHorizontal: 12,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: C.oceanMid,
+  },
+  roadBtnTxt: {fontSize: 13, fontWeight: '700', color: C.oceanMid},
   summaryRow: {flexDirection: 'row', alignItems: 'center', gap: 6},
 
   cardActions: {flexDirection: 'row', gap: 10},
@@ -892,6 +984,7 @@ const s = StyleSheet.create({
   recenter: {
     position: 'absolute',
     right: 14,
+    bottom: 14,
     width: 46,
     height: 46,
     borderRadius: 23,

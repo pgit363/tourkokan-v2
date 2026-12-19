@@ -144,6 +144,7 @@ const STRING = {
     ADD_FROM_LINK: 'AddFromLink',
     PLAN_TRIP: 'PlanTrip',
     ITINERARY: 'Itinerary',
+    OWN_TRIP: 'OwnTrip',
 
     // The stepper: where & what -> pick -> arrange -> review.
     TRIP_WHERE: 'TripWhere',
@@ -179,6 +180,8 @@ const STRING = {
     SELECTED_CITY_NAME: 'selectedCityName',
     LANGUAGE: 'language',
     REFERRAL_CODE: 'referralCode',
+    // Set once the Play install referrer has been read (first launch only).
+    INSTALL_REFERRER_READ: 'installReferrerRead',
     CURRENT_LATITUDE: 'currentLatitude',
     CURRENT_LONGITUDE: 'currentLongitude',
     TERMS_ACCEPTED: 'termsAccepted',

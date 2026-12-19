@@ -54,6 +54,7 @@ import STRING from '../Services/Constants/STRINGS';
 import {formatClock} from '../Services/CommonMethods';
 import {useResponsive} from '../Services/responsive';
 import {useTripCart, useTripForm} from '../Services/trip';
+import {ChipsSkeleton} from '../Components/Common/Skeleton';
 
 /** How long to wait after a tap before asking the server what it would give. */
 const QUOTE_DELAY = 450;
@@ -176,7 +177,14 @@ const TripWhereScreen = ({navigation, route}) => {
     didRestore.current = true;
 
     const saved = cart.filters || {};
-    setTowns(current => (current.length ? current : saved.town_site_ids || []));
+    // Opened from a bus route's "plan a trip there" card: that town is ticked
+    // too, after any already chosen. Too many for the trip's length, and the
+    // limit below keeps the newest, which is this one.
+    const fromRoute = route?.params?.town;
+    setTowns(current => {
+      const base = current.length ? current : saved.town_site_ids || [];
+      return fromRoute && !base.includes(fromRoute) ? [...base, fromRoute] : base;
+    });
     setInterests(current =>
       current.length ? current : saved.category_codes || [],
     );
@@ -462,7 +470,9 @@ const TripWhereScreen = ({navigation, route}) => {
 
   const matchLabel =
     towns.length > 0 && quote && quote.candidates != null
-      ? t('TRIP.STEP1_MATCH_PILL', {count: quote.candidates})
+      ? quote.capped
+        ? t('TRIP.STEP1_MATCH_PILL_CAPPED', {count: quote.candidates})
+        : t('TRIP.STEP1_MATCH_PILL', {count: quote.candidates})
       : null;
 
   const continueLabel = isLast
@@ -546,9 +556,9 @@ const TripWhereScreen = ({navigation, route}) => {
 
   if (waitingForOptions) {
     return (
-      <View style={[s.screen, s.centered]}>
+      <View style={[s.screen, s.skeleton]}>
         <SystemBars style="dark" />
-        <ActivityIndicator color={C.oceanMid} />
+        <ChipsSkeleton />
       </View>
     );
   }
@@ -959,6 +969,7 @@ const TripWhereScreen = ({navigation, route}) => {
 };
 
 const s = StyleSheet.create({
+  skeleton: {paddingHorizontal: 20, paddingTop: 80},
   screen: {flex: 1, backgroundColor: C.cream},
   flex: {flex: 1},
   centered: {alignItems: 'center', justifyContent: 'center'},

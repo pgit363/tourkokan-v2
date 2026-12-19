@@ -1,4 +1,4 @@
-import React, {useState, useEffect, useCallback, useRef} from 'react';
+import React, {useState, useEffect, useCallback} from 'react';
 import {
   View,
   Text,
@@ -6,7 +6,6 @@ import {
   TouchableOpacity,
   ActivityIndicator,
   StyleSheet,
-  Animated,
   Dimensions,
   BackHandler,
 } from 'react-native';
@@ -23,6 +22,7 @@ import STRING from '../Services/Constants/STRINGS';
 import {createLogger} from '../Services/Logger';
 import {scaleFontSizes} from '../Services/responsive';
 import {useTranslation} from 'react-i18next';
+import {Shape, SkeletonGroup} from '../Components/Common/Skeleton';
 
 const log = createLogger('InboxScreen');
 
@@ -41,41 +41,25 @@ const C = {
 
 // ─── Shimmer ──────────────────────────────────────────────────────────────────
 
-const useShimmer = () => {
-  const anim = useRef(new Animated.Value(0)).current;
-  useEffect(() => {
-    const loop = Animated.loop(
-      Animated.sequence([
-        Animated.timing(anim, {toValue: 1, duration: 800, useNativeDriver: true}),
-        Animated.timing(anim, {toValue: 0, duration: 800, useNativeDriver: true}),
-      ]),
-    );
-    loop.start();
-    return () => loop.stop();
-  }, [anim]);
-  return anim.interpolate({inputRange: [0, 1], outputRange: [0.35, 0.82]});
-};
-
-const SkeletonCard = ({opacity}) => (
-  <Animated.View style={[sk.card, {opacity}]}>
+const SkeletonCard = () => (
+  <View style={sk.card}>
     <View style={sk.row}>
-      <View style={sk.icon} />
+      <Shape style={sk.icon} />
       <View style={sk.body}>
-        <View style={sk.line} />
-        <View style={sk.lineSm} />
+        <Shape style={sk.line} />
+        <Shape style={sk.lineSm} />
       </View>
     </View>
-  </Animated.View>
+  </View>
 );
 
 const SkeletonList = () => {
-  const opacity = useShimmer();
   return (
-    <>
+    <SkeletonGroup>
       {Array.from({length: 6}).map((_, i) => (
-        <SkeletonCard key={i} opacity={opacity} />
+        <SkeletonCard key={i} />
       ))}
-    </>
+    </SkeletonGroup>
   );
 };
 

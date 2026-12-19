@@ -70,6 +70,7 @@ import TripPickScreen from '../Screens/TripPickScreen';
 import TripArrangeScreen from '../Screens/TripArrangeScreen';
 import TripReviewScreen from '../Screens/TripReviewScreen';
 import MyTripsScreen from '../Screens/MyTripsScreen';
+import OwnTripScreen from '../Screens/OwnTripScreen';
 import TripStopDetailScreen from '../Screens/TripStopDetailScreen';
 import TripContactsScreen from '../Screens/TripContactsScreen';
 import TripLegScreen from '../Screens/TripLegScreen';
@@ -332,6 +333,11 @@ const StackNavigator = ({initialRoute}) => {
           <Stack.Screen
             name={t('SCREEN.ITINERARY')}
             component={ItineraryScreen}
+          />
+          {/* Build my own trip: the shortlist and the traveller's own days. */}
+          <Stack.Screen
+            name={t('SCREEN.OWN_TRIP')}
+            component={OwnTripScreen}
           />
           {/* Share your place: add a public place, earn points on approval. */}
           <Stack.Screen
