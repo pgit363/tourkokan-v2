@@ -1713,7 +1713,8 @@
     "PROFILE_TEXT": "Sign in to save places, plan trips, write reviews and earn referral rewards. Everything else works without an account.",
     "EDIT_PROFILE_MSG": "Please register or login to edit your profile.",
     "RAISE_QUERY_MSG": "Please register or login to raise a query.",
-    "CONTINUE_MSG": "Please register or login to continue."
+    "CONTINUE_MSG": "Please register or login to continue.",
+    "MORE_ROUTES": "Sign in to see more bus routes."
   },
   "SEARCH_PLACE": {
     "TRY_DIFFERENT": "Try a different search term",
@@ -1754,7 +1755,17 @@
     "FEATURE_MAPS": "Offline Maps",
     "FEATURE_BUSES": "MSRTC Buses",
     "FEATURE_PLACES": "Kokan Places",
-    "BACK_TO_TRIP": "Back to my trip"
+    "BACK_TO_TRIP": "Back to my trip",
+    "HEADLINE": "Explore Sindhudurg your way",
+    "LEAD": "Places, bus timings and trip plans for the Kokan coast.",
+    "COL_GUEST": "Guest",
+    "COL_SIGNED_IN": "Signed in",
+    "ROW_BROWSE": "Browse places",
+    "ROW_BUS": "Bus timings",
+    "BUS_GUEST": "2 pages",
+    "ROW_SAVE": "Save places",
+    "ROW_TRIPS": "AI trip plans",
+    "ROW_REWARDS": "Referral rewards"
   },
   "EVENT_DETAIL": {
     "SHARE_DATE": "Date:",

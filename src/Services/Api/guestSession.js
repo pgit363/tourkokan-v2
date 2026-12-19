@@ -8,13 +8,9 @@ import {createLogger} from '../Logger';
 const log = createLogger('guestSession');
 
 /**
- * Opens the app as a guest: the server makes a guest account and the app
- * keeps its token, exactly as "Continue as guest" always did.
- *
- * The app now does this by itself on first open, as the website does, and
- * asks for a sign-in only where an account matters (saving, rating, trips,
- * profile). Resolves true once the guest is signed in, false when the server
- * could not be reached; the caller then shows the sign-in screen as before.
+ * "Continue as guest" on the sign-in screen: the server makes a guest
+ * account and the app keeps its token. Resolves true once the guest is
+ * signed in, false when the server could not be reached.
  */
 export const startGuestSession = async () => {
   try {
@@ -33,10 +29,8 @@ export const startGuestSession = async () => {
       [STRING.STORAGE.USER_EMAIL, data.user?.email || ''],
       [STRING.STORAGE.USER_NAME, data.user?.name || ''],
       ['IS_GUEST', JSON.stringify(!!data.isGuest)],
-      // Online, without first asking "online or offline": a guest who
-      // never asked to sign in should land on Home, not on a question.
-      // Offline mode is still in Settings.
-      [STRING.STORAGE.IS_FIRST_TIME, JSON.stringify(false)],
+      // Home asks "online or offline" once, as after any sign-in.
+      [STRING.STORAGE.IS_FIRST_TIME, JSON.stringify(true)],
       [STRING.STORAGE.MODE, JSON.stringify(true)],
     ]);
     store.dispatch(setMode(true));

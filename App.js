@@ -32,7 +32,6 @@ import {Overlay} from '@rneui/themed';
 import {initializeApp, getApps} from 'firebase/app';
 import {setupAxiosInterceptors} from './src/Services/Api/AxiosInterceptor';
 import {renewIfOld} from './src/Services/Api/tokenRenewal';
-import {startGuestSession} from './src/Services/Api/guestSession';
 import {syncTimetable} from './src/Services/Timetable/offlineTimetable';
 import VersionCheck from 'react-native-version-check';
 import {APP_URL} from '@env';
@@ -110,11 +109,8 @@ export default function App() {
         new Promise(resolve => setTimeout(resolve, 3000)),
       ]);
       log.flow('bootstrap: isFirstTime=', isFirstTimeValue, 'hasToken=', !!token);
-      // Guest first, as the website is: someone past the intro with no
-      // sign-in opens straight onto Home as a guest. The sign-in screen is
-      // only the fallback when the server cannot be reached.
-      const signedIn =
-        !!token || (isFirstTimeValue === 'false' && (await startGuestSession()));
+      // No sign-in: the sign-in screen, where "Continue as guest" is one tap.
+      const signedIn = !!token;
       setIsFirstTime(isFirstTimeValue);
       setHasToken(signedIn);
       setInitialRoute(signedIn ? STRING.SCREEN.HOME : STRING.SCREEN.EMAIL);
@@ -134,25 +130,6 @@ export default function App() {
     bootstrap();
     setupAxiosInterceptors();
   }, []);
-
-  // After the intro, straight onto Home as a guest; the sign-in screen only
-  // if that cannot be done (no connection).
-  const finishing = React.useRef(false);
-  const finishOnboarding = async () => {
-    // A second tap while the guest account is being made would make two.
-    if (finishing.current) {
-      return;
-    }
-    finishing.current = true;
-    const ok = await startGuestSession();
-    finishing.current = false;
-    setHasToken(ok);
-    setInitialRoute(ok ? STRING.SCREEN.HOME : STRING.SCREEN.EMAIL);
-    setIsFirstTime('false');
-    if (ok) {
-      syncTimetable();
-    }
-  };
 
   const callAPI = () => {
     log.flow('callAPI → dataSync(landingpage)');
@@ -314,7 +291,7 @@ export default function App() {
     <ErrorBoundary>
       <SafeAreaProvider initialMetrics={initialWindowMetrics}>
         <SystemBars style="dark" />
-        <OnboardingScreen onComplete={finishOnboarding} />
+        <OnboardingScreen onComplete={() => setIsFirstTime('false')} />
         <UpdateOverlay />
         <SecurityOverlay />
         <OrientationNotice />

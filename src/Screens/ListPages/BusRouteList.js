@@ -19,6 +19,7 @@ import {useTranslation} from 'react-i18next';
 import {comnPost, getFromStorage, saveToStorage} from '../../Services/Api/CommonServices';
 import {backPage, checkLogin, useGoBackHandler, navigateTo} from '../../Services/CommonMethods';
 import {useConnectivityGate} from '../../Components/Common/useConnectivityGate';
+import {useGuestGate, isGuestUser} from '../../Components/Common/GuestGateModal';
 import RouteCard, {BUS_IMAGES} from '../../Components/Common/RouteCard';
 import {localDateTime} from '../../Services/busTime';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -160,10 +161,16 @@ const ComingSoon = () => {
   );
 };
 
+/** Pages of bus routes a guest sees before being asked to sign in (as the server). */
+const GUEST_PAGES = 2;
+/** The server's page size for route lists. */
+const PAGE_SIZE = 15;
+
 const BusRouteList = ({navigation}) => {
   const {t} = useTranslation();
   const insets = useSafeAreaInsets();
   const {modal: connectivityModal, ensureOnline} = useConnectivityGate();
+  const {show: showGuestPopup, modal: guestModal} = useGuestGate(navigation);
 
   const [list, setList] = useState([]);
   // The server's count of every route, not the length of what has loaded:
@@ -191,17 +198,20 @@ const BusRouteList = ({navigation}) => {
   }, []);
 
   // Every route from the timetable saved on the phone (TK-11), on one page.
+  // A guest gets the same two pages the server gives them, then the popup.
   const showFromPhone = async () => {
     const local = await allRoutes(clockOf(new Date()));
     if (!local || !isMounted.current) {
       return false;
     }
-    const pageData = local.data.data.data;
+    const all = local.data.data.data;
+    const guest = await isGuestUser();
+    const pageData = guest ? all.slice(0, GUEST_PAGES * PAGE_SIZE) : all;
     listRef.current = pageData;
     setList(pageData);
-    setTotal(pageData.length);
-    currentPageRef.current = 1;
-    lastPageRef.current = 1;
+    setTotal(all.length);
+    currentPageRef.current = guest ? GUEST_PAGES : 1;
+    lastPageRef.current = pageData.length < all.length ? GUEST_PAGES + 1 : currentPageRef.current;
     setIsLoading(false);
     return true;
   };
@@ -312,12 +322,16 @@ const BusRouteList = ({navigation}) => {
     }
   };
 
-  const loadMore = () => {
+  const loadMore = async () => {
     if (
       !isLoadingMoreRef.current &&
       lastPageRef.current &&
       currentPageRef.current < lastPageRef.current
     ) {
+      if (currentPageRef.current >= GUEST_PAGES && (await isGuestUser())) {
+        showGuestPopup(t('GUEST_GATE.MORE_ROUTES'));
+        return;
+      }
       // Offline mode → prompt to go online before loading the next page.
       ensureOnline(() => fetchRoutes(true));
     }
@@ -396,6 +410,7 @@ const BusRouteList = ({navigation}) => {
         showsVerticalScrollIndicator={false}
       />
       {connectivityModal}
+      {guestModal}
     </View>
   );
 };

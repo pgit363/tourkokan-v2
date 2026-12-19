@@ -8,7 +8,10 @@ import {
   Image,
   Platform,
   ScrollView,
+  StyleSheet,
+  useWindowDimensions,
 } from 'react-native';
+import LinearGradient from 'react-native-linear-gradient';
 import {SystemBars} from 'react-native-edge-to-edge';
 import TextField from '../../Components/Customs/TextField';
 import {EmailField} from '../../Services/Constants/FIELDS';
@@ -38,7 +41,6 @@ import {
   showAlert,
 } from '../../Services/CommonMethods';
 import GlobalText from '../../Components/Customs/Text';
-import AnimatedTagline from '../../Components/Common/AnimatedTagline';
 // import SQLite from 'react-native-sqlite-storage';
 import Popup from '../../Components/Common/Popup';
 import Feather from 'react-native-vector-icons/Feather';
@@ -58,6 +60,7 @@ import Ionicons from 'react-native-vector-icons/Ionicons';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {carryGuestTrip} from '../../Services/trip';
 import {startGuestSession} from '../../Services/Api/guestSession';
+import {syncTimetable} from '../../Services/Timetable/offlineTimetable';
 import {returnTarget, withReturn} from '../../Services/tripAccount';
 import {createLogger} from '../../Services/Logger';
 
@@ -66,6 +69,8 @@ const log = createLogger('Email');
 const Email = ({navigation, route, ...props}) => {
   const {t, i18n} = useTranslation();
   const insets = useSafeAreaInsets();
+  // The window, not the screen at start-up: a tablet can turn or split.
+  const {width: winW, height: winH} = useWindowDimensions();
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -395,6 +400,7 @@ const Email = ({navigation, route, ...props}) => {
     const ok = await startGuestSession();
     props.setLoader(false);
     if (ok) {
+      syncTimetable();
       resetToHome(navigation, t('SCREEN.HOME'));
     } else {
       setIsAlert(true);
@@ -403,151 +409,248 @@ const Email = ({navigation, route, ...props}) => {
   };
 
   return (
-    <View style={{flex: 1, backgroundColor: '#FFFFFF'}}>
+    <View style={{flex: 1, backgroundColor: '#0D3D4A'}}>
       <SystemBars style="light" />
 
       <Loader />
 
-      {/* Background image — top half */}
+      {/* The beach fills the screen; a dark fade under the choices keeps
+          them readable on any part of the photo. */}
       <Image
         source={require('../../Assets/Images/beach_bg.jpg')}
-        style={{
-          position: 'absolute',
-          top: 0,
-          left: 0,
-          width: DIMENSIONS.screenWidth,
-          height: DIMENSIONS.screenHeight * 0.52,
-        }}
+        style={{position: 'absolute', top: 0, left: 0, width: winW, height: winH}}
         resizeMode="cover"
       />
+      <LinearGradient
+        colors={['rgba(8,42,52,0)', 'rgba(8,42,52,0.82)', '#082A34']}
+        locations={[0, 0.42, 1]}
+        style={ls.fade}
+      />
 
-      {/* Logo section — top half of screen */}
-      <View style={styles.authContentContainer}>
-        <View style={styles.logoSection}>
+      <ScrollView
+        bounces={false}
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={[
+          ls.scroll,
+          {paddingTop: insets.top + 36, paddingBottom: insets.bottom + 24},
+        ]}>
+        <View style={ls.brand}>
           <Image
             source={require('../../Assets/Images/Logos/tourkokan-logo.png')}
-            style={styles.loginLogo}
+            style={ls.logo}
             resizeMode="contain"
           />
-          <AnimatedTagline text={t('DRAWER.TAGLINE')} />
-        </View>
-      </View>
-
-      {/* White card pinned to bottom */}
-      <View style={{
-        position: 'absolute',
-        top: DIMENSIONS.screenHeight * 0.48,
-        bottom: 0,
-        left: 0,
-        right: 0,
-        backgroundColor: '#FFFFFF',
-        borderTopLeftRadius: 36,
-        borderTopRightRadius: 36,
-      }}>
-        {/* gold notch */}
-        <View style={{width: 44, height: 5, borderRadius: 3, backgroundColor: '#C4972A', alignSelf: 'center', marginTop: 12, marginBottom: 20}} />
-
-        {/* Scrolls when it does not fit. The card starts at a fixed share of
-            the screen, so on a short phone with a 3-button navigation bar
-            (or larger text) its last buttons ended up under the bar. The
-            inset is on the content's end, so the end always clears it. */}
-        <ScrollView
-          bounces={false}
-          showsVerticalScrollIndicator={false}
-          contentContainerStyle={{paddingBottom: insets.bottom + 32}}>
-          <View style={styles.loginSection}>
-            <GlobalText text={t('LOGIN_SCREEN.WELCOME')} style={styles.loginTitle} />
-
-            {/* Google Button */}
-            <TouchableOpacity
-              style={styles.customGoogleBtn}
-              onPress={() => signInWithGoogle()}
-              activeOpacity={0.8}>
-              <View style={{backgroundColor: '#FFFFFF', borderRadius: 50, padding: 5}}>
-                <Image
-                  source={require('../../Assets/Icons/gmail-logo.png')}
-                  style={{width: 20, height: 20}}
-                />
-              </View>
-              <GlobalText
-                text={t('LOGIN_SCREEN.CONTINUE_GOOGLE')}
-                style={styles.googleBtnText}
-              />
-            </TouchableOpacity>
-
-            {/* Divider */}
-            <View style={styles.dividerContainer}>
-              <View style={styles.dividerLine} />
-              <GlobalText text="OR" style={styles.dividerText} />
-              <View style={styles.dividerLine} />
-            </View>
-
-            {/* Guest Button — or, opened from the trip, the way back to it.
-                They are a guest already, and "Continue as guest" would make a
-                brand-new guest and leave the trip they built behind. */}
-            {returnTo ? (
-              <TouchableOpacity
-                style={styles.guestBtn}
-                accessibilityRole="button"
-                onPress={() => backPage(navigation)}
-                activeOpacity={0.8}>
-                <Ionicons name="arrow-back" size={20} color={COLOR.themeBlue} />
-                <GlobalText
-                  text={t('LOGIN_SCREEN.BACK_TO_TRIP')}
-                  style={styles.guestBtnText}
-                />
-              </TouchableOpacity>
-            ) : (
-              <TouchableOpacity
-                style={styles.guestBtn}
-                onPress={() => guestLogin()}
-                activeOpacity={0.8}>
-                <Ionicons name="person-outline" size={20} color={COLOR.themeBlue} />
-                <GlobalText
-                  text={t('SITE_DETAIL.CONTINUE_GUEST')}
-                  style={styles.guestBtnText}
-                />
-              </TouchableOpacity>
-            )}
-
-            {/* The sample trip lives here because this is where someone is
-                deciding whether any of this is worth an account. It needs no
-                login, no credits and no signal — it is bundled. */}
-            <TouchableOpacity
-              style={styles.sampleLink}
-              accessibilityRole="button"
-              onPress={() => navigateTo(navigation, t('SCREEN.SAMPLE_TRIP'))}
-              activeOpacity={0.8}>
-              <Ionicons name="sparkles-outline" size={14} color={COLOR.themeBlue} />
-              <GlobalText
-                text={t('TRIP.SAMPLE_TITLE')}
-                style={styles.sampleLinkText}
-              />
-            </TouchableOpacity>
-
-            {/* Features */}
-            <View style={styles.featuresContainer}>
-              <View style={styles.featureBadge}>
-                <Ionicons name="map-outline" size={14} color={COLOR.themeBlue} />
-                <GlobalText text={t('LOGIN_SCREEN.FEATURE_MAPS')} style={styles.featureText} />
-              </View>
-              <View style={styles.featureBadge}>
-                <Ionicons name="bus-outline" size={14} color={COLOR.themeBlue} />
-                <GlobalText text={t('LOGIN_SCREEN.FEATURE_BUSES')} style={styles.featureText} />
-              </View>
-              <View style={styles.featureBadge}>
-                <Ionicons name="image-outline" size={14} color={COLOR.themeBlue} />
-                <GlobalText text={t('LOGIN_SCREEN.FEATURE_PLACES')} style={styles.featureText} />
-              </View>
-            </View>
+          <View style={ls.taglineRow}>
+            <View style={ls.taglineRule} />
+            <GlobalText text={t('DRAWER.TAGLINE')} style={ls.tagline} />
+            <View style={ls.taglineRule} />
           </View>
-        </ScrollView>
-      </View>
+        </View>
+
+        <View style={[ls.bottom, WIDE && ls.wide]}>
+          <View style={ls.accent} />
+          <GlobalText text={t('LOGIN_SCREEN.HEADLINE')} style={ls.title} />
+          <GlobalText text={t('LOGIN_SCREEN.LEAD')} style={ls.lead} />
+
+          {/* What a guest gets against an account, so nobody has to wonder
+              whether they are signed in or what they are missing. */}
+          <View style={ls.table}>
+            <View style={[ls.row, ls.headRow]}>
+              <View style={ls.rowLabel} />
+              <GlobalText text={t('LOGIN_SCREEN.COL_GUEST')} style={[ls.cell, ls.headText]} />
+              <GlobalText
+                text={t('LOGIN_SCREEN.COL_SIGNED_IN')}
+                style={[ls.cell, ls.headText, ls.headSigned]}
+              />
+            </View>
+            {[
+              ['ROW_BROWSE', true],
+              ['ROW_BUS', t('LOGIN_SCREEN.BUS_GUEST')],
+              ['ROW_SAVE', false],
+              ['ROW_TRIPS', false],
+              ['ROW_REWARDS', false],
+            ].map(([key, guest]) => (
+              <View key={key} style={ls.row}>
+                <GlobalText text={t(`LOGIN_SCREEN.${key}`)} style={ls.rowLabel} />
+                {typeof guest === 'string' ? (
+                  <GlobalText text={guest} style={[ls.cell, ls.partial]} />
+                ) : guest ? (
+                  <View style={ls.cell}>
+                    <Ionicons name="checkmark" size={16} color="#9FE1CB" />
+                  </View>
+                ) : (
+                  <View style={ls.cell}>
+                    <View style={ls.dash} />
+                  </View>
+                )}
+                <View style={ls.cell}>
+                  <Ionicons name="checkmark-circle" size={17} color="#E9C98A" />
+                </View>
+              </View>
+            ))}
+          </View>
+
+          <TouchableOpacity
+            style={ls.googleBtn}
+            accessibilityRole="button"
+            onPress={() => signInWithGoogle()}
+            activeOpacity={0.85}>
+            <Image
+              source={require('../../Assets/Icons/gmail-logo.png')}
+              style={{width: 18, height: 18}}
+            />
+            <GlobalText text={t('LOGIN_SCREEN.CONTINUE_GOOGLE')} style={ls.googleText} />
+          </TouchableOpacity>
+
+          {/* Guest — or, opened from the trip, the way back to it. They are
+              a guest already, and "Continue as guest" would make a brand-new
+              guest and leave the trip they built behind. */}
+          {returnTo ? (
+            <TouchableOpacity
+              style={ls.guestBtn}
+              accessibilityRole="button"
+              onPress={() => backPage(navigation)}
+              activeOpacity={0.85}>
+              <Ionicons name="arrow-back" size={17} color="#FFFFFF" />
+              <GlobalText text={t('LOGIN_SCREEN.BACK_TO_TRIP')} style={ls.guestText} />
+            </TouchableOpacity>
+          ) : (
+            <TouchableOpacity
+              style={ls.guestBtn}
+              accessibilityRole="button"
+              onPress={() => guestLogin()}
+              activeOpacity={0.85}>
+              <GlobalText text={t('SITE_DETAIL.CONTINUE_GUEST')} style={ls.guestText} />
+            </TouchableOpacity>
+          )}
+
+          {/* The sample trip lives here because this is where someone is
+              deciding whether any of this is worth an account. It needs no
+              login, no credits and no signal — it is bundled. */}
+          <TouchableOpacity
+            style={ls.sample}
+            accessibilityRole="button"
+            onPress={() => navigateTo(navigation, t('SCREEN.SAMPLE_TRIP'))}
+            activeOpacity={0.8}>
+            <Ionicons name="sparkles-outline" size={13} color="#E9C98A" />
+            <GlobalText text={t('TRIP.SAMPLE_TITLE')} style={ls.sampleText} />
+          </TouchableOpacity>
+        </View>
+      </ScrollView>
 
       <Popup message={alertMessage} onPress={closePopup} visible={isAlert} />
     </View>
   );
 };
+
+// A tablet: the choices keep a phone's width, centred.
+const WIDE = DIMENSIONS.screenWidth >= 600;
+
+// The sign-in screen: the beach, then a guest vs signed-in table and two choices.
+const GOLD = '#E9C98A';
+const MIST = '#CFE0E3';
+const GLASS = 'rgba(255,255,255,0.10)';
+const HAIRLINE = 'rgba(255,255,255,0.14)';
+
+const ls = StyleSheet.create({
+  fade: {position: 'absolute', left: 0, right: 0, bottom: 0, height: '75%'},
+  scroll: {flexGrow: 1, justifyContent: 'space-between', paddingHorizontal: 24},
+  brand: {alignItems: 'center', gap: 14},
+  logo: {width: 118, height: 118},
+  taglineRow: {flexDirection: 'row', alignItems: 'center', gap: 10},
+  taglineRule: {width: 22, height: 1, backgroundColor: GOLD, opacity: 0.8},
+  tagline: {
+    fontSize: 11.5,
+    letterSpacing: 2.4,
+    color: '#FFF4DE',
+    textTransform: 'uppercase',
+    fontWeight: '600',
+  },
+  bottom: {marginTop: 28},
+  wide: {width: '100%', maxWidth: 440, alignSelf: 'center'},
+  accent: {width: 28, height: 2, borderRadius: 1, backgroundColor: GOLD, marginBottom: 14},
+  title: {
+    fontSize: 28,
+    lineHeight: 34,
+    fontWeight: '700',
+    color: '#FFFFFF',
+    fontFamily: 'serif',
+    textAlign: 'left',
+  },
+  lead: {
+    fontSize: 14,
+    lineHeight: 21,
+    color: MIST,
+    textAlign: 'left',
+    marginTop: 8,
+    marginBottom: 20,
+  },
+  table: {
+    backgroundColor: GLASS,
+    borderWidth: 1,
+    borderColor: HAIRLINE,
+    borderRadius: 20,
+    paddingVertical: 4,
+    marginBottom: 22,
+  },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 10,
+    paddingHorizontal: 16,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: HAIRLINE,
+  },
+  headRow: {borderTopWidth: 0, paddingTop: 10, paddingBottom: 8},
+  rowLabel: {flex: 1, fontSize: 14, color: '#FFFFFF', textAlign: 'left'},
+  cell: {width: 72, alignItems: 'center', textAlign: 'center'},
+  headText: {
+    fontSize: 10.5,
+    fontWeight: '700',
+    letterSpacing: 1.2,
+    color: MIST,
+    textTransform: 'uppercase',
+  },
+  headSigned: {color: GOLD},
+  partial: {fontSize: 12, color: GOLD},
+  dash: {width: 10, height: 1.5, borderRadius: 1, backgroundColor: 'rgba(255,255,255,0.35)'},
+  googleBtn: {
+    height: 52,
+    borderRadius: 26,
+    backgroundColor: '#FFFFFF',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 12,
+    elevation: 4,
+    shadowColor: '#000',
+    shadowOpacity: 0.18,
+    shadowRadius: 10,
+    shadowOffset: {width: 0, height: 4},
+  },
+  googleText: {color: '#0D3D4A', fontSize: 15.5, fontWeight: '600', letterSpacing: 0.2},
+  guestBtn: {
+    marginTop: 12,
+    height: 52,
+    borderRadius: 26,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.55)',
+    backgroundColor: 'rgba(255,255,255,0.06)',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+  },
+  guestText: {color: '#FFFFFF', fontSize: 15.5, fontWeight: '600', letterSpacing: 0.2},
+  sample: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    marginTop: 18,
+  },
+  sampleText: {fontSize: 13, color: MIST, letterSpacing: 0.2},
+});
 
 const mapStateToProps = state => {
   return {

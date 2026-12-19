@@ -34,6 +34,7 @@ import {
 } from '../../Services/CommonMethods';
 import Banner, {footerBannerHeight} from '../../Components/Customs/Banner';
 import {useRoutesOfflineGate} from '../../Components/Common/RoutesOfflineGate';
+import {useGuestGate, isGuestUser} from '../../Components/Common/GuestGateModal';
 import RouteCard, {getBusImage} from '../../Components/Common/RouteCard';
 import {createLogger} from '../../Services/Logger';
 import {scaleFontSizes} from '../../Services/responsive';
@@ -262,8 +263,12 @@ const SearchResultCard = ({item, onPress, t}) => {
 
 // ─── Main Component ────────────────────────────────────────────────────────────
 
+/** Pages of results a guest sees before being asked to sign in (as the server). */
+const GUEST_PAGES = 2;
+
 const AllRoutesSearch = ({navigation, route, ...props}) => {
   const {t} = useTranslation();
+  const {show: showGuestPopup, modal: guestModal} = useGuestGate(navigation);
   const {modal: offlineModal} = useRoutesOfflineGate({
     mode: props.mode,
     onModeChange: props.setMode,
@@ -500,6 +505,10 @@ const AllRoutesSearch = ({navigation, route, ...props}) => {
       lastPageRef.current &&
       currentPageRef.current < lastPageRef.current
     ) {
+      if (currentPageRef.current >= GUEST_PAGES && (await isGuestUser())) {
+        showGuestPopup(t('GUEST_GATE.MORE_ROUTES'));
+        return;
+      }
       fetchRoutes(true);
     }
   };
@@ -670,6 +679,7 @@ const AllRoutesSearch = ({navigation, route, ...props}) => {
         />
       )}
       {offlineModal}
+      {guestModal}
     </View>
   );
 };
