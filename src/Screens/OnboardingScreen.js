@@ -22,6 +22,7 @@ import TextButton from '../Components/Customs/Buttons/TextButton';
 import PrivacyPolicy from '../Components/Common/PrivacyPolicy';
 import * as LocationEnabler from 'react-native-android-location-enabler';
 import {getFromStorage, saveToStorage} from '../Services/Api/CommonServices';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import {onReferralCode} from '../Services/deepLinks';
 import {showAlert} from '../Services/CommonMethods';
 import COLOR from '../Services/Constants/COLORS';
@@ -89,6 +90,9 @@ const OnboardingScreen = ({onComplete}) => {
   const [buttonColor, setButtonColor] = useState(ACCENT);
   const [isButtonDisabled, setIsButtonDisabled] = useState(false);
   const [referral, setReferral] = useState('');
+  // Whether the traveller typed in the field. An untouched empty field must
+  // not overwrite a code a referral link parked meanwhile.
+  const [referralTouched, setReferralTouched] = useState(false);
   const [keyboardHeight, setKeyboardHeight] = useState(0);
 
   // A referral link saves its code before (or while) the intro shows: start
@@ -253,7 +257,13 @@ const OnboardingScreen = ({onComplete}) => {
     await checkValidation(4);
     await saveToStorage(STRING.STORAGE.IS_FIRST_TIME, 'true');
     await saveToStorage(STRING.STORAGE.LANGUAGE, language);
-    await saveToStorage(STRING.STORAGE.REFERRAL_CODE, referral.trim());
+    const code = referral.trim();
+    if (code) {
+      await saveToStorage(STRING.STORAGE.REFERRAL_CODE, code);
+    } else if (referralTouched) {
+      // They cleared a code on purpose.
+      await AsyncStorage.removeItem(STRING.STORAGE.REFERRAL_CODE);
+    }
     await saveToStorage(STRING.STORAGE.CURRENT_LATITUDE, JSON.stringify(latitude));
     await saveToStorage(STRING.STORAGE.CURRENT_LONGITUDE, JSON.stringify(longitude));
     await saveToStorage(STRING.STORAGE.TERMS_ACCEPTED, JSON.stringify(textValues[4] || false));
@@ -420,7 +430,10 @@ const OnboardingScreen = ({onComplete}) => {
               placeholder={t('ALERT.ENTER_REFERRAL')}
               placeholderTextColor="#9A9A9A"
               value={referral}
-              onChangeText={setReferral}
+              onChangeText={v => {
+                setReferralTouched(true);
+                setReferral(v);
+              }}
               autoCapitalize="characters"
               autoCorrect={false}
               returnKeyType="next"

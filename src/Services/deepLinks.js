@@ -30,10 +30,11 @@
  * it for googleAuth, and SignUp prefills its field from it — so parking is
  * enough, and it avoids driving navigation from outside the navigator.
  */
-import {Linking} from 'react-native';
+import {Linking, Platform} from 'react-native';
+import DeviceInfo from 'react-native-device-info';
 import {DEEP_LINK_HOST} from '@env';
 import {parsePlace, placeUrl} from './placeLinks';
-import {saveToStorage} from './Api/CommonServices';
+import {getFromStorage, saveToStorage} from './Api/CommonServices';
 import STRING from './Constants/STRINGS';
 import {createLogger} from './Logger';
 
@@ -52,6 +53,31 @@ export const parseReferral = url => {
   if (!m) return null;
   const code = decodeURIComponent(m[1]).trim();
   return CODE.test(code) ? code : null;
+};
+
+/**
+ * The referral code from the Play install referrer, or null.
+ *
+ * The website's invite page sends people to the Play Store with
+ * `referrer=code%3D{code}` (tourkokan src/lib/deeplinks.ts, playStoreUrl), and
+ * Play hands that back to the app after install as `code={code}`. An install
+ * from anywhere else reads like `utm_source=google-play&utm_medium=organic`.
+ */
+export const parseInstallReferrer = referrer => {
+  if (!referrer || typeof referrer !== 'string') return null;
+  for (const pair of referrer.split('&')) {
+    const [key, ...rest] = pair.split('=');
+    if (key.trim() !== 'code') continue;
+    let code = rest.join('=');
+    try {
+      code = decodeURIComponent(code.replace(/\+/g, ' '));
+    } catch (e) {
+      return null;
+    }
+    code = code.trim();
+    return CODE.test(code) ? code : null;
+  }
+  return null;
 };
 
 // A place waiting to be opened, and Home's way of opening it.
@@ -96,6 +122,27 @@ export const homeIsUp = open => {
   };
 };
 
+/**
+ * First launch after installing from an invite: the link that would have
+ * carried the code opened the Play Store instead, so the code comes from the
+ * install referrer. Read once; a code from a link (or typed) wins.
+ */
+const readInstallReferral = async () => {
+  if (Platform.OS !== 'android') return;
+  try {
+    if (await getFromStorage(STRING.STORAGE.INSTALL_REFERRER_READ)) return;
+    await saveToStorage(STRING.STORAGE.INSTALL_REFERRER_READ, 'true');
+    if (await getFromStorage(STRING.STORAGE.REFERRAL_CODE)) return;
+    const code = parseInstallReferrer(await DeviceInfo.getInstallReferrer());
+    if (!code) return;
+    await saveToStorage(STRING.STORAGE.REFERRAL_CODE, code);
+    log.flow('[deeplink] referral code from the install');
+    referralListener?.(code);
+  } catch (e) {
+    log.warn('[deeplink] install referrer could not be read', e);
+  }
+};
+
 const handleUrl = async url => {
   const placeId = parsePlace(url);
   if (placeId !== null) {
@@ -132,6 +179,7 @@ export const initDeepLinks = () => {
     .catch(e => log.warn('[deeplink] getInitialURL failed', e));
 
   const sub = Linking.addEventListener('url', ({url}) => handleUrl(url));
+  readInstallReferral();
   return () => sub.remove();
 };
 
@@ -154,5 +202,16 @@ export const siteUrl = path => `https://${HOST}${path}`;
 
 /** The link to share for a place; null for something that is not one. */
 export const placeLink = id => placeUrl(HOST, id);
+
+/**
+ * The link to share for an event: its page on the website, or the events list
+ * when it has no slug. The app does not claim these links, so they open in the
+ * browser.
+ */
+export const eventLink = slug =>
+  slug ? siteUrl(`/events/${encodeURIComponent(slug)}`) : siteUrl('/events');
+
+/** The link to share for the app itself: the website's download page. */
+export const appLink = () => siteUrl('/download');
 
 export default initDeepLinks;

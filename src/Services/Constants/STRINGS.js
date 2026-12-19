@@ -179,6 +179,8 @@ const STRING = {
     SELECTED_CITY_NAME: 'selectedCityName',
     LANGUAGE: 'language',
     REFERRAL_CODE: 'referralCode',
+    // Set once the Play install referrer has been read (first launch only).
+    INSTALL_REFERRER_READ: 'installReferrerRead',
     CURRENT_LATITUDE: 'currentLatitude',
     CURRENT_LONGITUDE: 'currentLongitude',
     TERMS_ACCEPTED: 'termsAccepted',

@@ -1742,6 +1742,7 @@
     "BACK_TO_TRIP": "Back to my trip"
   },
   "EVENT_DETAIL": {
+    "SHARE_DATE": "Date:",
     "TITLE": "Event",
     "FREE_ENTRY": "Free entry",
     "ABOUT": "ABOUT THIS EVENT",

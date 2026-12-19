@@ -43,6 +43,7 @@ import {Skeleton} from '@rneui/themed';
 import MapContainer from '../../Components/Common/MapContainer';
 import MapSkeleton from '../../Components/Common/MapSkeleton';
 import {useTranslation} from 'react-i18next';
+import {placeLink} from '../../Services/deepLinks';
 import GalleryView from '../../Components/Common/GalleryView';
 import ComingSoon from '../../Components/Common/ComingSoon';
 import Popup from '../../Components/Common/Popup';
@@ -285,12 +286,16 @@ const CityDetails = ({navigation, route, offline, ...props}) => {
 
   const onShareClick = async () => {
     try {
-      const deepLink = `awesomeapp://citydetails?id=${data.id}`; // Replace with your custom scheme and path
-      const shareMessage = `Explore the details of this amazing city in TourKokan! 🌍🏙️ Check out what makes it unique and discover more about its culture, attractions, and hidden gems. Open the link to dive into the City Details now! 📱👀`;
-      const shareUrl = deepLink;
+      // The town's own page: opens in the app when it is installed, on the
+      // website when it is not (a town is a place, see placeLinks.js).
+      const link = placeLink(city.id || cityId);
       const result = await Share.share({
-        message: shareMessage,
-        url: shareUrl,
+        message: [
+          [city.name, city.tag_line].filter(Boolean).join(' — '),
+          t('SITE_DETAIL.SHARE_TEXT'),
+          link,
+        ].filter(Boolean).join('\n'),
+        title: city.name,
       });
 
       if (result.action === Share.sharedAction) {

@@ -1,3 +1,4 @@
+/* global atob */
 /**
  * Whether a 401 from the server ends the session that is on the phone now.
  *
@@ -15,3 +16,68 @@
  */
 export const rejectsCurrentSession = (sentToken, currentToken) =>
   !currentToken || sentToken === currentToken;
+
+/**
+ * When a token was issued, in ms since 1970, read from its own `iat` claim.
+ * Null for anything that is not a readable JWT; the app then simply does not
+ * renew ahead of time, and a refused request still renews.
+ */
+export const issuedAt = token => {
+  if (typeof token !== 'string') return null;
+  const part = token.split('.')[1];
+  // atob is a global in React Native 0.74+ and in Node.
+  if (!part || typeof atob !== 'function') return null;
+  try {
+    const b64 = part.replace(/-/g, '+').replace(/_/g, '/');
+    const padded = b64 + '='.repeat((4 - (b64.length % 4)) % 4);
+    const iat = JSON.parse(atob(padded)).iat;
+    return Number.isFinite(iat) ? iat * 1000 : null;
+  } catch (e) {
+    return null;
+  }
+};
+
+/**
+ * A sign-in lasts a week on the server. Renewing it once it is a few days old,
+ * whenever the app is opened, means an active traveller is never refused.
+ */
+export const RENEW_AFTER_MS = 3 * 24 * 60 * 60 * 1000;
+
+export const needsRenewal = (token, nowMs, afterMs = RENEW_AFTER_MS) => {
+  const at = issuedAt(token);
+  return at !== null && nowMs - at >= afterMs;
+};
+
+/**
+ * What to do when a request is refused with a 401.
+ *
+ *  - 'retry'    The token has changed since the request left (a renewal or a
+ *               new sign-in): send it again with the current one.
+ *  - 'renew'    The current token was refused: try to renew it, then resend.
+ *  - 'sign-out' There is nothing to renew (no token was sent, or none is
+ *               on the phone): handled as before.
+ */
+export const after401 = (sentToken, currentToken) => {
+  if (sentToken && currentToken && sentToken !== currentToken) return 'retry';
+  if (sentToken && currentToken) return 'renew';
+  return 'sign-out';
+};
+
+/**
+ * Runs `fn` once for any number of callers at the same moment: when several
+ * requests are refused together they share one renewal instead of each
+ * renewing (and each blacklisting the token the others just got).
+ */
+export const singleFlight = fn => {
+  let pending = null;
+  return (...args) => {
+    if (!pending) {
+      pending = Promise.resolve()
+        .then(() => fn(...args))
+        .finally(() => {
+          pending = null;
+        });
+    }
+    return pending;
+  };
+};

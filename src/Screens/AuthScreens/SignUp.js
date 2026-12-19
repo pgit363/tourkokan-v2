@@ -17,7 +17,10 @@ import {SignUpFields} from '../../Services/Constants/FIELDS';
 import TextField from '../../Components/Customs/TextField';
 import TextButton from '../../Components/Customs/Buttons/TextButton';
 import styles from './Styles';
-import {comnGet, comnPost} from '../../Services/Api/CommonServices';
+import {comnGet, comnPost, getFromStorage} from '../../Services/Api/CommonServices';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import STRING from '../../Services/Constants/STRINGS';
+import {onReferralCode} from '../../Services/deepLinks';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import Loader from '../../Components/Customs/Loader';
 import {connect} from 'react-redux';
@@ -125,6 +128,24 @@ const SignUp = ({navigation, route, ...props}) => {
       Linking.openSettings(); // Android general settings (location can be found here)
     }
   };
+
+  // A code from a referral link or the intro screen starts the field, so
+  // signing up by email keeps it as Google sign-in does.
+  useEffect(() => {
+    let alive = true;
+    getFromStorage(STRING.STORAGE.REFERRAL_CODE)
+      .then(code => {
+        if (alive && typeof code === 'string' && code.trim()) {
+          setReferral(prev => prev || code.trim());
+        }
+      })
+      .catch(e => log.warn('[signup] could not read referral code', e));
+    const off = onReferralCode(code => setReferral(code));
+    return () => {
+      alive = false;
+      off();
+    };
+  }, []);
 
   useEffect(() => {
     let valid = true;
@@ -351,6 +372,11 @@ const SignUp = ({navigation, route, ...props}) => {
     return re.test(String(email).toLowerCase());
   };
 
+  // A code is letters and digits (the server makes 10); whether it belongs to
+  // someone is the server's check. This was called but never defined, so any
+  // code at all broke the form's validation.
+  const validateReferral = code => /^[A-Za-z0-9]{4,32}$/.test(String(code).trim());
+
   const validateMobile = mobile => {
     // Adjust the regex as per your mobile number requirements
     const re = /^[0-9]{10}$/;
@@ -377,6 +403,8 @@ const SignUp = ({navigation, route, ...props}) => {
       .then(res => {
         const resData = res?.data ?? res?.response?.data;
         if (resData?.success) {
+          // Used up: a referral only counts for a new account.
+          if (referral) AsyncStorage.removeItem(STRING.STORAGE.REFERRAL_CODE).catch(() => {});
           props.setLoader(false);
           setIsSuccess(true);
           setIsAlert(true);

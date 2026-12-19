@@ -31,6 +31,7 @@ import STRING from '../../Services/Constants/STRINGS';
 import {createLogger} from '../../Services/Logger';
 import {scaleFontSizes, useResponsive} from '../../Services/responsive';
 import {useTranslation} from 'react-i18next';
+import {eventLink} from '../../Services/deepLinks';
 
 const log = createLogger('EventDetail');
 
@@ -161,7 +162,12 @@ const EventDetail = ({navigation, route}) => {
     try {
       const result = await Share.share({
         title: event.title,
-        message: `${event.title}\n${event.address ? event.address + '\n' : ''}${event.start_date ? 'Date: ' + formatDate(event.start_date) : ''}`,
+        message: [
+          event.title,
+          event.address,
+          event.start_date ? `${t('EVENT_DETAIL.SHARE_DATE')} ${formatDate(event.start_date)}` : null,
+          eventLink(event.slug),
+        ].filter(Boolean).join('\n'),
       });
       if (result.action === Share.sharedAction) {
         comnPost('v2/shareEvent', {id: event.id, device_type: Platform.OS})

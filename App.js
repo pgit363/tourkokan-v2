@@ -31,6 +31,7 @@ import {useTranslation} from 'react-i18next';
 import {Overlay} from '@rneui/themed';
 import {initializeApp, getApps} from 'firebase/app';
 import {setupAxiosInterceptors} from './src/Services/Api/AxiosInterceptor';
+import {renewIfOld} from './src/Services/Api/tokenRenewal';
 import VersionCheck from 'react-native-version-check';
 import {APP_URL} from '@env';
 import {UpdateContext} from './src/Context/UpdateContext';
@@ -76,7 +77,11 @@ export default function App() {
       // poll lived inside HomeScreen's useFocusEffect, so a user sitting on any
       // other tab — or returning after hours in the background — kept seeing a
       // stale badge until they navigated back to Home.
-      if (state === 'active') refreshUnreadCount();
+      if (state === 'active') {
+        // A sign-in a few days old is renewed before it can run out.
+        renewIfOld();
+        refreshUnreadCount();
+      }
     });
     return () => subscription.remove();
   }, []);
@@ -106,6 +111,7 @@ export default function App() {
       setLoading(false);
       SplashScreen.hide();
       if (token) {
+        renewIfOld();
         log.flow('bootstrap: token present → callAPI() [landingpage trigger #App-bootstrap]');
         callAPI();
       } else {
