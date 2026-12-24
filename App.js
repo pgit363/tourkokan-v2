@@ -33,6 +33,7 @@ import {initializeApp, getApps} from 'firebase/app';
 import {setupAxiosInterceptors} from './src/Services/Api/AxiosInterceptor';
 import {renewIfOld} from './src/Services/Api/tokenRenewal';
 import {syncTimetable} from './src/Services/Timetable/offlineTimetable';
+import {resumeStopAlert} from './src/Services/stopAlert/service';
 import VersionCheck from 'react-native-version-check';
 import {APP_URL} from '@env';
 import {UpdateContext} from './src/Context/UpdateContext';
@@ -94,6 +95,11 @@ export default function App() {
   // properly — bootstrap() is async, so a subscription made inside it cannot be
   // returned as this effect's cleanup.
   useEffect(() => initDeepLinks(), []);
+
+  // A stop alert that Android stopped mid-ride carries on (TK-34).
+  useEffect(() => {
+    resumeStopAlert();
+  }, []);
 
   useEffect(() => {
     const bootstrap = async () => {

@@ -79,6 +79,7 @@ import {useResponsive} from '../Services/responsive';
 import {UpdateContext} from '../Context/UpdateContext';
 import SharePlaceCTA from '../Components/Sections/SharePlaceCTA';
 import GetAround from '../Components/Sections/GetAround';
+import StopAlertHomeCard from '../Components/StopAlert/StopAlertHomeCard';
 import NextBuses from '../Components/Sections/NextBuses';
 import ArrowScroller from '../Components/Common/ArrowScroller';
 import TrendingPlaces from '../Components/Sections/TrendingPlaces';
@@ -887,6 +888,9 @@ const HomeScreen = ({navigation, route, ...props}) => {
           <Text style={s.searchPlaceholder}>{t('HOME.SEARCH_PLACEHOLDER')}</Text>
         </TouchableOpacity>
       </View>
+
+      {/* ── ON THE BUS ── the live stop alert, while one runs (TK-34) */}
+      <StopAlertHomeCard navigation={navigation} />
 
       {/* ── GET AROUND ── */}
       <GetAround navigation={navigation} ensureOnline={ensureOnline} />

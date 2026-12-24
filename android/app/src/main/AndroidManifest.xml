@@ -1,4 +1,5 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
@@ -7,6 +8,14 @@
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE"/>
     <uses-permission android:name="android.permission.GET_ACCOUNTS"/>
     <uses-permission android:name="android.permission.USE_CREDENTIALS"/>
+    <!-- Stop alert (TK-34): GPS while the alert runs, as a foreground service
+         with its own notification, and the alerts themselves. Location is
+         "while using the app": the foreground service counts as using it, so
+         no background-location permission. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.VIBRATE" />
     
     <!--
       android:enableOnBackInvokedCallback MUST stay false.
@@ -35,6 +44,12 @@
         <meta-data
             android:name="com.google.android.gms.version"
             android:value="@integer/google_play_services_version" />
+
+        <!-- Stop alert (TK-34): notifee's foreground service reads location. -->
+        <service
+            android:name="app.notifee.core.ForegroundService"
+            android:foregroundServiceType="location"
+            tools:replace="android:foregroundServiceType" />
 
         <activity
             android:name=".MainActivity"

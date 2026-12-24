@@ -1,4 +1,4 @@
-import React, {useEffect, useMemo, useRef, useState} from 'react';
+import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {
   Linking,
   Modal,
@@ -31,6 +31,9 @@ import {routeStops} from '../../Services/Timetable/offlineTimetable';
 import {noteTimetableView, plannerTownFor, shareRoute} from '../../Services/routeGrowth';
 import STRING from '../../Services/Constants/STRINGS';
 import {Shape, SkeletonGroup} from '../../Components/Common/Skeleton';
+import StopAlertSheet from '../../Components/StopAlert/StopAlertSheet';
+import StopAlertStrip from '../../Components/StopAlert/StopAlertStrip';
+import {useStopAlert} from '../../Services/stopAlert/useStopAlert';
 
 const log = createLogger('RoutesList');
 
@@ -160,7 +163,7 @@ const RouteMenu = ({open, anchor, onClose, onShare, onReport, depot, lang, t}) =
   );
 };
 
-const YourRide = ({board, alight, lang, t}) => {
+const YourRide = ({board, alight, lang, t, onAlert}) => {
   const at = time => {
     const c = clockParts(time, t);
     return c ? ` · ${c.time} ${c.suffix}` : '';
@@ -183,6 +186,17 @@ const YourRide = ({board, alight, lang, t}) => {
           </Text>
         )}
       </View>
+      {!!alight && !!onAlert && (
+        <TouchableOpacity
+          style={yr.alert}
+          onPress={onAlert}
+          activeOpacity={0.85}
+          accessibilityRole="button"
+          accessibilityLabel={t('STOP_ALERT.SET', {stop: placeName(alight?.site, lang)})}>
+          <Ionicons name="notifications-outline" size={15} color={C.white} />
+          <Text style={yr.alertText}>{t('STOP_ALERT.SET_SHORT')}</Text>
+        </TouchableOpacity>
+      )}
     </View>
   );
 };
@@ -211,6 +225,16 @@ const yr = StyleSheet.create(scaleFontSizes({
   text: {flex: 1, gap: 2},
   eyebrow: {fontSize: 10.5, fontWeight: '800', letterSpacing: 0.8, textTransform: 'uppercase', color: C.amberInk},
   line: {fontSize: 14, fontWeight: '700', color: C.textDark},
+  alert: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 12,
+    height: 34,
+    borderRadius: 17,
+    backgroundColor: '#C42A2E',
+  },
+  alertText: {fontSize: 12.5, fontWeight: '800', color: C.white},
 }));
 
 // ─── Timeline ─────────────────────────────────────────────────────────────────
@@ -222,7 +246,7 @@ const yr = StyleSheet.create(scaleFontSizes({
  * leaves the stop — when it gets there, for the last stop and the one the
  * traveller gets off at — and "—" on a route with no timetable (`timed`).
  */
-const TimelineStop = React.memo(({item, index, total, board, alight, timed, timeCol, lang, t}) => {
+const TimelineStop = React.memo(({item, index, total, board, alight, timed, timeCol, lang, t, onAlert, mark}) => {
   const isFirst = index === 0;
   const isLast = index === total - 1;
   const hasRide = board >= 0;
@@ -248,8 +272,14 @@ const TimelineStop = React.memo(({item, index, total, board, alight, timed, time
 
   const big = isFirst || isLast || isBoard || isAlight;
 
+  // Stop alert (TK-34): tap a stop to be woken before it. The stop being
+  // alerted for has a bell; the next stop on the way has the bus.
   return (
-    <View style={[tl.row, !inRide && tl.faded]}>
+    <Pressable
+      style={[tl.row, !inRide && tl.faded]}
+      onPress={index > 0 && onAlert ? () => onAlert(index) : undefined}
+      android_ripple={index > 0 && onAlert ? {color: 'rgba(13,61,74,0.08)'} : undefined}
+      accessibilityHint={index > 0 && onAlert ? t('STOP_ALERT.SET', {stop: placeName(item?.site, lang)}) : undefined}>
       <View style={[tl.timeCol, {width: timeCol}]}>
         {clock ? (
           <ClockText
@@ -265,14 +295,20 @@ const TimelineStop = React.memo(({item, index, total, board, alight, timed, time
       </View>
 
       <View style={tl.dotCol}>
-        <View
-          style={[
-            tl.dot,
-            big && tl.dotBig,
-            (isBoard || isAlight) && tl.dotRide,
-            !inRide && tl.dotFaded,
-          ]}
-        />
+        {mark === 'next' ? (
+          <View style={tl.busDot}>
+            <Ionicons name="bus" size={12} color={C.white} />
+          </View>
+        ) : (
+          <View
+            style={[
+              tl.dot,
+              big && tl.dotBig,
+              (isBoard || isAlight) && tl.dotRide,
+              !inRide && tl.dotFaded,
+            ]}
+          />
+        )}
         {!isLast && <View style={[tl.line, lineInRide ? tl.lineRide : tl.lineFaded]} />}
       </View>
 
@@ -286,6 +322,7 @@ const TimelineStop = React.memo(({item, index, total, board, alight, timed, time
               <Text style={[tl.labelText, label.textStyle]}>{label.text}</Text>
             </View>
           )}
+          {mark === 'dest' && <Ionicons name="notifications" size={15} color="#C42A2E" />}
         </View>
         {!!distance && (
           <Text style={tl.dist}>
@@ -293,7 +330,7 @@ const TimelineStop = React.memo(({item, index, total, board, alight, timed, time
           </Text>
         )}
       </View>
-    </View>
+    </Pressable>
   );
 });
 
@@ -320,6 +357,16 @@ const tl = StyleSheet.create(scaleFontSizes({
   dotBig: {width: 18, height: 18, borderRadius: 9, borderWidth: 4, marginTop: 1, borderColor: C.oceanDeep},
   dotRide: {borderColor: C.sandMid, backgroundColor: C.amberPale},
   dotFaded: {borderColor: '#B8C4C7'},
+  busDot: {
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    backgroundColor: '#C42A2E',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 0,
+    zIndex: 2,
+  },
   line: {width: 3, flex: 1, borderRadius: 2, marginTop: 2, minHeight: 24},
   lineRide: {backgroundColor: C.oceanLight},
   lineFaded: {backgroundColor: '#D6DDDF'},
@@ -375,6 +422,10 @@ const RoutesList = ({navigation, route}) => {
   const openMenu = () => setMenuOpen(true);
   const [isLoading, setIsLoading] = useState(true);
   const [isOffline, setIsOffline] = useState(false);
+  // Stop alert (TK-34): the stop whose sheet is open, and the running alert.
+  const [alertFor, setAlertFor] = useState(null);
+  const stopAlert = useStopAlert();
+  const openAlert = useCallback(index => setAlertFor(index), []);
   const [bannerObject, setBannerObject] = useState({});
 
   useGoBackHandler(navigation);
@@ -446,6 +497,19 @@ const RoutesList = ({navigation, route}) => {
   // importer: lengths of road, not times of day. The card above shows "—" for
   // it, and so does every stop.
   const timed = !!routeSpan(routeItem, stops).startAt;
+
+  // Stop alert on this route: the bell on its stop, the bus on the next one.
+  const alertHere = stopAlert?.routeId === routeItem?.id ? stopAlert : null;
+  const markFor = index => {
+    if (!alertHere) {
+      return null;
+    }
+    if (alertHere.stops[alertHere.destIndex]?.serial_no === stops[index]?.serial_no) {
+      return 'dest';
+    }
+    const next = alertHere.mode === 'gps' ? alertHere.progress?.toIndex : null;
+    return next != null && alertHere.stops[next]?.serial_no === stops[index]?.serial_no ? 'next' : null;
+  };
 
   // Opened for a ride between two stops, the page moves to the stop they get
   // on at: on a long route it can be forty stops down. Once, when both the
@@ -546,12 +610,15 @@ const RoutesList = ({navigation, route}) => {
         style={s.list}
         contentContainerStyle={stops.length === 0 && !isLoading && s.emptyContainer}
         showsVerticalScrollIndicator={false}>
+        <StopAlertStrip alert={stopAlert} routeId={routeItem?.id} />
+
         {board >= 0 && (
           <YourRide
             board={stops[board]}
             alight={alight >= 0 ? stops[alight] : null}
             lang={i18n.language}
             t={t}
+            onAlert={stopAlert?.routeId === routeItem?.id ? undefined : () => setAlertFor(alight)}
           />
         )}
 
@@ -601,6 +668,8 @@ const RoutesList = ({navigation, route}) => {
                     timeCol={timeCol}
                     lang={i18n.language}
                     t={t}
+                    onAlert={openAlert}
+                    mark={markFor(index)}
                   />
                   {index === midBannerIndex && hasBannerMiddle && (
                     <View style={s.bannerWrapInline}>
@@ -648,6 +717,13 @@ const RoutesList = ({navigation, route}) => {
         <View style={{height: insets.bottom + 24}} />
       </ScrollView>
       {offlineModal}
+      <StopAlertSheet
+        visible={alertFor != null}
+        route={routeItem}
+        stops={stops}
+        destIndex={alertFor ?? -1}
+        onClose={() => setAlertFor(null)}
+      />
       <RouteMenu
         open={menuOpen}
         anchor={menuAnchor}
@@ -660,7 +736,7 @@ const RoutesList = ({navigation, route}) => {
       />
       <DataAccuracyNotice
         onReport={openReport}
-        deferWhile={offlineGateUp || menuOpen}
+        deferWhile={offlineGateUp || menuOpen || alertFor != null}
       />
     </View>
   );
