@@ -108,6 +108,10 @@ export const routeCard = row => {
   return card;
 };
 
+/** A stop's position as getRouteStops sends it ({lat, lng, approx}), or null. */
+export const positionOf = row =>
+  row.lat != null && row.lng != null ? {lat: Number(row.lat), lng: Number(row.lng), approx: !!row.approx} : null;
+
 /** One stop as getRouteStops returns it. */
 export const stopRow = row => ({
   id: `${row.route_id}-${row.serial_no}`,
@@ -117,7 +121,7 @@ export const stopRow = row => ({
   arr_time: withSeconds(row.arr_time),
   dept_time: withSeconds(row.dept_time),
   distance: km(row.distance),
-  site: {id: row.site_id, name: row.name, mr_name: row.mr_name, categories: []},
+  site: {id: row.site_id, name: row.name, mr_name: row.mr_name, categories: [], position: positionOf(row)},
 });
 
 /**
