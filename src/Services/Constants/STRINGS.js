@@ -182,6 +182,8 @@ const STRING = {
     REFERRAL_CODE: 'referralCode',
     // Set once the Play install referrer has been read (first launch only).
     INSTALL_REFERRER_READ: 'installReferrerRead',
+    // A bus route from the install referrer, until Home opens it.
+    PENDING_ROUTE: 'pendingRoute',
     CURRENT_LATITUDE: 'currentLatitude',
     CURRENT_LONGITUDE: 'currentLongitude',
     TERMS_ACCEPTED: 'termsAccepted',

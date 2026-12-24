@@ -1,11 +1,13 @@
 /**
- * Deep links — referral invites, and places.
+ * Deep links — referral invites, places, and bus routes.
  *
- * A link to a place (see placeLinks.js) opens that place's page. It can only
- * be opened once the traveller is in the app proper: on a cold start the
- * link arrives before anything is on screen, and signed out there is no page
- * to show. So the place is parked, and Home opens it when it mounts
- * (`homeIsUp`) — at once if Home is already there.
+ * A link to a place (see placeLinks.js) opens that place's page, and a bus
+ * route from the website (see routeLinks.js) opens the buses between its two
+ * towns. Either can only be opened once the traveller is in the app proper: on
+ * a cold start the link arrives before anything is on screen, and before the
+ * intro (with its terms) and sign-in there is no page to show. So it is parked,
+ * and Home opens it when it mounts (`homeIsUp`) — at once if Home is already
+ * there.
  *
  * Two URL shapes resolve to the same thing:
  *
@@ -34,7 +36,12 @@ import {Linking, Platform} from 'react-native';
 import DeviceInfo from 'react-native-device-info';
 import {DEEP_LINK_HOST} from '@env';
 import {parsePlace, placeUrl} from './placeLinks';
-import {getFromStorage, saveToStorage} from './Api/CommonServices';
+import {parseRouteLink, parseRouteReferrer} from './routeLinks';
+import {
+  getFromStorage,
+  removeFromStorage,
+  saveToStorage,
+} from './Api/CommonServices';
 import STRING from './Constants/STRINGS';
 import {createLogger} from './Logger';
 
@@ -107,33 +114,99 @@ const openPendingPlace = () => {
   openPlace(id);
 };
 
+// A bus route waiting to be opened ({source, destination}), and Home's way of
+// opening it.
+let pendingRoute = null;
+let openRoute = null;
+
 /**
- * Home is on screen and can open places: `open(id)` shows a place's page.
- * Opens one that was waiting. Returns the cleanup for when Home goes (sign
- * out), after which a link waits for the next Home.
+ * A route from the install referrer is read once, on the first launch, which
+ * is also when the intro and sign-in stand between it and Home. So it is kept
+ * on the phone too, in case the app is closed before Home is reached, and
+ * forgotten once opened or once it is a day old.
  */
-export const homeIsUp = open => {
+const ROUTE_KEPT_MS = 24 * 60 * 60 * 1000;
+
+const openPendingRoute = () => {
+  if (!pendingRoute || !openRoute) {
+    return;
+  }
+  const route = pendingRoute;
+  pendingRoute = null;
+  removeFromStorage(STRING.STORAGE.PENDING_ROUTE);
+  openRoute(route);
+};
+
+/**
+ * Home is on screen and can open places and routes: `open(id)` shows a
+ * place's page, `showRoute({source, destination})` the buses between two
+ * towns. Opens one that was waiting. Returns the cleanup for when Home goes
+ * (sign out), after which a link waits for the next Home.
+ */
+export const homeIsUp = (open, showRoute) => {
   openPlace = open;
+  openRoute = showRoute || null;
   openPendingPlace();
+  openPendingRoute();
   return () => {
     if (openPlace === open) {
       openPlace = null;
     }
+    if (openRoute === showRoute) {
+      openRoute = null;
+    }
   };
 };
 
+/** A route kept from the install referrer on an earlier launch, if any. */
+const restorePendingRoute = async () => {
+  try {
+    const kept = JSON.parse(
+      (await getFromStorage(STRING.STORAGE.PENDING_ROUTE)) || 'null',
+    );
+    if (!kept?.route) {
+      return;
+    }
+    if (!(Date.now() - kept.at < ROUTE_KEPT_MS)) {
+      removeFromStorage(STRING.STORAGE.PENDING_ROUTE);
+      return;
+    }
+    // A link tapped on this launch is newer: it wins.
+    if (!pendingRoute) {
+      pendingRoute = kept.route;
+      openPendingRoute();
+    }
+  } catch (e) {
+    log.warn('[deeplink] kept route could not be read', e);
+  }
+};
+
 /**
- * First launch after installing from an invite: the link that would have
- * carried the code opened the Play Store instead, so the code comes from the
- * install referrer. Read once; a code from a link (or typed) wins.
+ * First launch after installing from an invite or a bus route page: the link
+ * that would have carried the code or the route opened the Play Store instead,
+ * so it comes from the install referrer. Read once; a code from a link (or
+ * typed) wins, and so does a route from a link tapped meanwhile.
  */
 const readInstallReferral = async () => {
   if (Platform.OS !== 'android') return;
   try {
     if (await getFromStorage(STRING.STORAGE.INSTALL_REFERRER_READ)) return;
     await saveToStorage(STRING.STORAGE.INSTALL_REFERRER_READ, 'true');
+    const referrer = await DeviceInfo.getInstallReferrer();
+
+    const route = parseRouteReferrer(referrer);
+    if (route && !pendingRoute) {
+      log.flow('[deeplink] bus route from the install');
+      await saveToStorage(
+        STRING.STORAGE.PENDING_ROUTE,
+        JSON.stringify({route, at: Date.now()}),
+      );
+      pendingRoute = route;
+      openPendingRoute();
+    }
+
     if (await getFromStorage(STRING.STORAGE.REFERRAL_CODE)) return;
-    const code = parseInstallReferrer(await DeviceInfo.getInstallReferrer());
+    const code = parseInstallReferrer(referrer);
     if (!code) return;
     await saveToStorage(STRING.STORAGE.REFERRAL_CODE, code);
     log.flow('[deeplink] referral code from the install');
@@ -149,6 +222,14 @@ const handleUrl = async url => {
     log.flow('[deeplink] place link');
     pendingPlaceId = placeId;
     openPendingPlace();
+    return true;
+  }
+
+  const route = parseRouteLink(url);
+  if (route) {
+    log.flow('[deeplink] bus route link');
+    pendingRoute = route;
+    openPendingRoute();
     return true;
   }
 
@@ -179,7 +260,7 @@ export const initDeepLinks = () => {
     .catch(e => log.warn('[deeplink] getInitialURL failed', e));
 
   const sub = Linking.addEventListener('url', ({url}) => handleUrl(url));
-  readInstallReferral();
+  restorePendingRoute().then(readInstallReferral);
   return () => sub.remove();
 };
 
