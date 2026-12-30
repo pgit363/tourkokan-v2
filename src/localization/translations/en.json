@@ -160,7 +160,11 @@
     "TRIP_ARRANGE": "TripArrange",
     "TRIP_REVIEW": "TripReview",
     "SHARE_PLACE": "SharePlace",
-    "MY_CONTRIBUTIONS": "MyContributions"
+    "MY_CONTRIBUTIONS": "MyContributions",
+    "PHRASEBOOK": "Phrasebook",
+    "PHRASE_CHECK": "PhraseCheck",
+    "PHRASE_CARD": "PhraseCard",
+    "PHRASE_HISTORY": "PhraseHistory"
   },
   "STORAGE": {
     "ACCESS_TOKEN": "access_token",
@@ -506,7 +510,8 @@
     "PLAN_TRIP": "Plan a trip",
     "MY_TRIP": "My trip",
     "MY_TRIPS": "My Trips",
-    "SHARE_PLACE": "Share a place"
+    "SHARE_PLACE": "Share a place",
+    "PHRASEBOOK": "Phrasebook"
   },
   "HELP_CENTER": {
     "TITLE": "Help Center",
@@ -2061,5 +2066,77 @@
     "TEST": "TEST",
     "LOCAL": "LOCAL",
     "DEV": "DEV"
+  },
+  "PHRASEBOOK": {
+    "TITLE": "Phrasebook",
+    "SUBTITLE": "Works offline · {{count}} phrases",
+    "BACK": "Back",
+    "RECENT": "Recent cards",
+    "DIALECT_MR": "Marathi · मराठी",
+    "DIALECT_MAL": "Malvani · मालवणी",
+    "SEARCH": "Search: ticket, water, toilet…",
+    "CLEAR_SEARCH": "Clear search",
+    "CAT": {
+      "bus": "Bus & ST",
+      "rickshaw": "Rickshaw",
+      "food": "Food",
+      "stay": "Stay",
+      "shopping": "Shopping",
+      "directions": "Places",
+      "greetings": "Basics",
+      "help": "Help"
+    },
+    "COUNT": "{{count}} phrases",
+    "RESULTS": "{{count}} matching phrases",
+    "NO_RESULTS": "No phrases match. Try another word.",
+    "PLAY": "Play aloud",
+    "SHOW": "Show full screen",
+    "VOICE_MISSING": "This phone has no Marathi voice yet. Install one to hear phrases aloud.",
+    "VOICE_MISSING_SETTINGS": "This phone can't read Marathi aloud. Add a Marathi or Hindi voice in your phone's speech settings.",
+    "VOICE_INSTALL": "Install voice",
+    "ASK_IN_MARATHI": "Ask in Marathi",
+    "ASK_IN_MARATHI_MR": "मराठीत विचारा"
+  },
+  "PHRASE_CHECK": {
+    "TITLE_FARE": "Check the fare",
+    "TITLE_TIME": "Check the time",
+    "TITLE_PLACE": "Fill in the place",
+    "STEP_ASK": "1 · Ask",
+    "STEP_TYPE": "2 · Type what you heard",
+    "STEP_PLACE": "2 · Fill in the place",
+    "STEP_SHOW": "3 · Show it back",
+    "FIELD_PLACE": "Place",
+    "PLACE_HINT": "e.g. Malvan",
+    "FIELD_FARE": "Fare (₹)",
+    "FIELD_TIME": "Time",
+    "FIELD_TIME_OPTIONAL": "Bus time (optional)",
+    "PICK_TIME": "Pick a time",
+    "DONE": "Done",
+    "SHOW_BUTTON": "Show full screen",
+    "SAVED_NOTE": "Saved to Recent cards so you can show it again later.",
+    "NEED_FARE": "Type the fare you heard first.",
+    "NEED_TIME": "Pick the time you heard first.",
+    "NEED_PLACE": "Fill in the place first."
+  },
+  "PHRASE_CARD": {
+    "CLOSE": "Close",
+    "SCREEN_ON": "Screen stays on",
+    "FOR_THEM": "Please read",
+    "IS_RIGHT_EN": "Is this right?",
+    "CONFIRMED": "They confirmed it.",
+    "NOT_RIGHT": "Not right. Tap here to ask again or change it."
+  },
+  "PHRASE_HISTORY": {
+    "TITLE": "Recent cards",
+    "SUBTITLE": "Kept on this phone · last 15",
+    "TODAY": "Today",
+    "YESTERDAY": "Yesterday",
+    "EARLIER": "Earlier",
+    "CONFIRMED": "Confirmed",
+    "EMPTY": "Cards you show from the phrasebook appear here.",
+    "CLEAR": "Clear history",
+    "CLEAR_TITLE": "Clear recent cards?",
+    "CLEAR_BODY": "This removes all saved cards from this phone.",
+    "CANCEL": "Cancel"
   }
 }

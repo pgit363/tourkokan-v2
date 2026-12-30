@@ -28,6 +28,7 @@ import {allRoutes} from '../../Services/Timetable/offlineTimetable';
 import {clockOf} from '../../Services/Timetable/timetableRows';
 import {RouteListSkeleton} from '../../Components/Common/Skeleton';
 import {createLogger} from '../../Services/Logger';
+import AskInMarathiButton from '../../Components/Common/AskInMarathiButton';
 import {scaleFontSizes} from '../../Services/responsive';
 
 const log = createLogger('BusRouteList');
@@ -410,6 +411,7 @@ const BusRouteList = ({navigation}) => {
         showsVerticalScrollIndicator={false}
       />
       {connectivityModal}
+      <AskInMarathiButton cat="bus" />
       {guestModal}
     </View>
   );

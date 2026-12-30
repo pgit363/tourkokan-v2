@@ -96,6 +96,7 @@ const DrawerNavigator = () => {
     // The "Share your place" campaign; guests get a sign-in prompt there.
     {type: 'emoji', source: '📍', label: t('DRAWER.SHARE_PLACE'), screen: STRING.SCREEN.SHARE_PLACE, navigate: true},
     {type: 'emoji', source: '🏡', label: t('DRAWER.MARKETPLACE'), screen: STRING.SCREEN.MARKETPLACE, navigate: true},
+    {type: 'emoji', source: '🗣️', label: t('DRAWER.PHRASEBOOK'), screen: STRING.SCREEN.PHRASEBOOK, navigate: true},
     {type: 'image', source: require('../Assets/Images/DrawerIcons/emergency.webp'), label: t('DRAWER.EMERGENCY'), screen: STRING.SCREEN.EMERGENCY, navigate: true},
     {type: 'image', source: require('../Assets/Images/DrawerIcons/contact_us.webp'), label: t('DRAWER.CONTACT_US'), screen: STRING.SCREEN.CONTACT_US, navigate: true},
     {type: 'image', source: require('../Assets/Images/DrawerIcons/settings.webp'), label: t('DRAWER.SETTINGS'), screen: STRING.SCREEN.SETTINGS, navigate: true},

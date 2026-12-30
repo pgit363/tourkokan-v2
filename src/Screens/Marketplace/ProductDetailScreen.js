@@ -26,6 +26,7 @@ import CachedImage from '../../Components/Customs/CachedImage';
 import ReviewsSection from '../../Components/Marketplace/ReviewsSection';
 import {C} from '../../Components/Marketplace/theme';
 import {productTheme, tint, bookingMeta, isTourCategory} from '../../Services/categoryTheme';
+import AskInMarathiButton from '../../Components/Common/AskInMarathiButton';
 import TourDetails from '../../Components/Marketplace/TourDetails';
 import {optionLabel} from '../../Components/Marketplace/SchemaField';
 import {useFavourite, FAV} from '../../Services/favourites';
@@ -440,6 +441,7 @@ const ProductDetailScreen = ({navigation, route}) => {
           </Text>
         </TouchableOpacity>
       </View>
+      <AskInMarathiButton cat={isTour ? 'directions' : 'shopping'} bottom={64} />
     </View>
   );
 };

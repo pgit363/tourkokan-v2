@@ -20,6 +20,7 @@ import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import LinearGradient from 'react-native-linear-gradient';
 import MapView, {Marker} from 'react-native-maps';
 import {mapProvider} from '../../Services/mapProvider';
+import AskInMarathiButton from '../../Components/Common/AskInMarathiButton';
 import {connect} from 'react-redux';
 import {useTranslation} from 'react-i18next';
 import Ionicons from 'react-native-vector-icons/Ionicons';
@@ -1138,6 +1139,12 @@ const SiteDetailPage = ({navigation, route}) => {
           </View>
         </View>
       </Modal>
+      {!isLoading && (
+        <AskInMarathiButton
+          cat="directions"
+          place={city?.name ? {en: city.name, mr: city.mr_name || null} : null}
+        />
+      )}
     </View>
   );
 };
