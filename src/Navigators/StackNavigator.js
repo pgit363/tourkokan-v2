@@ -54,6 +54,7 @@ import PhrasebookScreen from '../Screens/Phrasebook/PhrasebookScreen';
 import PhraseCheckScreen from '../Screens/Phrasebook/PhraseCheckScreen';
 import PhraseCardScreen from '../Screens/Phrasebook/PhraseCardScreen';
 import PhraseHistoryScreen from '../Screens/Phrasebook/PhraseHistoryScreen';
+import TranslateScreen from '../Screens/Phrasebook/TranslateScreen';
 import BrowseScreen from '../Screens/Marketplace/BrowseScreen';
 import ProductDetailScreen from '../Screens/Marketplace/ProductDetailScreen';
 import VendorListScreen from '../Screens/Marketplace/VendorListScreen';
@@ -299,6 +300,7 @@ const StackNavigator = ({initialRoute}) => {
           <Stack.Screen name={t('SCREEN.PHRASE_CHECK')} component={PhraseCheckScreen} />
           <Stack.Screen name={t('SCREEN.PHRASE_CARD')} component={PhraseCardScreen} />
           <Stack.Screen name={t('SCREEN.PHRASE_HISTORY')} component={PhraseHistoryScreen} />
+          <Stack.Screen name={t('SCREEN.TRANSLATE')} component={TranslateScreen} />
 
           {/* ── Marketplace ── */}
           <Stack.Screen name={t('SCREEN.MARKETPLACE')} component={BrowseScreen} />

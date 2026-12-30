@@ -7,6 +7,7 @@ import {createLogger} from '../Logger';
 const log = createLogger('Speech');
 
 let ready = null; // Promise<{ok, lang}>
+let current = null; // the language the voice is set to now
 
 const pickLanguage = voices => {
   const langs = (voices || [])
@@ -32,6 +33,7 @@ export const initSpeech = () => {
       const lang = pickLanguage(await Tts.voices());
       if (!lang) {return {ok: false, reason: 'no_voice'};}
       await Tts.setDefaultLanguage(lang);
+      current = lang;
       Tts.setDefaultRate(Platform.OS === 'ios' ? 0.42 : 0.85);
       return {ok: true, lang};
     } catch (e) {
@@ -47,12 +49,47 @@ export const speak = async text => {
   const status = await initSpeech();
   if (!status.ok || !text) {return status;}
   try {
+    if (current !== status.lang) {
+      await Tts.setDefaultLanguage(status.lang);
+      current = status.lang;
+    }
     Tts.stop();
     Tts.speak(String(text).replace(/_{2,}/g, ' '));
   } catch (e) {
     log.warn('tts speak', e);
   }
   return status;
+};
+
+/**
+ * Speak in another language, e.g. 'ru-RU' for a visitor's reply. Resolves
+ * {ok: true, lang} or {ok: false, reason: 'no_engine' | 'no_voice'}.
+ */
+export const speakIn = async (text, locale) => {
+  if (String(locale).toLowerCase().startsWith('mr')) {return speak(text);}
+  try {
+    await Tts.getInitStatus();
+  } catch (e) {
+    return {ok: false, reason: 'no_engine'};
+  }
+  try {
+    const base = String(locale).toLowerCase().split('-')[0];
+    const voice = (await Tts.voices()).find(
+      v => !v.notInstalled && String(v.language || '').toLowerCase().startsWith(base),
+    );
+    if (!voice) {return {ok: false, reason: 'no_voice'};}
+    if (current !== voice.language) {
+      await Tts.setDefaultLanguage(voice.language);
+      current = voice.language;
+    }
+    Tts.setDefaultRate(Platform.OS === 'ios' ? 0.45 : 0.9);
+    Tts.stop();
+    if (text) {Tts.speak(String(text));}
+    return {ok: true, lang: voice.language};
+  } catch (e) {
+    log.warn('tts speakIn', e);
+    return {ok: false, reason: 'no_voice'};
+  }
 };
 
 export const stopSpeaking = () => {

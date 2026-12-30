@@ -28,4 +28,5 @@ export const CATEGORY_TINT = {
   directions: {tint: '#E3EFF1', ink: '#1B6B7B'},
   greetings: {tint: '#FDF0D9', ink: '#7A5200'},
   help: {tint: '#FCEBEC', ink: '#8E1C22'},
+  translate: {tint: '#FDF0D9', ink: '#7A5200'},
 };

@@ -16,15 +16,19 @@ const dayKey = d => `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
 
 /** One saved card as list text: {line, detail}. */
 export const describeEntry = entry => {
+  if (entry.kind === 'text') {
+    return entry.line ? {cat: 'translate', line: entry.line, detail: entry.detail || ''} : null;
+  }
   const phrase = phraseById(entry.phraseId);
   if (!phrase) {return null;}
   const v = entry.values || {};
   const r = renderPhrase(phrase, entry.dialect, v);
-  if (entry.kind !== 'answer') {return {phrase, line: r.line, detail: r.en};}
+  if (entry.kind !== 'answer') {return {phrase, cat: phrase.cat, line: r.line, detail: r.en};}
   const place = v.place ? (typeof v.place === 'string' ? v.place : v.place.mr || v.place.en) : '';
   const time = v.time ? new Date(v.time) : null;
   return {
     phrase,
+    cat: phrase.cat,
     line: [place, v.amount, time && formatTimeMr(time)].filter(Boolean).join(' · ') || r.line,
     detail: r.en,
   };
@@ -56,7 +60,10 @@ const PhraseHistoryScreen = ({navigation}) => {
     {key: 'earlier', title: t('PHRASE_HISTORY.EARLIER'), data: groups.earlier},
   ].filter(x => x.data.length);
 
-  const icons = Object.fromEntries(categories().map(c => [c.code, c.icon]));
+  const icons = {
+    ...Object.fromEntries(categories().map(c => [c.code, c.icon])),
+    translate: 'language-outline',
+  };
 
   const confirmClear = () =>
     Alert.alert(t('PHRASE_HISTORY.CLEAR_TITLE'), t('PHRASE_HISTORY.CLEAR_BODY'), [
@@ -71,7 +78,7 @@ const PhraseHistoryScreen = ({navigation}) => {
   const renderItem = ({item}) => {
     const d = describeEntry(item);
     if (!d) {return null;}
-    const tone = CATEGORY_TINT[d.phrase.cat] || CATEGORY_TINT.directions;
+    const tone = CATEGORY_TINT[d.cat] || CATEGORY_TINT.directions;
     return (
       <TouchableOpacity
         style={s.row}
@@ -81,12 +88,15 @@ const PhraseHistoryScreen = ({navigation}) => {
             phraseId: item.phraseId,
             dialect: item.dialect,
             values: item.values,
+            line: item.line,
+            detail: item.detail,
+            lang: item.lang,
             historyId: item.id,
           })
         }
         accessibilityRole="button">
         <View style={[s.tile, {backgroundColor: tone.tint}]}>
-          <Ionicons name={icons[d.phrase.cat] || 'chatbubble-outline'} size={22} color={tone.ink} />
+          <Ionicons name={icons[d.cat] || 'chatbubble-outline'} size={22} color={tone.ink} />
         </View>
         <View style={s.rowText}>
           <Text style={s.line} numberOfLines={1}>{d.line}</Text>

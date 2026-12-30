@@ -123,6 +123,19 @@ const PhrasebookScreen = ({navigation, route}) => {
           )}
         </View>
       )}
+      <TouchableOpacity
+        style={s.translateBar}
+        onPress={() => navigation.navigate(STRING.SCREEN.TRANSLATE)}
+        accessibilityRole="button">
+        <View style={s.translateIcon}>
+          <Ionicons name="mic" size={20} color={C.ink} />
+        </View>
+        <View style={s.translateText}>
+          <Text style={s.translateTitle}>{t('PHRASEBOOK.TRANSLATE_BAR')}</Text>
+          <Text style={s.translateSub} numberOfLines={1}>{t('PHRASEBOOK.TRANSLATE_BAR_SUB')}</Text>
+        </View>
+        <Ionicons name="chevron-forward" size={20} color={C.white} />
+      </TouchableOpacity>
       <View style={s.search}>
         <Ionicons name="search-outline" size={20} color={C.oceanMid} />
         <TextInput
@@ -246,6 +259,17 @@ const s = StyleSheet.create(scaleFontSizes({
   voiceText: {flex: 1, minWidth: 180, fontSize: 13, color: C.noInk, lineHeight: 18},
   voiceBtn: {backgroundColor: C.noInk, borderRadius: 8, paddingHorizontal: 12, minHeight: 36, justifyContent: 'center'},
   voiceBtnText: {color: C.white, fontWeight: '700', fontSize: 13},
+  translateBar: {
+    flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 60,
+    backgroundColor: C.oceanMid, borderRadius: 14, paddingHorizontal: 14, paddingVertical: 10,
+  },
+  translateIcon: {
+    width: 38, height: 38, borderRadius: 19, backgroundColor: C.gold,
+    alignItems: 'center', justifyContent: 'center',
+  },
+  translateText: {flex: 1},
+  translateTitle: {fontSize: 15, fontWeight: '700', color: C.white},
+  translateSub: {fontSize: 12, color: C.headerSub, marginTop: 2},
   search: {
     flexDirection: 'row', alignItems: 'center', gap: 10, height: 48,
     backgroundColor: C.white, borderWidth: 1, borderColor: '#D9E3E5', borderRadius: 14, paddingHorizontal: 14,

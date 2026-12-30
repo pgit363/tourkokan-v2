@@ -14,7 +14,8 @@ import {C} from './theme';
 
 /**
  * Full-screen card to show the other person. The screen stays on.
- * Params: kind ('phrase' | 'answer'), phraseId, dialect,
+ * Params: kind ('phrase' | 'answer' | 'text'), phraseId, dialect,
+ *         line + detail (kind 'text': a translated line and what was said),
  *         values {place, amount, time (ISO)}, historyId (reopened from Recent).
  */
 const PhraseCardScreen = ({navigation, route}) => {
@@ -28,25 +29,25 @@ const PhraseCardScreen = ({navigation, route}) => {
   const dialect = p.dialect === 'mal' ? 'mal' : 'mr';
   const values = p.values || {};
   const isAnswer = p.kind === 'answer';
+  const isText = p.kind === 'text' && !!p.line;
   const words = cardText(dialect);
   const r = phrase ? renderPhrase(phrase, dialect, values) : null;
   const time = values.time ? new Date(values.time) : null;
   const place = values.place
     ? typeof values.place === 'string' ? values.place : values.place.mr || values.place.en
     : '';
-  const asksYesNo = isAnswer || !!phrase?.ask;
+  const asksYesNo = isAnswer || !!phrase?.ask || (isText && /[?？]\s*$/.test(p.line));
 
   const [answer, setAnswer] = useState(null); // true | false | null
   const historyId = useRef(p.historyId || null);
 
   useEffect(() => {
-    if (!phrase || p.historyId) {return;}
-    addToHistory({
-      kind: isAnswer ? 'answer' : 'phrase',
-      phraseId: phrase.id,
-      dialect,
-      values,
-    }).then(id => {
+    if ((!phrase && !isText) || p.historyId) {return;}
+    addToHistory(
+      isText
+        ? {kind: 'text', line: p.line, detail: p.detail || '', lang: p.lang}
+        : {kind: isAnswer ? 'answer' : 'phrase', phraseId: phrase.id, dialect, values},
+    ).then(id => {
       historyId.current = id;
     });
     return stopSpeaking;
@@ -54,7 +55,9 @@ const PhraseCardScreen = ({navigation, route}) => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const spoken = isAnswer
+  const spoken = isText
+    ? p.line
+    : isAnswer
     ? [place, values.amount && `${values.amount.replace(/[₹,]/g, '')} ${words.rupees}`, time && formatTimeMr(time), words.isRight]
         .filter(Boolean)
         .join(', ')
@@ -65,7 +68,7 @@ const PhraseCardScreen = ({navigation, route}) => {
     if (historyId.current) {setConfirmed(historyId.current, yes);}
   };
 
-  if (!phrase) {
+  if (!phrase && !isText) {
     return (
       <View style={[s.root, {paddingTop: insets.top + 40}]}>
         <Text style={s.en}>{t('PHRASEBOOK.NO_RESULTS')}</Text>
@@ -96,7 +99,13 @@ const PhraseCardScreen = ({navigation, route}) => {
 
       <ScrollView contentContainerStyle={s.middle}>
         <Text style={s.read}>{words.pleaseRead} · {t('PHRASE_CARD.FOR_THEM')}</Text>
-        {isAnswer ? (
+        {isText ? (
+          <>
+            <Text style={s.phrase}>{p.line}</Text>
+            <View style={s.rule} />
+            {!!p.detail && <Text style={s.en}>{p.detail}</Text>}
+          </>
+        ) : isAnswer ? (
           <>
             {!!place && <Text style={s.place}>{place}</Text>}
             {!!values.amount && (
