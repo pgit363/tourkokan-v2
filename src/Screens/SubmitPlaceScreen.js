@@ -144,8 +144,10 @@ const SubmitPlaceScreen = ({navigation, route}) => {
   const [changingTown, setChangingTown] = useState(false);
 
   useEffect(() => {
-    comnPost('v2/listcategories', {per_page: 100, include_empty: 1})
-      .then(res => setCategories(res?.data?.data?.data || []))
+    // Only what a business may be registered under (the server checks the same list),
+    // not every category: no villages, bus stops or hospitals.
+    comnPost('v2/businessCategories', {})
+      .then(res => setCategories(res?.data?.data || []))
       .catch(() => {});
     comnPost('v2/towns', {})
       .then(res => setTowns(res?.data?.data || []))

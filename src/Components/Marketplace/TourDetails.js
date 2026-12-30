@@ -15,7 +15,7 @@ import {View, Text, StyleSheet} from 'react-native';
 import Ionicons from 'react-native-vector-icons/Ionicons';
 import {useTranslation} from 'react-i18next';
 import {SectionHead, Block, BlockText, BookingBox, FactsGrid} from '../Detail/DetailKit';
-import {asLines} from './SchemaField';
+import {asLines, optionLabel} from './SchemaField';
 import {tint} from '../../Services/categoryTheme';
 import {C} from './theme';
 
@@ -64,6 +64,9 @@ const TourDetails = ({m, theme, product, schema = {}, attrs = {}, part = 'all'})
   const lang = i18n.language;
   const label = key =>
     (lang === 'mr' && schema[key]?.mr_label) || schema[key]?.label || key.replace(/_/g, ' ');
+  // a choice ("Saturday", "Transport") in the reader's language
+  const choice = (key, value) => optionLabel(schema[key], value, lang);
+  const choices = key => [].concat(attrs[key] || []).map(v => choice(key, v)).join(', ');
 
   // ── the key facts, in the booking box ────────────────────────────────────────
   const facts = [];
@@ -83,10 +86,10 @@ const TourDetails = ({m, theme, product, schema = {}, attrs = {}, part = 'all'})
     });
   }
   if (!isEmpty(attrs.departs)) {
-    facts.push({k: t('MARKETPLACE.TOUR_DEPARTS'), v: [].concat(attrs.departs).join(', ')});
+    facts.push({k: t('MARKETPLACE.TOUR_DEPARTS'), v: choices('departs')});
   }
   if (!isEmpty(attrs.difficulty)) {
-    facts.push({k: t('MARKETPLACE.TOUR_DIFFICULTY'), v: String(attrs.difficulty)});
+    facts.push({k: t('MARKETPLACE.TOUR_DIFFICULTY'), v: choice('difficulty', attrs.difficulty)});
   }
 
   const from = shortDate(product?.available_from, lang);
@@ -113,10 +116,10 @@ const TourDetails = ({m, theme, product, schema = {}, attrs = {}, part = 'all'})
     .map(k => ({
       k: label(k),
       v: Array.isArray(attrs[k])
-        ? attrs[k].join(', ')
+        ? choices(k)
         : typeof attrs[k] === 'boolean'
         ? t(attrs[k] ? 'MARKETPLACE.YES' : 'MARKETPLACE.NO')
-        : String(attrs[k]),
+        : choice(k, attrs[k]),
     }));
 
   const showFacts = part !== 'body';
@@ -182,7 +185,7 @@ const TourDetails = ({m, theme, product, schema = {}, attrs = {}, part = 'all'})
               <View style={s.chips}>
                 {includes.map(x => (
                   <View key={x} style={[s.chip, {borderColor: tint(theme.accent, 0.35), backgroundColor: tint(theme.accent, 0.06)}]}>
-                    <Text style={[s.chipTxt, {color: theme.accent}]}>✓ {x}</Text>
+                    <Text style={[s.chipTxt, {color: theme.accent}]}>✓ {choice('includes', x)}</Text>
                   </View>
                 ))}
               </View>
@@ -219,7 +222,7 @@ const TourDetails = ({m, theme, product, schema = {}, attrs = {}, part = 'all'})
           <View style={[s.chips, {marginHorizontal: m.gutter}]}>
             {languages.map(x => (
               <View key={x} style={[s.chip, {borderColor: C.line, backgroundColor: '#fff'}]}>
-                <Text style={[s.chipTxt, {color: C.textMid}]}>{x}</Text>
+                <Text style={[s.chipTxt, {color: C.textMid}]}>{choice('languages', x)}</Text>
               </View>
             ))}
           </View>

@@ -27,6 +27,7 @@ import ReviewsSection from '../../Components/Marketplace/ReviewsSection';
 import {C} from '../../Components/Marketplace/theme';
 import {productTheme, tint, bookingMeta, isTourCategory} from '../../Services/categoryTheme';
 import TourDetails from '../../Components/Marketplace/TourDetails';
+import {optionLabel} from '../../Components/Marketplace/SchemaField';
 import {useFavourite, FAV} from '../../Services/favourites';
 import {useDetailMetrics} from '../../Components/Detail/useDetailMetrics';
 import {
@@ -70,7 +71,9 @@ const fmtAttr = (schema, key, value, t, lang) => {
     const on = value === true || String(value).toLowerCase() === 'true';
     val = on ? t('MARKETPLACE.YES') : t('MARKETPLACE.NO');
   } else if (Array.isArray(value)) {
-    val = value.join(', ');
+    val = value.map(v => optionLabel(def, v, lang)).join(', ');
+  } else if (def.options) {
+    val = optionLabel(def, value, lang);
   }
   return {label, value: String(val)};
 };
