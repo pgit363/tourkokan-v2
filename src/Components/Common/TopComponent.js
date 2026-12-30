@@ -14,6 +14,8 @@ import {useTranslation} from 'react-i18next';
 import {connect} from 'react-redux';
 import STRING from '../../Services/Constants/STRINGS';
 import {useConnectivityGate} from './useConnectivityGate';
+import {API_PATH} from '@env';
+import {apiEnvironment} from '../../Services/apiEnvironment';
 
 const {width: SW} = Dimensions.get('window');
 
@@ -26,6 +28,10 @@ const C = {
 };
 
 const BTN = 44;
+
+// The backend this build talks to; null on production, which shows no tag.
+const ENV = apiEnvironment(API_PATH);
+const ENV_COLOR = {test: '#F59E0B', local: '#8B5CF6', dev: '#EF4444'};
 
 const TopComponent = ({
   navigation,
@@ -68,6 +74,16 @@ const TopComponent = ({
               color={C.whiteDim}
             />
           </TouchableOpacity>
+
+          {ENV && (
+            <View
+              style={[s.envTag, {backgroundColor: ENV_COLOR[ENV]}]}
+              accessibilityLabel={`${t(`ENV_TAG.${ENV.toUpperCase()}`)} ${API_PATH || ''}`}>
+              <Text style={s.envTagText}>
+                {t(`ENV_TAG.${ENV.toUpperCase()}`)}
+              </Text>
+            </View>
+          )}
         </View>
 
         {/* Right: bell + profile */}
@@ -179,6 +195,17 @@ const s = StyleSheet.create({
     paddingVertical: 9,
     maxWidth: SW * 0.45,
     minWidth: 80,
+  },
+  envTag: {
+    borderRadius: 6,
+    paddingHorizontal: 7,
+    paddingVertical: 3,
+  },
+  envTagText: {
+    fontSize: 10,
+    fontWeight: '800',
+    letterSpacing: 0.8,
+    color: C.white,
   },
   locationText: {
     fontSize: 13,

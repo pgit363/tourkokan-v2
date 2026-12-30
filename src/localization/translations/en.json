@@ -2056,5 +2056,10 @@
     "LIVE_WAITING": "Finding you on the route…",
     "LIVE_OTHER": "A stop alert is on for {{stop}} on another bus.",
     "BATTERY_HINT": "If the alert stops on its own, allow Tourkokan to run in the background in your phone's battery settings."
+  },
+  "ENV_TAG": {
+    "TEST": "TEST",
+    "LOCAL": "LOCAL",
+    "DEV": "DEV"
   }
 }
