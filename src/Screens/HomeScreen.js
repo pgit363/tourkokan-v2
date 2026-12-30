@@ -816,12 +816,18 @@ const HomeScreen = ({navigation, route, ...props}) => {
   const getSiteDetails = site => navigateTo(navigation, t('SCREEN.SITE_DETAIL'), {city: site});
 
   // A shared link to a place opens its page from here: Home is the first
-  // screen that exists once the traveller is signed in (deepLinks.js). The
-  // page loads the place by its id.
+  // screen that exists once the traveller is past the intro and signed in
+  // (deepLinks.js). The page loads the place by its id. A bus route from the
+  // website opens the buses between its two towns, as a search would.
   useEffect(
     () =>
-      homeIsUp(id =>
-        navigateTo(navigation, t('SCREEN.SITE_DETAIL'), {city: {id}}),
+      homeIsUp(
+        id => navigateTo(navigation, t('SCREEN.SITE_DETAIL'), {city: {id}}),
+        ({source, destination}) =>
+          navigateTo(navigation, t('SCREEN.ALL_ROUTES_SEARCH'), {
+            source,
+            destination,
+          }),
       ),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [],
