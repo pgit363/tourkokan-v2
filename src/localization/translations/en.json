@@ -512,7 +512,7 @@
     "MY_TRIP": "My trip",
     "MY_TRIPS": "My Trips",
     "SHARE_PLACE": "Share a place",
-    "PHRASEBOOK": "Phrasebook"
+    "PHRASEBOOK": "Kokan Budy"
   },
   "HELP_CENTER": {
     "TITLE": "Help Center",
@@ -2069,8 +2069,8 @@
     "DEV": "DEV"
   },
   "PHRASEBOOK": {
-    "TITLE": "Phrasebook",
-    "SUBTITLE": "Works offline · {{count}} phrases",
+    "TITLE": "Kokan Budy",
+    "SUBTITLE": "Phrasebook · works offline · {{count}} phrases",
     "BACK": "Back",
     "RECENT": "Recent cards",
     "DIALECT_MR": "Marathi · मराठी",
@@ -2095,8 +2095,8 @@
     "VOICE_MISSING": "This phone has no Marathi voice yet. Install one to hear phrases aloud.",
     "VOICE_MISSING_SETTINGS": "This phone can't read Marathi aloud. Add a Marathi or Hindi voice in your phone's speech settings.",
     "VOICE_INSTALL": "Install voice",
-    "ASK_IN_MARATHI": "Ask in Marathi",
-    "ASK_IN_MARATHI_MR": "मराठीत विचारा",
+    "ASK_IN_MARATHI": "Ask Kokan Budy",
+    "ASK_IN_MARATHI_MR": "कोकण बडीला विचारा",
     "TRANSLATE_BAR": "Speak or type in your language",
     "TRANSLATE_BAR_SUB": "Russian, German, Hindi and more, into Marathi"
   },
@@ -2136,7 +2136,7 @@
     "YESTERDAY": "Yesterday",
     "EARLIER": "Earlier",
     "CONFIRMED": "Confirmed",
-    "EMPTY": "Cards you show from the phrasebook appear here.",
+    "EMPTY": "Cards you show from Kokan Budy appear here.",
     "CLEAR": "Clear history",
     "CLEAR_TITLE": "Clear recent cards?",
     "CLEAR_BODY": "This removes all saved cards from this phone.",
@@ -2173,7 +2173,7 @@
     "MIC_MESSAGE": "Tourkokan listens only while the mic is on, to turn what you say into text on this phone.",
     "OK": "OK",
     "VOICE_MISSING": "This phone has no {{lang}} voice to read it aloud. Show the screen instead.",
-    "WARN": "Machine translation suits short, simple sentences. For fares and times, use a card from the phrasebook.",
-    "MALVANI_NOTE": "Malvani isn't available here: no translator knows it. Use the phrasebook for Malvani."
+    "WARN": "Machine translation suits short, simple sentences. For fares and times, use a card from Kokan Budy's phrasebook.",
+    "MALVANI_NOTE": "Malvani isn't available here: no translator knows it. Use Kokan Budy's phrasebook for Malvani."
   }
 }

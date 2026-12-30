@@ -8,7 +8,7 @@ import STRING from '../../Services/Constants/STRINGS';
 import {scaleFontSizes} from '../../Services/responsive';
 
 /**
- * Floating "Ask in Marathi" button that opens the phrasebook.
+ * Floating "Ask Kokan Budy" button that opens Kokan Budy (the phrasebook).
  * cat: category to open on; place: {en, mr} filled into phrase blanks.
  * bottom: extra space above the screen's bottom edge (e.g. a banner).
  */
