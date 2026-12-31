@@ -1,31 +1,22 @@
-// Reads phrases aloud with the phone's own voice (no network, no cost).
-// Malvani is read with the Marathi voice: no phone ships a Malvani voice.
+// Reads Kokan Budy's Marathi aloud with the phone's own voice (no network, no
+// cost). The voice is fixed, not a setting: Google's male Hindi voice, which
+// reads Devanagari Marathi clearly, at a medium pace. Phones ship only a
+// female Marathi voice. Malvani is read the same way: no phone has Malvani.
 import {Platform} from 'react-native';
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import Tts from 'react-native-tts';
 import {createLogger} from '../Logger';
 
 const log = createLogger('Speech');
 
-let ready = null; // Promise<{ok, lang, voice, speed, pitch}>
+let ready = null; // Promise<{ok, lang, voice, pitch}>
 let current = null; // "language|voice" the engine is set to now
 
-export const VOICE_KEY = 'phrasebook.voice';
-export const SPEED_KEY = 'phrasebook.speed';
-export const PITCH_KEY = 'phrasebook.pitch';
-
-// Speed as a multiple of the voice's normal pace. Slow is the default: a
-// listener at a bus stand needs every word.
-export const SPEEDS = [
-  {key: 'slow', rate: 0.6},
-  {key: 'medium', rate: 0.8},
-  {key: 'normal', rate: 1.0},
-];
-// "Deeper" lowers the pitch: phones ship no male Marathi voice.
-export const PITCHES = [
-  {key: 'normal', pitch: 1.0},
-  {key: 'deep', pitch: 0.7},
-];
+// Google's Hindi male voices 1 and 2, on the phone first, then online.
+const MALE_VOICES = ['hi-in-x-hid-local', 'hi-in-x-hie-local', 'hi-in-x-hid-network', 'hi-in-x-hie-network'];
+// Medium pace: 0.8 of the voice's normal speed.
+const SPEED = 0.8;
+// With no male voice on the phone, the female voice is read a little deeper.
+const FALLBACK_PITCH = 0.8;
 // The visitor's own language, read back to them.
 const OTHER_RATE = 0.9;
 
@@ -37,57 +28,22 @@ const setRate = multiple =>
     ? Tts.setDefaultRate(0.5 * multiple)
     : Tts.setDefaultRate(multiple, true);
 
-const isReader = v => !v.notInstalled && /^(mr|hi)/i.test(String(v.language || ''));
-
-/** Marathi voices first, then Hindi (same script); on-phone before online. */
-export const readerVoices = async () => {
-  try {
-    await Tts.getInitStatus();
-    const list = (await Tts.voices()).filter(isReader).map(v => ({
-      id: v.id,
-      language: v.language,
-      marathi: /^mr/i.test(v.language),
-      network: !!v.networkConnectionRequired,
-    }));
-    return list.sort(
-      (a, b) => b.marathi - a.marathi || a.network - b.network || a.id.localeCompare(b.id),
-    );
-  } catch (e) {
-    return [];
+/** The voice Kokan Budy reads with on this phone, or null if it has none. */
+export const pickVoice = voices => {
+  const installed = (voices || []).filter(v => !v.notInstalled);
+  for (const id of MALE_VOICES) {
+    const v = installed.find(x => String(x.id || '').toLowerCase() === id);
+    if (v) {return {lang: v.language, voice: v.id, pitch: 1.0};}
   }
-};
-
-export const getVoiceSettings = async () => {
-  const [[, voice], [, speed], [, pitch]] = await AsyncStorage.multiGet([VOICE_KEY, SPEED_KEY, PITCH_KEY]);
-  return {
-    voice: voice || null,
-    speed: SPEEDS.some(x => x.key === speed) ? speed : 'slow',
-    pitch: PITCHES.some(x => x.key === pitch) ? pitch : 'normal',
-  };
-};
-
-/** Save any of {voice, speed, pitch}; the next line read uses them. */
-export const saveVoiceSettings = async patch => {
-  const pairs = [];
-  if ('voice' in patch) {
-    if (patch.voice) {pairs.push([VOICE_KEY, patch.voice]);} else {await AsyncStorage.removeItem(VOICE_KEY);}
-  }
-  if (patch.speed) {pairs.push([SPEED_KEY, patch.speed]);}
-  if (patch.pitch) {pairs.push([PITCH_KEY, patch.pitch]);}
-  if (pairs.length) {await AsyncStorage.multiSet(pairs);}
-  ready = null;
-  current = null;
-};
-
-const pickLanguage = voices => {
-  if (voices.some(v => v.marathi)) {return 'mr-IN';}
+  const lang = l => installed.some(v => String(v.language || '').toLowerCase().startsWith(l));
+  if (lang('mr')) {return {lang: 'mr-IN', voice: null, pitch: FALLBACK_PITCH};}
   // Hindi uses the same script and reads Marathi understandably.
-  if (voices.length) {return 'hi-IN';}
+  if (lang('hi')) {return {lang: 'hi-IN', voice: null, pitch: FALLBACK_PITCH};}
   return null;
 };
 
 /**
- * Resolves {ok: true, lang, voice, speed, pitch} or
+ * Resolves {ok: true, lang, voice, pitch} or
  * {ok: false, reason: 'no_engine' | 'no_voice'}.
  */
 export const initSpeech = () => {
@@ -101,12 +57,9 @@ export const initSpeech = () => {
       return {ok: false, reason: 'no_engine'};
     }
     try {
-      const voices = await readerVoices();
-      const settings = await getVoiceSettings();
-      const chosen = settings.voice && voices.find(v => v.id === settings.voice);
-      const lang = chosen ? chosen.language : pickLanguage(voices);
-      if (!lang) {return {ok: false, reason: 'no_voice'};}
-      return {ok: true, lang, voice: chosen ? chosen.id : null, speed: settings.speed, pitch: settings.pitch};
+      const chosen = pickVoice(await Tts.voices());
+      if (!chosen) {return {ok: false, reason: 'no_voice'};}
+      return {ok: true, ...chosen};
     } catch (e) {
       log.warn('tts voice', e);
       return {ok: false, reason: 'no_voice'};
@@ -115,47 +68,25 @@ export const initSpeech = () => {
   return ready;
 };
 
-const apply = async ({lang, voice, speed, pitch}) => {
-  const key = `${lang}|${voice || ''}`;
-  if (current !== key) {
-    await Tts.setDefaultLanguage(lang);
-    if (voice) {await Tts.setDefaultVoice(voice);}
-    current = key;
-  }
-  setRate((SPEEDS.find(x => x.key === speed) || SPEEDS[0]).rate);
-  Tts.setDefaultPitch((PITCHES.find(x => x.key === pitch) || PITCHES[0]).pitch);
-};
-
 /** Speak one line; returns the init result so callers can explain a failure. */
 export const speak = async text => {
   const status = await initSpeech();
   if (!status.ok || !text) {return status;}
   try {
-    await apply(status);
+    const key = `${status.lang}|${status.voice || ''}`;
+    if (current !== key) {
+      await Tts.setDefaultLanguage(status.lang);
+      if (status.voice) {await Tts.setDefaultVoice(status.voice);}
+      current = key;
+    }
+    setRate(SPEED);
+    Tts.setDefaultPitch(status.pitch);
     Tts.stop();
     Tts.speak(String(text).replace(/_{2,}/g, ' '));
   } catch (e) {
     log.warn('tts speak', e);
   }
   return status;
-};
-
-/** Try a voice, speed and tone before saving them. */
-export const previewVoice = async ({voice, speed, pitch}, text) => {
-  try {
-    await Tts.getInitStatus();
-    const voices = await readerVoices();
-    const v = voice && voices.find(x => x.id === voice);
-    const lang = v ? v.language : pickLanguage(voices);
-    if (!lang) {return false;}
-    await apply({lang, voice: v ? v.id : null, speed, pitch});
-    Tts.stop();
-    Tts.speak(text);
-    return true;
-  } catch (e) {
-    log.warn('tts preview', e);
-    return false;
-  }
 };
 
 /**

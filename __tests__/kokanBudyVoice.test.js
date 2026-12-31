@@ -1,15 +1,6 @@
 import {Platform} from 'react-native';
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import Tts from 'react-native-tts';
 import {isYesNoQuestion} from '../src/Screens/Phrasebook/PhraseCardScreen';
-import {
-  getVoiceSettings,
-  previewVoice,
-  readerVoices,
-  saveVoiceSettings,
-  speak,
-  speakIn,
-} from '../src/Services/phrasebook/speech';
 
 jest.mock('@react-native-async-storage/async-storage', () =>
   require('@react-native-async-storage/async-storage/jest/async-storage-mock'),
@@ -31,22 +22,31 @@ jest.mock('react-native-vector-icons/Ionicons', () => 'Ionicons');
 jest.mock('react-i18next', () => ({useTranslation: () => ({t: k => k})}));
 jest.mock('../src/Services/CommonMethods', () => ({backPage: jest.fn(), useGoBackHandler: jest.fn()}));
 
-const VOICES = [
+// What Google's engine reports on the test tablet: Hindi voices only.
+const TABLET = [
+  {id: 'hi-IN-language', language: 'hi-IN'},
+  {id: 'hi-in-x-hia-local', language: 'hi-IN'},
   {id: 'hi-in-x-hic-local', language: 'hi-IN'},
-  {id: 'mr-in-x-mrf-network', language: 'mr-IN', networkConnectionRequired: true},
-  {id: 'mr-in-x-mrf-local', language: 'mr-IN'},
+  {id: 'hi-in-x-hid-local', language: 'hi-IN'},
+  {id: 'hi-in-x-hie-local', language: 'hi-IN'},
+  {id: 'hi-in-x-hid-network', language: 'hi-IN', networkConnectionRequired: true},
   {id: 'iw-il-x-heb-local', language: 'iw-IL'},
-  {id: 'mr-in-x-missing', language: 'mr-IN', notInstalled: true},
-  {id: 'en-us-x-sfg-local', language: 'en-US'},
 ];
 
+// speech.js remembers its voice for the app's life; load it fresh each time.
+const load = () => {
+  let mod;
+  jest.isolateModules(() => {
+    mod = require('../src/Services/phrasebook/speech');
+  });
+  return mod;
+};
+
 const realOS = Platform.OS;
-beforeEach(async () => {
+beforeEach(() => {
   Platform.OS = 'android';
-  await AsyncStorage.clear();
   jest.clearAllMocks();
-  Tts.voices.mockResolvedValue(VOICES);
-  await saveVoiceSettings({voice: null}); // resets the cached voice choice
+  Tts.voices.mockResolvedValue(TABLET);
 });
 afterAll(() => {
   Platform.OS = realOS;
@@ -66,52 +66,66 @@ describe('yes / no buttons on a translated card', () => {
   });
 });
 
-describe('voice choice', () => {
-  test('lists installed Marathi voices first, on-phone before online, then Hindi', async () => {
-    const list = await readerVoices();
-    expect(list.map(v => v.id)).toEqual(['mr-in-x-mrf-local', 'mr-in-x-mrf-network', 'hi-in-x-hic-local']);
-  });
-
-  test('slow is the default: 0.6× of normal, sent to Android as a plain multiple', async () => {
-    expect((await getVoiceSettings()).speed).toBe('slow');
-    await speak('नमस्कार');
-    expect(Tts.setDefaultRate).toHaveBeenLastCalledWith(0.6, true);
-    expect(Tts.setDefaultPitch).toHaveBeenLastCalledWith(1.0);
-    expect(Tts.setDefaultLanguage).toHaveBeenLastCalledWith('mr-IN');
-  });
-
-  test('iOS counts 0.5 as normal', async () => {
-    Platform.OS = 'ios';
-    await saveVoiceSettings({speed: 'normal'});
-    await speak('नमस्कार');
-    expect(Tts.setDefaultRate).toHaveBeenLastCalledWith(0.5);
-  });
-
-  test('a chosen voice, speed and deeper tone are remembered and used', async () => {
-    await saveVoiceSettings({voice: 'hi-in-x-hic-local', speed: 'medium', pitch: 'deep'});
-    await speak('नमस्कार');
+describe('the fixed voice', () => {
+  test('is Google male voice 1, at a medium pace (0.8x, sent to Android as is), normal pitch', async () => {
+    const {speak} = load();
+    const status = await speak('नमस्कार');
+    expect(status).toEqual({ok: true, lang: 'hi-IN', voice: 'hi-in-x-hid-local', pitch: 1.0});
     expect(Tts.setDefaultLanguage).toHaveBeenLastCalledWith('hi-IN');
-    expect(Tts.setDefaultVoice).toHaveBeenLastCalledWith('hi-in-x-hic-local');
+    expect(Tts.setDefaultVoice).toHaveBeenLastCalledWith('hi-in-x-hid-local');
     expect(Tts.setDefaultRate).toHaveBeenLastCalledWith(0.8, true);
-    expect(Tts.setDefaultPitch).toHaveBeenLastCalledWith(0.7);
-  });
-
-  test('a saved voice that is no longer on the phone falls back to Marathi', async () => {
-    await saveVoiceSettings({voice: 'mr-in-x-gone'});
-    await speak('नमस्कार');
-    expect(Tts.setDefaultLanguage).toHaveBeenLastCalledWith('mr-IN');
-    expect(Tts.setDefaultVoice).not.toHaveBeenCalled();
-  });
-
-  test('preview plays without saving', async () => {
-    await previewVoice({voice: 'hi-in-x-hic-local', speed: 'normal', pitch: 'deep'}, 'नमस्कार');
+    expect(Tts.setDefaultPitch).toHaveBeenLastCalledWith(1.0);
     expect(Tts.speak).toHaveBeenLastCalledWith('नमस्कार');
-    expect((await getVoiceSettings()).voice).toBeNull();
   });
 
-  test('a reply in Hebrew finds the voice Android names "iw"', async () => {
-    const res = await speakIn('שלום', 'he-IL');
-    expect(res).toEqual({ok: true, lang: 'iw-IL'});
+  test('male voice 2 when voice 1 is missing, and the on-phone copy before the online one', () => {
+    const {pickVoice} = load();
+    const without1 = TABLET.filter(v => v.id !== 'hi-in-x-hid-local');
+    expect(pickVoice(without1).voice).toBe('hi-in-x-hie-local');
+    const onlyOnline = TABLET.filter(v => !/hid-local|hie-local/.test(v.id));
+    expect(pickVoice(onlyOnline).voice).toBe('hi-in-x-hid-network');
+  });
+
+  test('skips a voice whose data is not downloaded', () => {
+    const {pickVoice} = load();
+    const voices = [
+      {id: 'hi-in-x-hid-local', language: 'hi-IN', notInstalled: true},
+      {id: 'hi-in-x-hie-local', language: 'hi-IN'},
+    ];
+    expect(pickVoice(voices).voice).toBe('hi-in-x-hie-local');
+  });
+
+  test('with no male voice, the Marathi voice is read a little deeper', () => {
+    const {pickVoice} = load();
+    expect(pickVoice([{id: 'mr-in-x-mrf-local', language: 'mr-IN'}])).toEqual({
+      lang: 'mr-IN',
+      voice: null,
+      pitch: 0.8,
+    });
+    expect(pickVoice([{id: 'en-us-x-sfg-local', language: 'en-US'}])).toBeNull();
+  });
+
+  test('iOS counts 0.5 as normal, so medium is 0.4', async () => {
+    Platform.OS = 'ios';
+    const {speak} = load();
+    await speak('नमस्कार');
+    expect(Tts.setDefaultRate).toHaveBeenLastCalledWith(0.4);
+  });
+
+  test('a phone with no Marathi or Hindi voice says so', async () => {
+    Tts.voices.mockResolvedValue([{id: 'en-us-x-sfg-local', language: 'en-US'}]);
+    const {speak} = load();
+    expect(await speak('नमस्कार')).toEqual({ok: false, reason: 'no_voice'});
+    expect(Tts.speak).not.toHaveBeenCalled();
+  });
+
+  test('a reply in Hebrew finds the voice Android names "iw", at 0.9x and normal pitch', async () => {
+    const {speakIn, speak} = load();
+    expect(await speakIn('שלום', 'he-IL')).toEqual({ok: true, lang: 'iw-IL'});
     expect(Tts.setDefaultRate).toHaveBeenLastCalledWith(0.9, true);
+    // Back to Marathi: the male voice is set again.
+    await speak('नमस्कार');
+    expect(Tts.setDefaultVoice).toHaveBeenLastCalledWith('hi-in-x-hid-local');
+    expect(Tts.setDefaultRate).toHaveBeenLastCalledWith(0.8, true);
   });
 });

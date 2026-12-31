@@ -40,7 +40,6 @@ import {
 import {transliterate} from '../../Services/translator/transliterate';
 import {speak, speakIn, stopSpeaking} from '../../Services/phrasebook/speech';
 import {C} from './theme';
-import VoiceSettings from './VoiceSettings';
 
 export const LANG_KEY = 'translator.language';
 
@@ -66,7 +65,6 @@ const TranslateScreen = ({navigation}) => {
   const [listening, setListening] = useState(false);
   const [picker, setPicker] = useState(false);
   const [keyboard, setKeyboard] = useState(false);
-  const [voiceOpen, setVoiceOpen] = useState(false);
   const [retry, setRetry] = useState(0); // bumped to translate the same text again
   const inputRef = useRef(null);
   const seq = useRef(0);
@@ -301,13 +299,6 @@ const TranslateScreen = ({navigation}) => {
           </View>
           <TouchableOpacity
             style={s.iconBtn}
-            onPress={() => setVoiceOpen(true)}
-            accessibilityRole="button"
-            accessibilityLabel={t('VOICE.TITLE')}>
-            <Ionicons name="options-outline" size={20} color={C.white} />
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={s.iconBtn}
             onPress={() => navigation.navigate(STRING.SCREEN.PHRASE_HISTORY)}
             accessibilityRole="button"
             accessibilityLabel={t('PHRASEBOOK.RECENT')}>
@@ -463,8 +454,6 @@ const TranslateScreen = ({navigation}) => {
           )}
         </View>
       )}
-
-      <VoiceSettings visible={voiceOpen} onClose={() => setVoiceOpen(false)} />
 
       <Modal visible={picker} transparent animationType="slide" onRequestClose={() => setPicker(false)}>
         <TouchableOpacity style={s.scrim} activeOpacity={1} onPress={() => setPicker(false)} />
