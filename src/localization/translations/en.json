@@ -2178,5 +2178,24 @@
     "VOICE_MISSING": "This phone has no {{lang}} voice to read it aloud. Show the screen instead.",
     "WARN": "Machine translation suits short, simple sentences. For fares and times, use a card from Kokan Budy's phrasebook.",
     "MALVANI_NOTE": "Malvani isn't available here: no translator knows it. Use Kokan Budy's phrasebook for Malvani."
+  },
+  "VOICE": {
+    "TITLE": "Voice",
+    "DONE": "Done",
+    "SPEED": "Speed",
+    "SPEED_SLOW": "Slow",
+    "SPEED_MEDIUM": "Medium",
+    "SPEED_NORMAL": "Normal",
+    "TONE": "Tone",
+    "TONE_NORMAL": "Normal",
+    "TONE_DEEP": "Deeper",
+    "VOICES": "Voices on this phone",
+    "AUTO": "Automatic",
+    "MARATHI_VOICE": "Marathi voice {{n}}",
+    "HINDI_VOICE": "Hindi voice {{n}}",
+    "HINDI_NOTE": "reads Marathi with a Hindi accent",
+    "NETWORK": "needs internet",
+    "NONE": "This phone has no Marathi or Hindi voice yet.",
+    "NOTE": "Tap a choice to hear it. Only voices already on this phone are listed; to add more, open your phone's Settings → Text-to-speech."
   }
 }
