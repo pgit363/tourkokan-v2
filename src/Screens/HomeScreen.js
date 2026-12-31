@@ -79,6 +79,7 @@ import {useResponsive} from '../Services/responsive';
 import {UpdateContext} from '../Context/UpdateContext';
 import SharePlaceCTA from '../Components/Sections/SharePlaceCTA';
 import GetAround from '../Components/Sections/GetAround';
+import KokanBudyCard from '../Components/Sections/KokanBudyCard';
 import StopAlertHomeCard from '../Components/StopAlert/StopAlertHomeCard';
 import NextBuses from '../Components/Sections/NextBuses';
 import ArrowScroller from '../Components/Common/ArrowScroller';
@@ -900,6 +901,9 @@ const HomeScreen = ({navigation, route, ...props}) => {
 
       {/* ── GET AROUND ── */}
       <GetAround navigation={navigation} ensureOnline={ensureOnline} />
+
+      {/* ── KOKAN BUDY ── for visitors who don't speak Marathi */}
+      <KokanBudyCard navigation={navigation} />
 
       {/* ── TALUKAS ── */}
       <View style={s.talukaSection}>
