@@ -1251,11 +1251,9 @@ const s = StyleSheet.create({
     backgroundColor: C.white,
     borderRadius: 18,
     paddingHorizontal: 16,
-    shadowColor: C.oceanDeep,
-    shadowOffset: {width: 0, height: 10},
-    shadowOpacity: 0.18,
-    shadowRadius: 13,
-    elevation: 6,
+    // No shadow: a thin edge keeps the white box clear of the cream page.
+    borderWidth: 1,
+    borderColor: '#E9E2D3',
   },
   sponsoredTag: {
     position: 'absolute',
