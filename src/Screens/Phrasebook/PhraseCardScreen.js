@@ -10,6 +10,7 @@ import {scaleFontSizes} from '../../Services/responsive';
 import {cardText, formatTimeMr, phraseById, renderPhrase} from '../../Services/phrasebook/phrases';
 import {addToHistory, setConfirmed} from '../../Services/phrasebook/history';
 import {speak, stopSpeaking} from '../../Services/phrasebook/speech';
+import {useTravellerLanguage, useTravellerLine} from '../../Services/translator/traveller';
 import {C} from './theme';
 
 /**
@@ -42,6 +43,9 @@ const PhraseCardScreen = ({navigation, route}) => {
   const place = values.place
     ? typeof values.place === 'string' ? values.place : values.place.mr || values.place.en
     : '';
+  const lang = useTravellerLanguage();
+  const meaning = useTravellerLine(lang, r?.en || '');
+  const isRight = useTravellerLine(lang, t('PHRASE_CARD.IS_RIGHT_EN'));
   const asksYesNo = isAnswer || !!phrase?.ask || (isText && isYesNoQuestion(p.line));
 
   const [answer, setAnswer] = useState(null); // true | false | null
@@ -120,13 +124,13 @@ const PhraseCardScreen = ({navigation, route}) => {
             {!!time && <Text style={s.time}>{formatTimeMr(time)}</Text>}
             <View style={s.rule} />
             <Text style={s.question}>{words.isRight}</Text>
-            <Text style={s.en}>{t('PHRASE_CARD.IS_RIGHT_EN')}</Text>
+            <Text style={s.en}>{isRight.text}</Text>
           </>
         ) : (
           <>
             <Text style={s.phrase}>{r.line}</Text>
             <View style={s.rule} />
-            <Text style={s.en}>{r.en}</Text>
+            <Text style={s.en}>{meaning.text}</Text>
           </>
         )}
       </ScrollView>

@@ -1,7 +1,6 @@
 import {Platform} from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import TranslateText from '@react-native-ml-kit/translate-text';
-import {transliterate} from '../src/Services/translator/transliterate';
 import {
   LANGUAGES,
   languageByCode,
@@ -37,54 +36,6 @@ afterAll(() => {
 beforeEach(async () => {
   await AsyncStorage.clear();
   TranslateText.translate.mockReset();
-});
-
-describe('transliterate', () => {
-  test.each([
-    ['बस स्टँड कुठे आहे?', 'Bas stand kuthe aahe?'],
-    ['मालवणची बस कुठे आहे?', 'Maalvanchi bas kuthe aahe?'],
-    ['पुढची बस किती वाजता सुटते?', 'Pudhchi bas kiti vaajta sutte?'],
-    ['समुद्र किनारा', 'Samudra kinaara'],
-    ['ज्ञान', 'Dnyaan'],
-    ['संध्याकाळ', 'Sandhyaakaal'],
-    ['मला पाणी हवे आहे', 'Mala paani have aahe'],
-    ['तिकीट ₹१२० आहे।', 'Tikeet ₹120 aahe.'],
-    ['Malvan-ला', 'Malvan-la'],
-    // One-consonant words lose the silent "a" too; आत and आता stay apart.
-    ['एक तिकीट द्या', 'Ek tikeet dya'],
-    ['आज', 'Aaj'],
-    ['आत', 'Aat'],
-    ['आता', 'Aata'],
-    // A nasal on the last "a" is said as "a".
-    ['माझं नाव', 'Maazha naav'],
-    ['होतं', 'Hota'],
-    ['बुडतंय', 'Budtay'],
-    ['मंदिर', 'Mandir'],
-    ['शंभर', 'Shambhar'],
-    // ऱ, dotted letters and the zero-width joiner in अ‍ॅ.
-    ['दुसऱ्या', 'Dusrya'],
-    ['ज़रा', 'Zara'],
-    ['फ़ोन', 'Fon'],
-    ['अ‍ॅलर्जी', 'Alarji'],
-    // Clusters: a doubled letter, च्य, and clusters that keep the "a".
-    ['रद्द', 'Radd'],
-    ['तुमच्या', 'Tumchya'],
-    ['नमस्कार', 'Namaskaar'],
-    ['सुरक्षित', 'Surakshit'],
-    ['कृपया', 'Krupaya'],
-  ])('%s', (mr, latin) => {
-    expect(transliterate(mr)).toBe(latin);
-  });
-
-  test('never leaves Devanagari in the Latin line', () => {
-    const lines = require('../src/Assets/phrasebook/phrases.json').phrases.map(p => p.text.mr);
-    lines.forEach(line => expect(transliterate(line)).not.toMatch(/[\u0900-\u097F]/));
-  });
-
-  test('leaves non-Devanagari text alone', () => {
-    expect(transliterate('Bus 42')).toBe('Bus 42');
-    expect(transliterate('')).toBe('');
-  });
 });
 
 describe('languages', () => {

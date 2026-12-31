@@ -10,7 +10,6 @@ import {
   ActivityIndicator,
   Keyboard,
 } from 'react-native';
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import {KeyboardAwareScrollView} from 'react-native-keyboard-aware-scroll-view';
 import {SystemBars} from 'react-native-edge-to-edge';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
@@ -19,15 +18,18 @@ import {useTranslation} from 'react-i18next';
 import STRING from '../../Services/Constants/STRINGS';
 import {backPage, useGoBackHandler} from '../../Services/CommonMethods';
 import {scaleFontSizes} from '../../Services/responsive';
+import {LANGUAGES, MARATHI, languageByCode, languageName, speechLocale} from '../../Services/translator/languages';
 import {
-  LANGUAGES,
-  MARATHI,
-  deviceLanguage,
-  languageByCode,
-  languageName,
-  speechLocale,
-} from '../../Services/translator/languages';
-import {downloadModels, missingModels, translate} from '../../Services/translator/translate';
+  downloadModels,
+  missingModels,
+  translate,
+  translatorSupported,
+} from '../../Services/translator/translate';
+import {
+  getTravellerLanguage,
+  packDownloaded,
+  saveTravellerLanguage,
+} from '../../Services/translator/traveller';
 import {
   askMicPermission,
   cancelListening,
@@ -37,23 +39,33 @@ import {
   startListening,
   stopListening,
 } from '../../Services/translator/listen';
-import {transliterate} from '../../Services/translator/transliterate';
 import {speak, speakIn, stopSpeaking} from '../../Services/phrasebook/speech';
+import {allPhrases} from '../../Services/phrasebook/phrases';
+import {getDialect, saveDialect} from '../../Services/phrasebook/history';
+import PhraseList from './PhraseList';
 import {C} from './theme';
 
-export const LANG_KEY = 'translator.language';
-
 /**
- * Speak or type in your language: a visitor's words into Marathi, and the
- * other person's Marathi reply back. All on the phone with ML Kit; Malvani
- * isn't offered because no translator knows it.
+ * Kokan Budy, for travellers who don't know Marathi. Two tabs:
+ *  - Translate (first): speak or type in your own language and get the
+ *    Marathi, and the other person's Marathi reply back. On the phone with
+ *    ML Kit; Malvani isn't offered because no translator knows it.
+ *  - Ready phrases: checked phrases in Marathi or Malvani, each shown in the
+ *    traveller's language. The only tab on iPhone, where nothing translates.
+ * Params (optional): cat (opens Ready phrases on that category), place {en, mr}.
  */
-const TranslateScreen = ({navigation}) => {
+const KokanBudyScreen = ({navigation, route}) => {
   const {t, i18n} = useTranslation();
   const ui = i18n.language === 'mr' ? 'mr' : 'en';
   const insets = useSafeAreaInsets();
   useGoBackHandler(navigation);
 
+  const params = route?.params || {};
+  const place = params.place || null;
+  // "Ask Kokan Budy" on a bus or place page opens the phrases for it.
+  const [tab, setTab] = useState(!translatorSupported || params.cat ? 'phrases' : 'translate');
+  const [cat, setCat] = useState(params.cat || 'bus');
+  const [dialect, setDialect] = useState('mr');
   const [theirs, setTheirs] = useState(null); // the visitor's language
   const [reply, setReply] = useState(false); // true: Marathi → their language
   const [input, setInput] = useState('');
@@ -83,9 +95,8 @@ const TranslateScreen = ({navigation}) => {
   }, []);
 
   useEffect(() => {
-    AsyncStorage.getItem(LANG_KEY).then(saved =>
-      setTheirs(saved && saved !== MARATHI && languageByCode(saved) ? saved : deviceLanguage()),
-    );
+    getTravellerLanguage().then(setTheirs);
+    getDialect().then(setDialect);
     const show = Keyboard.addListener('keyboardDidShow', () => setKeyboard(true));
     const hide = Keyboard.addListener('keyboardDidHide', () => setKeyboard(false));
     // Another screen on top (a card, Recent): stop the mic here.
@@ -158,7 +169,7 @@ const TranslateScreen = ({navigation}) => {
   const chooseLanguage = code => {
     setPicker(false);
     if (code === theirs) {return;}
-    AsyncStorage.setItem(LANG_KEY, code);
+    saveTravellerLanguage(code);
     stopMic();
     seq.current++;
     setTheirs(code);
@@ -171,7 +182,9 @@ const TranslateScreen = ({navigation}) => {
     const forLang = theirs;
     setDownloading(true);
     setNotice(null);
-    const ok = await downloadModels(missing);
+    // Ready phrases need only the traveller's pack; translating needs both.
+    const ok = await downloadModels(tab === 'phrases' ? missing.filter(c => c === forLang) : missing);
+    if (ok) {packDownloaded(forLang);}
     setDownloading(false);
     // The person may have picked another language while it downloaded.
     const now = latest.current.theirs;
@@ -241,6 +254,19 @@ const TranslateScreen = ({navigation}) => {
     }
   };
 
+  const chooseTab = next => {
+    if (next === tab) {return;}
+    stopMic();
+    stopSpeaking();
+    Keyboard.dismiss();
+    setTab(next);
+  };
+
+  const chooseDialect = d => {
+    setDialect(d);
+    saveDialect(d);
+  };
+
   const show = () =>
     navigation.navigate(STRING.SCREEN.PHRASE_CARD, {
       kind: 'text',
@@ -279,6 +305,56 @@ const TranslateScreen = ({navigation}) => {
 
   if (!theirs) {return <View style={s.root} />;}
 
+  const phrasesTab = tab === 'phrases';
+  // The traveller's pack is all Ready phrases need.
+  const shownMissing = phrasesTab ? missing.filter(c => c === theirs) : missing;
+
+  const downloadCard = shownMissing.length > 0 && (
+    <View style={s.download}>
+      <Ionicons name="cloud-download-outline" size={22} color={C.oceanDeep} />
+      <View style={s.downloadText}>
+        <Text style={s.downloadTitle}>{t('TRANSLATE.DOWNLOAD_TITLE')}</Text>
+        <Text style={s.downloadBody}>
+          {phrasesTab
+            ? t('TRANSLATE.DOWNLOAD_PHRASES', {lang: name(theirs)})
+            : t(shownMissing.length === 1 ? 'TRANSLATE.DOWNLOAD_BODY_ONE' : 'TRANSLATE.DOWNLOAD_BODY', {
+                langs: shownMissing.map(name).join(', '),
+              })}
+        </Text>
+        {downloading ? (
+          <View style={s.downloadingRow}>
+            <ActivityIndicator color={C.oceanMid} />
+            <Text style={s.downloadBody}>{t('TRANSLATE.DOWNLOADING')}</Text>
+          </View>
+        ) : (
+          <TouchableOpacity style={s.downloadBtn} onPress={download} accessibilityRole="button">
+            <Text style={s.downloadBtnText}>{t('TRANSLATE.DOWNLOAD')}</Text>
+          </TouchableOpacity>
+        )}
+      </View>
+    </View>
+  );
+
+  const dialectSwitch = (
+    <View style={[s.segment, translatorSupported && s.segmentHalf]} accessibilityRole="tablist">
+      {['mr', 'mal'].map(d => {
+        const on = d === dialect;
+        return (
+          <TouchableOpacity
+            key={d}
+            onPress={() => chooseDialect(d)}
+            style={[s.segBtn, on && s.segBtnOn]}
+            accessibilityRole="tab"
+            accessibilityState={{selected: on}}>
+            <Text style={[s.segText, on && s.segTextOn]} numberOfLines={1}>
+              {t(d === 'mr' ? 'PHRASEBOOK.DIALECT_MR' : 'PHRASEBOOK.DIALECT_MAL')}
+            </Text>
+          </TouchableOpacity>
+        );
+      })}
+    </View>
+  );
+
   return (
     <View style={s.root}>
       <SystemBars style="light" />
@@ -292,9 +368,11 @@ const TranslateScreen = ({navigation}) => {
             <Ionicons name="arrow-back" size={20} color={C.white} />
           </TouchableOpacity>
           <View style={s.headerTitles}>
-            <Text style={s.title}>{t('TRANSLATE.TITLE')}</Text>
+            <Text style={s.title}>{t('PHRASEBOOK.TITLE')}</Text>
             <Text style={s.subtitle} numberOfLines={1}>
-              {t('TRANSLATE.SUBTITLE', {from: name(from), to: name(to)})}
+              {phrasesTab
+                ? t('PHRASEBOOK.SUBTITLE', {count: allPhrases().length})
+                : t('TRANSLATE.SUBTITLE', {from: name(from), to: name(to)})}
             </Text>
           </View>
           <TouchableOpacity
@@ -305,154 +383,175 @@ const TranslateScreen = ({navigation}) => {
             <Ionicons name="time-outline" size={20} color={C.white} />
           </TouchableOpacity>
         </View>
-        <View style={s.langBar}>
-          {langSide(from, !reply)}
-          <TouchableOpacity
-            style={s.swapBtn}
-            onPress={swap}
-            accessibilityRole="button"
-            accessibilityLabel={reply ? t('TRANSLATE.SWAP_BACK') : t('TRANSLATE.SWAP')}>
-            <Ionicons name="swap-horizontal" size={22} color={C.ink} />
-          </TouchableOpacity>
-          {langSide(to, reply)}
-        </View>
+        {/* Nothing translates on iPhone yet (see react-native.config.js). */}
+        {translatorSupported && (
+          <View style={s.tabs} accessibilityRole="tablist">
+            {[
+              {key: 'translate', icon: 'mic-outline', label: t('PHRASEBOOK.TAB_TRANSLATE')},
+              {key: 'phrases', icon: 'chatbubbles-outline', label: t('PHRASEBOOK.TAB_PHRASES')},
+            ].map(x => {
+              const on = x.key === tab;
+              return (
+                <TouchableOpacity
+                  key={x.key}
+                  onPress={() => chooseTab(x.key)}
+                  style={[s.tabBtn, on && s.tabBtnOn]}
+                  accessibilityRole="tab"
+                  accessibilityState={{selected: on}}>
+                  <Ionicons name={x.icon} size={17} color={on ? C.ink : C.white} />
+                  <Text style={[s.tabText, on && s.tabTextOn]} numberOfLines={1}>{x.label}</Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+        )}
+        {phrasesTab ? (
+          <View style={s.langBar}>
+            {translatorSupported && langSide(theirs, true)}
+            {translatorSupported && <Ionicons name="arrow-forward" size={18} color={C.headerSub} />}
+            {dialectSwitch}
+          </View>
+        ) : (
+          <View style={s.langBar}>
+            {langSide(from, !reply)}
+            <TouchableOpacity
+              style={s.swapBtn}
+              onPress={swap}
+              accessibilityRole="button"
+              accessibilityLabel={reply ? t('TRANSLATE.SWAP_BACK') : t('TRANSLATE.SWAP')}>
+              <Ionicons name="swap-horizontal" size={22} color={C.ink} />
+            </TouchableOpacity>
+            {langSide(to, reply)}
+          </View>
+        )}
       </View>
 
-      <KeyboardAwareScrollView
-        contentContainerStyle={s.body}
-        keyboardShouldPersistTaps="handled"
-        enableOnAndroid
-        extraScrollHeight={24}>
-        {missing.length > 0 && (
-          <View style={s.download}>
-            <Ionicons name="cloud-download-outline" size={22} color={C.oceanDeep} />
-            <View style={s.downloadText}>
-              <Text style={s.downloadTitle}>{t('TRANSLATE.DOWNLOAD_TITLE')}</Text>
-              <Text style={s.downloadBody}>
-                {t(missing.length === 1 ? 'TRANSLATE.DOWNLOAD_BODY_ONE' : 'TRANSLATE.DOWNLOAD_BODY', {
-                  langs: missing.map(name).join(', '),
-                })}
+      {phrasesTab ? (
+        <PhraseList
+          navigation={navigation}
+          lang={theirs}
+          dialect={dialect}
+          cat={cat}
+          onCat={setCat}
+          place={place}
+          top={downloadCard}
+        />
+      ) : (
+        <>
+          <KeyboardAwareScrollView
+            contentContainerStyle={s.body}
+            keyboardShouldPersistTaps="handled"
+            enableOnAndroid
+            extraScrollHeight={24}>
+            {downloadCard}
+
+            <View style={s.card}>
+              <Text style={s.label}>
+                {reply ? t('TRANSLATE.FROM_LABEL_BACK') : t('TRANSLATE.FROM_LABEL')}
               </Text>
-              {downloading ? (
-                <View style={s.downloadingRow}>
-                  <ActivityIndicator color={C.oceanMid} />
-                  <Text style={s.downloadBody}>{t('TRANSLATE.DOWNLOADING')}</Text>
-                </View>
-              ) : (
-                <TouchableOpacity style={s.downloadBtn} onPress={download} accessibilityRole="button">
-                  <Text style={s.downloadBtnText}>{t('TRANSLATE.DOWNLOAD')}</Text>
+              <View style={s.inputRow}>
+                <TextInput
+                  ref={inputRef}
+                  value={input}
+                  onChangeText={setInput}
+                  onFocus={stopMic}
+                  placeholder={t('TRANSLATE.PLACEHOLDER', {lang: name(from)})}
+                  placeholderTextColor={C.textLight}
+                  style={s.input}
+                  multiline
+                  textAlignVertical="top"
+                  accessibilityLabel={t('TRANSLATE.PLACEHOLDER', {lang: name(from)})}
+                />
+                {!!input && (
+                  <TouchableOpacity
+                    onPress={() => setInput('')}
+                    accessibilityRole="button"
+                    accessibilityLabel={t('TRANSLATE.CLEAR')}>
+                    <Ionicons name="close-circle" size={22} color={C.textLight} />
+                  </TouchableOpacity>
+                )}
+              </View>
+            </View>
+
+            {(busy || result) && (
+              <View style={[s.card, s.resultCard, busy && result && s.stale]}>
+                <Text style={s.label}>{t('TRANSLATE.TO_LABEL', {lang: name(to)})}</Text>
+                {busy && !result ? (
+                  <ActivityIndicator color={C.oceanMid} style={s.spinner} />
+                ) : (
+                  <>
+                    <Text style={s.resultText} selectable>{result.text}</Text>
+                    {!!result.back && (
+                      <Text style={s.back}>
+                        {t('TRANSLATE.MEANS', {lang: name(from)})} {result.back}
+                      </Text>
+                    )}
+                    <View style={s.actions}>
+                      <TouchableOpacity style={s.playBtn} onPress={play} accessibilityRole="button">
+                        <Ionicons name="volume-high" size={18} color={C.white} />
+                        <Text style={s.playText}>{t('PHRASEBOOK.PLAY')}</Text>
+                      </TouchableOpacity>
+                      {!reply && (
+                        <TouchableOpacity style={s.showBtn} onPress={show} accessibilityRole="button">
+                          <Ionicons name="expand-outline" size={18} color={C.oceanDeep} />
+                          <Text style={s.showText}>{t('PHRASEBOOK.SHOW')}</Text>
+                        </TouchableOpacity>
+                      )}
+                    </View>
+                  </>
+                )}
+              </View>
+            )}
+
+            {!!notice && (
+              <View style={[s.notice, notice.error && s.noticeError]} accessibilityLiveRegion="polite">
+                <Text style={[s.noticeText, notice.error && s.noticeErrorText]}>{notice.text}</Text>
+              </View>
+            )}
+
+            <View style={s.warn}>
+              <Ionicons name="information-circle-outline" size={18} color={C.textLight} />
+              <Text style={s.warnText}>{t('TRANSLATE.WARN')}</Text>
+            </View>
+            <Text style={s.malvani}>{t('TRANSLATE.MALVANI_NOTE')}</Text>
+          </KeyboardAwareScrollView>
+
+          {!keyboard && (
+            <View style={[s.bottomBar, {paddingBottom: insets.bottom + 12}]}>
+              {listening && (
+                <Text style={s.listening} accessibilityLiveRegion="polite">
+                  {t('TRANSLATE.LISTENING', {lang: name(from)})}
+                </Text>
+              )}
+              <View style={s.bottomRow}>
+                <TouchableOpacity
+                  style={s.sideBtn}
+                  onPress={() => inputRef.current?.focus()}
+                  accessibilityRole="button">
+                  <Ionicons name="create-outline" size={22} color={C.oceanDeep} />
+                  <Text style={s.sideText}>{t('TRANSLATE.TYPE')}</Text>
                 </TouchableOpacity>
+                <TouchableOpacity
+                  style={[s.mic, listening && s.micOn]}
+                  onPress={toggleMic}
+                  accessibilityRole="button"
+                  accessibilityLabel={listening ? t('TRANSLATE.STOP') : t('TRANSLATE.SPEAK', {lang: name(from)})}>
+                  <Ionicons name={listening ? 'stop' : 'mic'} size={34} color={listening ? C.white : C.ink} />
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={s.sideBtn}
+                  onPress={() => chooseTab('phrases')}
+                  accessibilityRole="button">
+                  <Ionicons name="chatbubbles-outline" size={22} color={C.oceanDeep} />
+                  <Text style={s.sideText}>{t('TRANSLATE.PHRASES')}</Text>
+                </TouchableOpacity>
+              </View>
+              {!listening && (
+                <Text style={s.micHint}>{t('TRANSLATE.SPEAK', {lang: name(from)})}</Text>
               )}
             </View>
-          </View>
-        )}
-
-        <View style={s.card}>
-          <Text style={s.label}>
-            {reply ? t('TRANSLATE.FROM_LABEL_BACK') : t('TRANSLATE.FROM_LABEL')}
-          </Text>
-          <View style={s.inputRow}>
-            <TextInput
-              ref={inputRef}
-              value={input}
-              onChangeText={setInput}
-              onFocus={stopMic}
-              placeholder={t('TRANSLATE.PLACEHOLDER', {lang: name(from)})}
-              placeholderTextColor={C.textLight}
-              style={s.input}
-              multiline
-              textAlignVertical="top"
-              accessibilityLabel={t('TRANSLATE.PLACEHOLDER', {lang: name(from)})}
-            />
-            {!!input && (
-              <TouchableOpacity
-                onPress={() => setInput('')}
-                accessibilityRole="button"
-                accessibilityLabel={t('TRANSLATE.CLEAR')}>
-                <Ionicons name="close-circle" size={22} color={C.textLight} />
-              </TouchableOpacity>
-            )}
-          </View>
-        </View>
-
-        {(busy || result) && (
-          <View style={[s.card, s.resultCard, busy && result && s.stale]}>
-            <Text style={s.label}>{t('TRANSLATE.TO_LABEL', {lang: name(to)})}</Text>
-            {busy && !result ? (
-              <ActivityIndicator color={C.oceanMid} style={s.spinner} />
-            ) : (
-              <>
-                <Text style={s.resultText} selectable>{result.text}</Text>
-                {to === MARATHI && <Text style={s.say}>{transliterate(result.text)}</Text>}
-                {!!result.back && (
-                  <Text style={s.back}>
-                    {t('TRANSLATE.MEANS', {lang: name(from)})} {result.back}
-                  </Text>
-                )}
-                <View style={s.actions}>
-                  <TouchableOpacity style={s.playBtn} onPress={play} accessibilityRole="button">
-                    <Ionicons name="volume-high" size={18} color={C.white} />
-                    <Text style={s.playText}>{t('PHRASEBOOK.PLAY')}</Text>
-                  </TouchableOpacity>
-                  {!reply && (
-                    <TouchableOpacity style={s.showBtn} onPress={show} accessibilityRole="button">
-                      <Ionicons name="expand-outline" size={18} color={C.oceanDeep} />
-                      <Text style={s.showText}>{t('PHRASEBOOK.SHOW')}</Text>
-                    </TouchableOpacity>
-                  )}
-                </View>
-              </>
-            )}
-          </View>
-        )}
-
-        {!!notice && (
-          <View style={[s.notice, notice.error && s.noticeError]} accessibilityLiveRegion="polite">
-            <Text style={[s.noticeText, notice.error && s.noticeErrorText]}>{notice.text}</Text>
-          </View>
-        )}
-
-        <View style={s.warn}>
-          <Ionicons name="information-circle-outline" size={18} color={C.textLight} />
-          <Text style={s.warnText}>{t('TRANSLATE.WARN')}</Text>
-        </View>
-        <Text style={s.malvani}>{t('TRANSLATE.MALVANI_NOTE')}</Text>
-      </KeyboardAwareScrollView>
-
-      {!keyboard && (
-        <View style={[s.bottomBar, {paddingBottom: insets.bottom + 12}]}>
-          {listening && (
-            <Text style={s.listening} accessibilityLiveRegion="polite">
-              {t('TRANSLATE.LISTENING', {lang: name(from)})}
-            </Text>
           )}
-          <View style={s.bottomRow}>
-            <TouchableOpacity
-              style={s.sideBtn}
-              onPress={() => inputRef.current?.focus()}
-              accessibilityRole="button">
-              <Ionicons name="create-outline" size={22} color={C.oceanDeep} />
-              <Text style={s.sideText}>{t('TRANSLATE.TYPE')}</Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={[s.mic, listening && s.micOn]}
-              onPress={toggleMic}
-              accessibilityRole="button"
-              accessibilityLabel={listening ? t('TRANSLATE.STOP') : t('TRANSLATE.SPEAK', {lang: name(from)})}>
-              <Ionicons name={listening ? 'stop' : 'mic'} size={34} color={listening ? C.white : C.ink} />
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={s.sideBtn}
-              onPress={() => navigation.navigate(STRING.SCREEN.PHRASE_HISTORY)}
-              accessibilityRole="button">
-              <Ionicons name="albums-outline" size={22} color={C.oceanDeep} />
-              <Text style={s.sideText}>{t('TRANSLATE.RECENT')}</Text>
-            </TouchableOpacity>
-          </View>
-          {!listening && (
-            <Text style={s.micHint}>{t('TRANSLATE.SPEAK', {lang: name(from)})}</Text>
-          )}
-        </View>
+        </>
       )}
 
       <Modal visible={picker} transparent animationType="slide" onRequestClose={() => setPicker(false)}>
@@ -494,6 +593,20 @@ const s = StyleSheet.create(scaleFontSizes({
   headerTitles: {flex: 1},
   title: {fontSize: 22, fontWeight: '700', color: C.white},
   subtitle: {fontSize: 13, color: C.headerSub, marginTop: 2},
+  tabs: {flexDirection: 'row', backgroundColor: 'rgba(255,255,255,0.10)', borderRadius: 12, padding: 4, gap: 4},
+  tabBtn: {
+    flex: 1, height: 42, borderRadius: 9, flexDirection: 'row', gap: 6,
+    alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8,
+  },
+  tabBtnOn: {backgroundColor: C.gold},
+  tabText: {fontSize: 15, fontWeight: '600', color: C.white, flexShrink: 1},
+  tabTextOn: {color: C.ink},
+  segment: {flexDirection: 'row', backgroundColor: 'rgba(255,255,255,0.10)', borderRadius: 12, padding: 4, gap: 4, flex: 1},
+  segmentHalf: {minHeight: 56, alignItems: 'stretch'},
+  segBtn: {flex: 1, minHeight: 40, borderRadius: 9, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4},
+  segBtnOn: {backgroundColor: 'rgba(255,255,255,0.92)'},
+  segText: {fontSize: 14, fontWeight: '500', color: C.white},
+  segTextOn: {color: C.ink, fontWeight: '700'},
   langBar: {flexDirection: 'row', alignItems: 'center', gap: 10},
   langSide: {
     flex: 1, minHeight: 56, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 8,
@@ -529,7 +642,6 @@ const s = StyleSheet.create(scaleFontSizes({
   input: {flex: 1, minHeight: 72, fontSize: 18, lineHeight: 26, color: C.ink, padding: 0},
   spinner: {alignSelf: 'flex-start', marginVertical: 8},
   resultText: {fontSize: 26, fontWeight: '700', lineHeight: 36, color: C.ink},
-  say: {fontSize: 14, fontStyle: 'italic', color: C.oceanMid},
   back: {fontSize: 13, color: C.textLight, lineHeight: 19},
   actions: {flexDirection: 'row', gap: 10, marginTop: 6},
   playBtn: {
@@ -577,4 +689,4 @@ const s = StyleSheet.create(scaleFontSizes({
   optionUi: {flex: 1, fontSize: 13, color: C.textLight},
 }));
 
-export default TranslateScreen;
+export default KokanBudyScreen;

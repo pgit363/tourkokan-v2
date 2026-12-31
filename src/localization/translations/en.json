@@ -164,8 +164,7 @@
     "PHRASEBOOK": "Phrasebook",
     "PHRASE_CHECK": "PhraseCheck",
     "PHRASE_CARD": "PhraseCard",
-    "PHRASE_HISTORY": "PhraseHistory",
-    "TRANSLATE": "Translate"
+    "PHRASE_HISTORY": "PhraseHistory"
   },
   "STORAGE": {
     "ACCESS_TOKEN": "access_token",
@@ -2070,7 +2069,7 @@
   },
   "PHRASEBOOK": {
     "TITLE": "Kokan Budy",
-    "SUBTITLE": "Phrasebook · works offline · {{count}} phrases",
+    "SUBTITLE": "Ready phrases · work offline · {{count}}",
     "BACK": "Back",
     "RECENT": "Recent cards",
     "DIALECT_MR": "Marathi · मराठी",
@@ -2097,8 +2096,8 @@
     "VOICE_INSTALL": "Install voice",
     "ASK_IN_MARATHI": "Ask Kokan Budy",
     "ASK_IN_MARATHI_MR": "कोकण बडीला विचारा",
-    "TRANSLATE_BAR": "Speak or type in your language",
-    "TRANSLATE_BAR_SUB": "Russian, German, Hindi and more, into Marathi"
+    "TAB_TRANSLATE": "Translate",
+    "TAB_PHRASES": "Ready phrases"
   },
   "PHRASE_CHECK": {
     "TITLE_FARE": "Check the fare",
@@ -2143,7 +2142,6 @@
     "CANCEL": "Cancel"
   },
   "TRANSLATE": {
-    "TITLE": "Speak or type",
     "SUBTITLE": "{{from}} into {{to}} · translates offline",
     "FROM_LABEL": "What you said",
     "FROM_LABEL_BACK": "What they said",
@@ -2155,7 +2153,6 @@
     "SPEAK": "Tap to speak {{lang}}",
     "STOP": "Stop listening",
     "TYPE": "Type",
-    "RECENT": "Recent",
     "SWAP": "Swap languages for their reply",
     "SWAP_BACK": "Swap back to your language",
     "CHOOSE_LANGUAGE": "Choose your language",
@@ -2178,7 +2175,9 @@
     "MIC_MESSAGE": "Tourkokan listens only while the mic is on. Your phone's speech service turns what you say into text; it may send the audio to Google to do that.",
     "OK": "OK",
     "VOICE_MISSING": "This phone has no {{lang}} voice to read it aloud. Show the screen instead.",
-    "WARN": "Machine translation suits short, simple sentences. For fares and times, use a card from Kokan Budy's phrasebook.",
-    "MALVANI_NOTE": "Malvani isn't available here: no translator knows it. Use Kokan Budy's phrasebook for Malvani."
+    "WARN": "Machine translation suits short, simple sentences. For fares and times, use a ready phrase: the other person confirms it with a tap.",
+    "MALVANI_NOTE": "Malvani isn't available here: no translator knows it. For Malvani, use Ready phrases.",
+    "PHRASES": "Phrases",
+    "DOWNLOAD_PHRASES": "Download {{lang}} (about 30 MB, Wi‑Fi is best) to read every phrase in {{lang}}. Until then they show in English."
   }
 }

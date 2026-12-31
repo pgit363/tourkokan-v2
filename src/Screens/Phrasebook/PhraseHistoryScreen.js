@@ -10,6 +10,7 @@ import {backPage, useGoBackHandler} from '../../Services/CommonMethods';
 import {scaleFontSizes} from '../../Services/responsive';
 import {categories, formatTimeEn, formatTimeMr, phraseById, renderPhrase} from '../../Services/phrasebook/phrases';
 import {clearHistory, getHistory} from '../../Services/phrasebook/history';
+import {useTravellerLanguage, useTravellerLine} from '../../Services/translator/traveller';
 import {C, CATEGORY_TINT} from './theme';
 
 const dayKey = d => `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
@@ -34,8 +35,15 @@ export const describeEntry = entry => {
   };
 };
 
+/** A saved phrase's meaning in the traveller's language (typed text stays as typed). */
+const Detail = ({entry, text, lang}) => {
+  const line = useTravellerLine(entry.kind === 'text' ? null : lang, text);
+  return <Text style={s.detail} numberOfLines={1}>{line.text}</Text>;
+};
+
 const PhraseHistoryScreen = ({navigation}) => {
   const {t} = useTranslation();
+  const lang = useTravellerLanguage();
   const insets = useSafeAreaInsets();
   useGoBackHandler(navigation);
   const [list, setList] = useState([]);
@@ -100,7 +108,7 @@ const PhraseHistoryScreen = ({navigation}) => {
         </View>
         <View style={s.rowText}>
           <Text style={s.line} numberOfLines={1}>{d.line}</Text>
-          <Text style={s.detail} numberOfLines={1}>{d.detail}</Text>
+          <Detail entry={item} text={d.detail} lang={lang} />
         </View>
         <View style={s.meta}>
           <Text style={s.time}>{formatTimeEn(new Date(item.at))}</Text>

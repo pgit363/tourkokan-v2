@@ -112,7 +112,6 @@ const STRING = {
     PHRASE_CHECK: 'PhraseCheck',
     PHRASE_CARD: 'PhraseCard',
     PHRASE_HISTORY: 'PhraseHistory',
-    TRANSLATE: 'Translate',
 
     INBOX: 'Inbox',
     SITE_DETAIL: 'SiteDetailPage',

@@ -25,6 +25,7 @@ import {
   renderPhrase,
 } from '../../Services/phrasebook/phrases';
 import {speak} from '../../Services/phrasebook/speech';
+import {useTravellerLanguage, useTravellerLine} from '../../Services/translator/traveller';
 import {C} from './theme';
 
 /**
@@ -51,6 +52,8 @@ const PhraseCheckScreen = ({navigation, route}) => {
   const place = placeText.trim() === knownText && known ? known : placeText.trim();
   const values = useMemo(() => ({place}), [place]);
   const asked = phrase ? renderPhrase(phrase, dialect, values) : null;
+  // What the question means, in the traveller's own language.
+  const askedMeaning = useTravellerLine(useTravellerLanguage(), asked?.en || '');
 
   const needsPlace = !!phrase?.slots?.includes('place');
   const card = phrase?.card || null;
@@ -127,8 +130,7 @@ const PhraseCheckScreen = ({navigation, route}) => {
           <View style={{flex: 1, gap: 4}}>
             <Text style={s.step}>{t('PHRASE_CHECK.STEP_ASK')}</Text>
             <Text style={s.askLine}>{asked.line}</Text>
-            <Text style={s.askSay}>{asked.say}</Text>
-            <Text style={s.askEn}>{asked.en}</Text>
+            <Text style={s.askEn}>{askedMeaning.text}</Text>
           </View>
           <TouchableOpacity
             style={s.playBig}
@@ -258,7 +260,6 @@ const s = StyleSheet.create(scaleFontSizes({
     padding: 16, flexDirection: 'row', alignItems: 'center', gap: 12,
   },
   askLine: {fontSize: 20, fontWeight: '700', color: C.ink, lineHeight: 28},
-  askSay: {fontSize: 13, fontStyle: 'italic', color: C.oceanMid},
   askEn: {fontSize: 13, color: C.textLight},
   playBig: {width: 48, height: 48, borderRadius: 24, backgroundColor: C.oceanDeep, alignItems: 'center', justifyContent: 'center'},
   row: {flexDirection: 'row', gap: 12},
