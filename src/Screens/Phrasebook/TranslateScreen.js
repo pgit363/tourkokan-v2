@@ -30,6 +30,8 @@ import {
 import {downloadModels, missingModels, translate} from '../../Services/translator/translate';
 import {
   askMicPermission,
+  cancelListening,
+  isListening,
   releaseListening,
   speechAvailable,
   startListening,
@@ -56,7 +58,7 @@ const TranslateScreen = ({navigation}) => {
   const [theirs, setTheirs] = useState(null); // the visitor's language
   const [reply, setReply] = useState(false); // true: Marathi → their language
   const [input, setInput] = useState('');
-  const [result, setResult] = useState(null); // {text, back}
+  const [result, setResult] = useState(null); // {text, back, source}
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState(null);
   const [missing, setMissing] = useState([]);
@@ -65,12 +67,22 @@ const TranslateScreen = ({navigation}) => {
   const [picker, setPicker] = useState(false);
   const [keyboard, setKeyboard] = useState(false);
   const [voiceOpen, setVoiceOpen] = useState(false);
+  const [retry, setRetry] = useState(0); // bumped to translate the same text again
   const inputRef = useRef(null);
   const seq = useRef(0);
 
   const from = reply ? MARATHI : theirs;
   const to = reply ? theirs : MARATHI;
   const name = code => languageName(code, ui);
+  // What is on screen now, for work that finishes later (downloads, the mic).
+  const latest = useRef({});
+  latest.current = {theirs, from};
+
+  // Stop listening and drop whatever is still on its way.
+  const stopMic = useCallback(() => {
+    if (isListening()) {cancelListening();}
+    setListening(false);
+  }, []);
 
   useEffect(() => {
     AsyncStorage.getItem(LANG_KEY).then(saved =>
@@ -78,13 +90,19 @@ const TranslateScreen = ({navigation}) => {
     );
     const show = Keyboard.addListener('keyboardDidShow', () => setKeyboard(true));
     const hide = Keyboard.addListener('keyboardDidHide', () => setKeyboard(false));
+    // Another screen on top (a card, Recent): stop the mic here.
+    const blur = navigation.addListener('blur', () => {
+      stopMic();
+      stopSpeaking();
+    });
     return () => {
       show.remove();
       hide.remove();
+      blur();
       stopSpeaking();
       releaseListening();
     };
-  }, []);
+  }, [navigation, stopMic]);
 
   useEffect(() => {
     if (theirs) {missingModels(theirs, MARATHI).then(setMissing);}
@@ -117,7 +135,7 @@ const TranslateScreen = ({navigation}) => {
       // Back into the first language, so the visitor can see what it says.
       const back = await translate(res.text, to, from);
       if (id !== seq.current) {return;}
-      setResult({text: res.text, back: back.ok ? back.text : ''});
+      setResult({text: res.text, back: back.ok ? back.text : '', source: String(text).trim()});
       setBusy(false);
     },
     [from, to, t],
@@ -127,10 +145,11 @@ const TranslateScreen = ({navigation}) => {
     if (!theirs) {return;}
     const h = setTimeout(() => run(input), 450);
     return () => clearTimeout(h);
-  }, [input, run, theirs]);
+  }, [input, run, theirs, retry]);
 
   const swap = () => {
     stopSpeaking();
+    stopMic();
     seq.current++;
     setReply(r => !r);
     setInput('');
@@ -142,6 +161,7 @@ const TranslateScreen = ({navigation}) => {
     setPicker(false);
     if (code === theirs) {return;}
     AsyncStorage.setItem(LANG_KEY, code);
+    stopMic();
     seq.current++;
     setTheirs(code);
     setInput('');
@@ -150,30 +170,35 @@ const TranslateScreen = ({navigation}) => {
   };
 
   const download = async () => {
+    const forLang = theirs;
     setDownloading(true);
     setNotice(null);
     const ok = await downloadModels(missing);
     setDownloading(false);
-    if (ok) {
-      setMissing([]);
-      run(input);
-    } else {
+    // The person may have picked another language while it downloaded.
+    const now = latest.current.theirs;
+    setMissing(await missingModels(now, MARATHI));
+    if (!ok && now === forLang) {
       setNotice({error: true, text: t('TRANSLATE.DOWNLOAD_FAILED')});
+    } else if (ok) {
+      setRetry(n => n + 1);
     }
   };
 
-  const micError = reason =>
+  // Named for the language the mic was started in, not today's.
+  const micError = (reason, lang) =>
     ({
       no_match: t('TRANSLATE.NO_MATCH'),
       permission: t('TRANSLATE.MIC_DENIED'),
-      network: t('TRANSLATE.MIC_NETWORK', {lang: name(from)}),
-      language: t('TRANSLATE.MIC_LANGUAGE', {lang: name(from)}),
+      network: t('TRANSLATE.MIC_NETWORK', {lang: name(lang)}),
+      language: t('TRANSLATE.MIC_LANGUAGE', {lang: name(lang)}),
     }[reason] || t('TRANSLATE.MIC_FAILED'));
 
   const toggleMic = async () => {
-    if (listening) {
-      await stopListening();
+    if (listening && isListening()) {
+      // Keep what was heard: the final words still arrive.
       setListening(false);
+      await stopListening();
       return;
     }
     Keyboard.dismiss();
@@ -192,10 +217,12 @@ const TranslateScreen = ({navigation}) => {
       return;
     }
     stopSpeaking();
+    seq.current++;
     setInput('');
     setResult(null);
     setListening(true);
-    await startListening(speechLocale(from), {
+    const lang = from;
+    await startListening(speechLocale(lang), {
       onPartial: text => text && setInput(text),
       onFinal: text => {
         setListening(false);
@@ -203,9 +230,8 @@ const TranslateScreen = ({navigation}) => {
       },
       onError: reason => {
         setListening(false);
-        setNotice({error: true, text: micError(reason)});
+        setNotice({error: true, text: micError(reason, lang)});
       },
-      onEnd: () => setListening(false),
     });
   };
 
@@ -221,7 +247,7 @@ const TranslateScreen = ({navigation}) => {
     navigation.navigate(STRING.SCREEN.PHRASE_CARD, {
       kind: 'text',
       line: result.text,
-      detail: input.trim(),
+      detail: result.source,
       lang: theirs,
     });
 
@@ -294,7 +320,7 @@ const TranslateScreen = ({navigation}) => {
             style={s.swapBtn}
             onPress={swap}
             accessibilityRole="button"
-            accessibilityLabel={t('TRANSLATE.SWAP')}>
+            accessibilityLabel={reply ? t('TRANSLATE.SWAP_BACK') : t('TRANSLATE.SWAP')}>
             <Ionicons name="swap-horizontal" size={22} color={C.ink} />
           </TouchableOpacity>
           {langSide(to, reply)}
@@ -339,6 +365,7 @@ const TranslateScreen = ({navigation}) => {
               ref={inputRef}
               value={input}
               onChangeText={setInput}
+              onFocus={stopMic}
               placeholder={t('TRANSLATE.PLACEHOLDER', {lang: name(from)})}
               placeholderTextColor={C.textLight}
               style={s.input}
@@ -350,7 +377,7 @@ const TranslateScreen = ({navigation}) => {
               <TouchableOpacity
                 onPress={() => setInput('')}
                 accessibilityRole="button"
-                accessibilityLabel={t('PHRASEBOOK.CLEAR_SEARCH')}>
+                accessibilityLabel={t('TRANSLATE.CLEAR')}>
                 <Ionicons name="close-circle" size={22} color={C.textLight} />
               </TouchableOpacity>
             )}
@@ -358,7 +385,7 @@ const TranslateScreen = ({navigation}) => {
         </View>
 
         {(busy || result) && (
-          <View style={[s.card, s.resultCard]}>
+          <View style={[s.card, s.resultCard, busy && result && s.stale]}>
             <Text style={s.label}>{t('TRANSLATE.TO_LABEL', {lang: name(to)})}</Text>
             {busy && !result ? (
               <ActivityIndicator color={C.oceanMid} style={s.spinner} />
@@ -507,6 +534,7 @@ const s = StyleSheet.create(scaleFontSizes({
     backgroundColor: C.white, borderWidth: 1, borderColor: C.border, borderRadius: 16, padding: 16, gap: 8,
   },
   resultCard: {borderColor: '#CFE0E3'},
+  stale: {opacity: 0.55},
   label: {fontSize: 12, fontWeight: '600', letterSpacing: 0.8, color: C.textLight, textTransform: 'uppercase'},
   inputRow: {flexDirection: 'row', alignItems: 'flex-start', gap: 8},
   input: {flex: 1, minHeight: 72, fontSize: 18, lineHeight: 26, color: C.ink, padding: 0},

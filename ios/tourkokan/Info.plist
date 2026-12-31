@@ -51,10 +51,6 @@
 		<key>NSAllowsLocalNetworking</key>
 		<true/>
 	</dict>
-	<key>NSMicrophoneUsageDescription</key>
-	<string>Tourkokan listens only while the mic is on, to turn what you say into text for translation.</string>
-	<key>NSSpeechRecognitionUsageDescription</key>
-	<string>Tourkokan turns what you say into text so it can be translated into Marathi.</string>
 	<key>NSCameraUsageDescription</key>
 	<string>Tourkokan needs the camera so you can photograph a place or product you are listing.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>

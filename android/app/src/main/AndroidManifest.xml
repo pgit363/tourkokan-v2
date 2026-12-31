@@ -16,6 +16,14 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.VIBRATE" />
+
+    <!-- Kokan Budy's mic: Android 11+ hides other apps' services unless the app
+         says which it uses, and the speech recogniser is one of them. -->
+    <queries>
+        <intent>
+            <action android:name="android.speech.RecognitionService" />
+        </intent>
+    </queries>
     
     <!--
       android:enableOnBackInvokedCallback MUST stay false.

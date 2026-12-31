@@ -14,22 +14,28 @@ export const VOICE_KEY = 'phrasebook.voice';
 export const SPEED_KEY = 'phrasebook.speed';
 export const PITCH_KEY = 'phrasebook.pitch';
 
-// Well below the engine's normal pace by default: Google's Marathi voice runs
-// fast, and a listener at a bus stand needs every word.
+// Speed as a multiple of the voice's normal pace. Slow is the default: a
+// listener at a bus stand needs every word.
 export const SPEEDS = [
-  {key: 'slow', rate: 0.3},
-  {key: 'medium', rate: 0.5},
-  {key: 'normal', rate: 0.7},
+  {key: 'slow', rate: 0.6},
+  {key: 'medium', rate: 0.8},
+  {key: 'normal', rate: 1.0},
 ];
 // "Deeper" lowers the pitch: phones ship no male Marathi voice.
 export const PITCHES = [
   {key: 'normal', pitch: 1.0},
   {key: 'deep', pitch: 0.7},
 ];
-const OTHER_RATE = Platform.OS === 'ios' ? 0.42 : 0.8;
+// The visitor's own language, read back to them.
+const OTHER_RATE = 0.9;
 
-// Android counts 1.0 as normal speed, iOS 0.5.
-const engineRate = rate => (Platform.OS === 'ios' ? 0.15 + rate * 0.5 : rate);
+// Sets the pace as a multiple of normal. Android takes the multiple as is
+// (skipping the library's own 0–1 scale, where 0.5 meant normal and 0.8
+// meant 2.2×); iOS counts 0.5 as normal.
+const setRate = multiple =>
+  Platform.OS === 'ios'
+    ? Tts.setDefaultRate(0.5 * multiple)
+    : Tts.setDefaultRate(multiple, true);
 
 const isReader = v => !v.notInstalled && /^(mr|hi)/i.test(String(v.language || ''));
 
@@ -116,7 +122,7 @@ const apply = async ({lang, voice, speed, pitch}) => {
     if (voice) {await Tts.setDefaultVoice(voice);}
     current = key;
   }
-  Tts.setDefaultRate(engineRate((SPEEDS.find(x => x.key === speed) || SPEEDS[0]).rate));
+  setRate((SPEEDS.find(x => x.key === speed) || SPEEDS[0]).rate);
   Tts.setDefaultPitch((PITCHES.find(x => x.key === pitch) || PITCHES[0]).pitch);
 };
 
@@ -165,15 +171,18 @@ export const speakIn = async (text, locale) => {
   }
   try {
     const base = String(locale).toLowerCase().split('-')[0];
-    const voice = (await Tts.voices()).find(
-      v => !v.notInstalled && String(v.language || '').toLowerCase().startsWith(base),
-    );
+    // Android still names Hebrew by its old code, "iw".
+    const bases = base === 'he' ? ['he', 'iw'] : [base];
+    const voice = (await Tts.voices()).find(v => {
+      const l = String(v.language || '').toLowerCase();
+      return !v.notInstalled && bases.some(b => l.startsWith(b));
+    });
     if (!voice) {return {ok: false, reason: 'no_voice'};}
     if (current !== voice.language) {
       await Tts.setDefaultLanguage(voice.language);
       current = voice.language;
     }
-    Tts.setDefaultRate(OTHER_RATE);
+    setRate(OTHER_RATE);
     Tts.setDefaultPitch(1.0);
     Tts.stop();
     if (text) {Tts.speak(String(text));}

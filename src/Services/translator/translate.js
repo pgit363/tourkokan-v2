@@ -1,10 +1,24 @@
 // Translation on the phone with Google ML Kit: free, and offline once the two
 // language packs (about 30 MB each) are on the phone. English is built in.
 // ML Kit can't say which packs are present, so the app keeps its own record
-// and trusts a failed translation over it.
+// and trusts a failed translation over it. Android only for now: the
+// library has no working iOS side, so nothing here loads there.
+import {Platform} from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import TranslateText from '@react-native-ml-kit/translate-text';
 import {createLogger} from '../Logger';
+
+let Native = null;
+const engine = () => {
+  if (Platform.OS !== 'android') {return null;}
+  if (!Native) {
+    const mod = require('@react-native-ml-kit/translate-text');
+    Native = mod.default || mod;
+  }
+  return Native;
+};
+
+/** Whether this phone can translate at all (Android today). */
+export const translatorSupported = Platform.OS === 'android';
 
 const log = createLogger('Translate');
 export const MODELS_KEY = 'translator.models.v1';
@@ -41,6 +55,8 @@ export const translate = async (text, from, to) => {
   const input = String(text || '').trim();
   if (!input) {return {ok: true, text: ''};}
   if (from === to) {return {ok: true, text: input};}
+  const TranslateText = engine();
+  if (!TranslateText) {return {ok: false, reason: 'failed'};}
   try {
     const out = await TranslateText.translate({
       text: input,
@@ -48,11 +64,11 @@ export const translate = async (text, from, to) => {
       targetLanguage: to,
       downloadModelIfNeeded: false,
     });
-    markModels([from, to].filter(c => c !== 'en'), true);
+    await markModels([from, to].filter(c => c !== 'en'), true);
     return {ok: true, text: String(out || '')};
   } catch (e) {
     if (looksLikeMissingModel(e)) {
-      markModels([from, to].filter(c => c !== 'en'), false);
+      await markModels([from, to].filter(c => c !== 'en'), false);
       return {ok: false, reason: 'model_missing'};
     }
     log.warn('translate', e?.message || e);
@@ -62,6 +78,8 @@ export const translate = async (text, from, to) => {
 
 /** Downloads each pack (through English); resolves true when all are in. */
 export const downloadModels = async codes => {
+  const TranslateText = engine();
+  if (!TranslateText) {return false;}
   try {
     for (const code of codes.filter(c => c !== 'en')) {
       await TranslateText.translate({

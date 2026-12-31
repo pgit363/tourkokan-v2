@@ -18,6 +18,12 @@ import {C} from './theme';
  *         line + detail (kind 'text': a translated line and what was said),
  *         values {place, amount, time (ISO)}, historyId (reopened from Recent).
  */
+// Where, when, how much… can't be answered with हो / नाही. (का alone is the
+// yes/no question word: "बरोबर आहे का?")
+const WH_WORDS = /(^|[\s,"'(])(कुठे|कुठं|कुठून|कुठल्या|कधी|केव्हा|किती|काय|कोण|कोणी|कुणी|कोणाला|कुणाला|कोणता|कोणती|कोणते|कोणत्या|कसा|कशी|कसे|कसं|कशाला|कशासाठी)/;
+export const isYesNoQuestion = line =>
+  /[?？]\s*$/.test(String(line || '')) && !WH_WORDS.test(String(line));
+
 const PhraseCardScreen = ({navigation, route}) => {
   useKeepAwake();
   const {t} = useTranslation();
@@ -36,7 +42,7 @@ const PhraseCardScreen = ({navigation, route}) => {
   const place = values.place
     ? typeof values.place === 'string' ? values.place : values.place.mr || values.place.en
     : '';
-  const asksYesNo = isAnswer || !!phrase?.ask || (isText && /[?？]\s*$/.test(p.line));
+  const asksYesNo = isAnswer || !!phrase?.ask || (isText && isYesNoQuestion(p.line));
 
   const [answer, setAnswer] = useState(null); // true | false | null
   const historyId = useRef(p.historyId || null);

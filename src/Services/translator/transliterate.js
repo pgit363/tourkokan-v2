@@ -4,13 +4,22 @@
 
 const CONSONANTS = {
   'क': 'k', 'ख': 'kh', 'ग': 'g', 'घ': 'gh', 'ङ': 'n',
-  'च': 'ch', 'छ': 'chh', 'ज': 'j', 'झ': 'jh', 'ञ': 'n',
+  'च': 'ch', 'छ': 'chh', 'ज': 'j', 'झ': 'zh', 'ञ': 'n',
   'ट': 't', 'ठ': 'th', 'ड': 'd', 'ढ': 'dh', 'ण': 'n',
   'त': 't', 'थ': 'th', 'द': 'd', 'ध': 'dh', 'न': 'n',
   'प': 'p', 'फ': 'ph', 'ब': 'b', 'भ': 'bh', 'म': 'm',
   'य': 'y', 'र': 'r', 'ल': 'l', 'व': 'v', 'श': 'sh',
-  'ष': 'sh', 'स': 's', 'ह': 'h', 'ळ': 'l',
+  'ष': 'sh', 'स': 's', 'ह': 'h', 'ळ': 'l', 'ऱ': 'r',
+  // Letters written with a dot (nukta) as one character.
+  'क़': 'k', 'ख़': 'kh', 'ग़': 'g', 'ज़': 'z', 'ड़': 'd', 'ढ़': 'dh', 'फ़': 'f', 'य़': 'y',
 };
+// A dot under a plain letter changes its sound the same way.
+const NUKTA_OF = {'ज': 'z', 'फ': 'f', 'क': 'k', 'ख': 'kh', 'ग': 'g', 'ड': 'd', 'ढ': 'dh'};
+// Common words the rules below would misread.
+const WORDS = {
+  'कृपया': 'krupaya', 'रुपये': 'rupaye', 'रुपया': 'rupaya', 'रुपयांना': 'rupayaanna',
+};
+const JOINERS = '\u200c\u200d'; // zero-width (non-)joiner: invisible, kept inside a word
 const VOWELS = {
   'अ': 'a', 'आ': 'aa', 'इ': 'i', 'ई': 'ee', 'उ': 'u', 'ऊ': 'oo',
   'ए': 'e', 'ऐ': 'ai', 'ओ': 'o', 'औ': 'au', 'ऋ': 'ru', 'ॲ': 'a', 'ऑ': 'o',
@@ -31,7 +40,7 @@ const unitsOf = word => {
   const units = [];
   for (let i = 0; i < word.length; i++) {
     const ch = word[i];
-    if (ch === NUKTA) {continue;}
+    if (ch === NUKTA || JOINERS.includes(ch)) {continue;}
     if (CONSONANTS[ch]) {
       // ज्ञ is said "dny" in Marathi.
       if (ch === 'ज' && word[i + 1] === HALANT && word[i + 2] === 'ञ') {
@@ -39,13 +48,17 @@ const unitsOf = word => {
         i += 2;
         continue;
       }
-      units.push({c: CONSONANTS[ch], v: 'a', implicit: true});
+      const nukta = word[i + 1] === NUKTA && NUKTA_OF[ch];
+      units.push({c: nukta || CONSONANTS[ch], v: 'a', implicit: true, k: ch});
       continue;
     }
     const last = units[units.length - 1];
     if (SIGNS[ch] && last?.c !== undefined) {
       last.v = SIGNS[ch];
       last.implicit = false;
+    } else if (SIGNS[ch] && last?.v) {
+      // अ‍ॅ, अ‍ॉ: the sign only shades the vowel already written.
+      last.v = SIGNS[ch];
     } else if (ch === HALANT && last?.c !== undefined) {
       last.v = '';
       last.implicit = false;
@@ -60,9 +73,10 @@ const unitsOf = word => {
       units.push({raw: String(DIGITS.indexOf(ch))});
     } else if (ch === '।' || ch === '॥') {
       units.push({raw: '.'});
-    } else {
+    } else if (!isDevanagari(ch)) {
       units.push({raw: ch});
     }
+    // Any other Devanagari mark has no Latin spelling: leave it out.
   }
   return units;
 };
@@ -70,41 +84,66 @@ const unitsOf = word => {
 const sounds = u => u.c !== undefined && u.v !== '';
 
 const wordToLatin = (word, suffix) => {
+  if (WORDS[word]) {return WORDS[word];}
   const units = unitsOf(word);
   const cons = units.filter(u => u.c !== undefined);
   if (!cons.length) {return units.map(u => u.raw ?? u.v ?? (u.nasal ? 'n' : '')).join('');}
+  const syllablesAtStart = units.filter(u => u.c !== undefined || u.v).length;
 
-  // Drop the silent final "a", except after a cluster (समुद्र → samudra).
   const lastIdx = units.length - 1 - [...units].reverse().findIndex(u => u.c !== undefined);
   const last = units[lastIdx];
   const beforeLast = units[lastIdx - 1];
-  const onlyTrailing = units.slice(lastIdx + 1).every(u => u.raw !== undefined);
-  if (last.implicit && onlyTrailing && !(beforeLast && beforeLast.joined) && cons.length > 1) {
+  const tail = units.slice(lastIdx + 1);
+  // A nasal on the last "a" is said as a short "a" (होतं → hota, थोडं → thoda).
+  const softEnd = last.implicit && tail.length && tail[0].nasal &&
+    tail.slice(1).every(u => u.raw !== undefined || u.c === 'y');
+  if (softEnd) {tail[0].silent = true;}
+  // …and before a final य (बुडतंय → budtay).
+  if (last.c === 'y' && last.implicit && units[lastIdx - 1]?.nasal && units[lastIdx - 2]?.implicit) {
+    units[lastIdx - 1].silent = true;
+  }
+  // Drop the silent final "a" (एक → ek, मालवण → maalvan), except after a
+  // cluster (समुद्र → samudra) unless that cluster is one doubled letter
+  // (रद्द → radd).
+  const onlyTrailing = tail.every(u => u.raw !== undefined);
+  const geminate = beforeLast?.joined && beforeLast.k === last.k;
+  if (last.implicit && onlyTrailing && (!beforeLast?.joined || geminate) && syllablesAtStart > 1) {
     last.v = '';
   }
-  // A middle "a" between two sounded syllables goes too (मालवण → maalvan).
+  // A middle "a" between two sounded syllables goes too (मालवण → maalvan,
+  // तुमच्या → tumchya).
+  const soundsNext = i => {
+    const next = units[i + 1];
+    if (!next) {return false;}
+    if (sounds(next)) {return true;}
+    // Before a consonant joined to य (च्या, म्या) the "a" goes; before other
+    // clusters it stays (नमस्कार → namaskaar, सुरक्षित → surakshit).
+    return !!next.joined && units[i + 2]?.c === 'y' && sounds(units[i + 2]);
+  };
   for (let i = lastIdx - 1; i > 0; i--) {
     const u = units[i];
     const prev = units[i - 1];
-    const next = units[i + 1];
     if (u.implicit && prev && (prev.v || prev.c === undefined) && prev.raw === undefined &&
-        !prev.joined && next && sounds(next)) {
+        !prev.joined && soundsNext(i)) {
       u.v = '';
     }
   }
 
-  // Casual spelling shortens a long vowel at the end of a longer word
-  // (पाणी → paani, किती → kiti), as the phrasebook writes them.
+  // Casual spelling writes a final "aa" short (का → ka, आला → aala), and a
+  // final "ee"/"oo" short in a longer word (पाणी → paani, किती → kiti).
   const syllables = units.filter(u => u.v).length;
   const end = units[units.length - 1];
   // A case ending joined to a name (Malvan-ला) is short too.
-  if ((syllables > 1 || suffix) && end && end.c !== undefined && SHORT_END[end.v]) {
+  if (end && end.c !== undefined && SHORT_END[end.v] &&
+      (end.v === 'aa' || syllables > 1 || suffix)) {
     end.v = SHORT_END[end.v];
   }
 
   let out = '';
   units.forEach((u, i) => {
-    if (u.nasal) {
+    if (u.nasal && u.silent) {
+      // said as the vowel before it
+    } else if (u.nasal) {
       const next = units[i + 1];
       out += next && ['p', 'ph', 'b', 'bh', 'm'].includes(next.c) ? 'm' : 'n';
     } else if (u.raw !== undefined) {
@@ -126,7 +165,7 @@ export const transliterate = text => {
     word = '';
   };
   for (const ch of s) {
-    if (isDevanagari(ch) && ch !== '।' && ch !== '॥') {
+    if ((isDevanagari(ch) && ch !== '।' && ch !== '॥') || (word && JOINERS.includes(ch))) {
       word += ch;
     } else {
       flush();

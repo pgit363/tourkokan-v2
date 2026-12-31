@@ -24,6 +24,7 @@ import {
 } from '../../Services/phrasebook/phrases';
 import {getDialect, saveDialect} from '../../Services/phrasebook/history';
 import {speak, canInstallVoice, installVoice} from '../../Services/phrasebook/speech';
+import {translatorSupported} from '../../Services/translator/translate';
 import {C} from './theme';
 import VoiceSettings from './VoiceSettings';
 
@@ -125,6 +126,8 @@ const PhrasebookScreen = ({navigation, route}) => {
           )}
         </View>
       )}
+      {/* The translator is Android only for now (see react-native.config.js). */}
+      {translatorSupported && (
       <TouchableOpacity
         style={s.translateBar}
         onPress={() => navigation.navigate(STRING.SCREEN.TRANSLATE)}
@@ -138,6 +141,7 @@ const PhrasebookScreen = ({navigation, route}) => {
         </View>
         <Ionicons name="chevron-forward" size={20} color={C.white} />
       </TouchableOpacity>
+      )}
       <View style={s.search}>
         <Ionicons name="search-outline" size={20} color={C.oceanMid} />
         <TextInput
