@@ -673,7 +673,7 @@ const s = StyleSheet.create(scaleFontSizes({
   sideText: {fontSize: 12, color: C.oceanDeep, fontWeight: '500'},
   mic: {
     width: 76, height: 76, borderRadius: 38, backgroundColor: C.gold,
-    alignItems: 'center', justifyContent: 'center', elevation: 3,
+    alignItems: 'center', justifyContent: 'center',
   },
   micOn: {backgroundColor: C.stRed},
   listening: {textAlign: 'center', fontSize: 14, fontWeight: '600', color: C.stRed},
