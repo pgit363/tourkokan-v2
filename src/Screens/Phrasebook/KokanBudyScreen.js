@@ -347,7 +347,10 @@ const KokanBudyScreen = ({navigation, route}) => {
             accessibilityRole="tab"
             accessibilityState={{selected: on}}>
             <Text style={[s.segText, on && s.segTextOn]} numberOfLines={1}>
-              {t(d === 'mr' ? 'PHRASEBOOK.DIALECT_MR' : 'PHRASEBOOK.DIALECT_MAL')}
+              {/* Beside the language box there is room for one word each. */}
+              {translatorSupported
+                ? t(d === 'mr' ? 'PHRASEBOOK.DIALECT_MR_SHORT' : 'PHRASEBOOK.DIALECT_MAL_SHORT')
+                : t(d === 'mr' ? 'PHRASEBOOK.DIALECT_MR' : 'PHRASEBOOK.DIALECT_MAL')}
             </Text>
           </TouchableOpacity>
         );

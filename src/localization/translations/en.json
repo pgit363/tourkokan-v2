@@ -2074,6 +2074,8 @@
     "RECENT": "Recent cards",
     "DIALECT_MR": "Marathi · मराठी",
     "DIALECT_MAL": "Malvani · मालवणी",
+    "DIALECT_MR_SHORT": "Marathi",
+    "DIALECT_MAL_SHORT": "Malvani",
     "SEARCH": "Search: ticket, water, toilet…",
     "CLEAR_SEARCH": "Clear search",
     "CAT": {

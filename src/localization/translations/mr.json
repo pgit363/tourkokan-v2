@@ -2074,6 +2074,8 @@
     "RECENT": "अलीकडची कार्डे",
     "DIALECT_MR": "मराठी",
     "DIALECT_MAL": "मालवणी",
+    "DIALECT_MR_SHORT": "मराठी",
+    "DIALECT_MAL_SHORT": "मालवणी",
     "SEARCH": "शोधा: तिकीट, पाणी, शौचालय…",
     "CLEAR_SEARCH": "शोध पुसा",
     "CAT": {
