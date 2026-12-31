@@ -9,6 +9,12 @@ const log = createLogger('Speech');
 let ready = null; // Promise<{ok, lang}>
 let current = null; // the language the voice is set to now
 
+// Well below the engine's normal pace: Google's Marathi voice runs fast,
+// and a listener at a bus stand needs every word. (Android counts 1.0 as
+// normal, iOS 0.5, so 0.3 is slow on both.)
+const MARATHI_RATE = 0.3;
+const OTHER_RATE = Platform.OS === 'ios' ? 0.42 : 0.8;
+
 const pickLanguage = voices => {
   const langs = (voices || [])
     .filter(v => !v.notInstalled)
@@ -34,7 +40,7 @@ export const initSpeech = () => {
       if (!lang) {return {ok: false, reason: 'no_voice'};}
       await Tts.setDefaultLanguage(lang);
       current = lang;
-      Tts.setDefaultRate(Platform.OS === 'ios' ? 0.42 : 0.85);
+      Tts.setDefaultRate(MARATHI_RATE);
       return {ok: true, lang};
     } catch (e) {
       log.warn('tts voice', e);
@@ -53,6 +59,7 @@ export const speak = async text => {
       await Tts.setDefaultLanguage(status.lang);
       current = status.lang;
     }
+    Tts.setDefaultRate(MARATHI_RATE);
     Tts.stop();
     Tts.speak(String(text).replace(/_{2,}/g, ' '));
   } catch (e) {
@@ -82,7 +89,7 @@ export const speakIn = async (text, locale) => {
       await Tts.setDefaultLanguage(voice.language);
       current = voice.language;
     }
-    Tts.setDefaultRate(Platform.OS === 'ios' ? 0.45 : 0.9);
+    Tts.setDefaultRate(OTHER_RATE);
     Tts.stop();
     if (text) {Tts.speak(String(text));}
     return {ok: true, lang: voice.language};

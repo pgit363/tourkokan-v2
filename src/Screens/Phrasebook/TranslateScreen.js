@@ -104,6 +104,7 @@ const TranslateScreen = ({navigation}) => {
         setResult(null);
         if (res.reason === 'model_missing') {
           setMissing([...new Set([from, to])].filter(c => c !== 'en'));
+          setNotice({error: false, text: t('TRANSLATE.NEEDS_DOWNLOAD')});
         } else {
           setNotice({error: true, text: t('TRANSLATE.TRANSLATE_FAILED')});
         }
@@ -224,13 +225,17 @@ const TranslateScreen = ({navigation}) => {
 
   const langSide = (code, tappable) => {
     const l = languageByCode(code);
+    // "English · English" says nothing; show "Change" under it instead.
+    const sub = name(code) !== l?.native ? name(code) : tappable ? t('TRANSLATE.CHANGE') : '';
     const body = (
       <>
         <Text style={s.langNative} numberOfLines={1}>{l?.native}</Text>
-        <View style={s.langSub}>
-          <Text style={s.langUi} numberOfLines={1}>{name(code)}</Text>
-          {tappable && <Ionicons name="chevron-down" size={14} color={C.headerSub} />}
-        </View>
+        {!!sub && (
+          <View style={s.langSub}>
+            <Text style={s.langUi} numberOfLines={1}>{sub}</Text>
+            {tappable && <Ionicons name="chevron-down" size={14} color={C.headerSub} />}
+          </View>
+        )}
       </>
     );
     return tappable ? (
@@ -298,7 +303,9 @@ const TranslateScreen = ({navigation}) => {
             <View style={s.downloadText}>
               <Text style={s.downloadTitle}>{t('TRANSLATE.DOWNLOAD_TITLE')}</Text>
               <Text style={s.downloadBody}>
-                {t('TRANSLATE.DOWNLOAD_BODY', {langs: missing.map(name).join(', ')})}
+                {t(missing.length === 1 ? 'TRANSLATE.DOWNLOAD_BODY_ONE' : 'TRANSLATE.DOWNLOAD_BODY', {
+                  langs: missing.map(name).join(', '),
+                })}
               </Text>
               {downloading ? (
                 <View style={s.downloadingRow}>
