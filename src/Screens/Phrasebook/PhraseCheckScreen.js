@@ -133,10 +133,13 @@ const PhraseCheckScreen = ({navigation, route}) => {
             <Text style={s.askEn}>{askedMeaning.text}</Text>
           </View>
           <TouchableOpacity
-            style={s.playBig}
+            style={[s.playBig, asked.open && s.playBigOff]}
             onPress={() => speak(asked.line)}
+            disabled={asked.open}
             accessibilityRole="button"
-            accessibilityLabel={t('PHRASEBOOK.PLAY')}>
+            accessibilityLabel={t('PHRASEBOOK.PLAY')}
+            accessibilityHint={asked.open ? t('PHRASEBOOK.FILL_BLANK_FIRST') : undefined}
+            accessibilityState={{disabled: asked.open}}>
             <Ionicons name="volume-high" size={22} color={C.white} />
           </TouchableOpacity>
         </View>
@@ -262,6 +265,7 @@ const s = StyleSheet.create(scaleFontSizes({
   askLine: {fontSize: 20, fontWeight: '700', color: C.ink, lineHeight: 28},
   askEn: {fontSize: 13, color: C.textLight},
   playBig: {width: 48, height: 48, borderRadius: 24, backgroundColor: C.oceanDeep, alignItems: 'center', justifyContent: 'center'},
+  playBigOff: {opacity: 0.35},
   row: {flexDirection: 'row', gap: 12},
   field: {gap: 6},
   label: {fontSize: 13, fontWeight: '500', color: '#2D3A42'},

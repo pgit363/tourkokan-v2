@@ -7,6 +7,7 @@ import {
   BLANK,
   fillLine,
   renderPhrase,
+  hasOpenBlank,
   searchPhrases,
   formatAmount,
   formatTimeMr,
@@ -174,5 +175,21 @@ describe('history', () => {
     expect(await getDialect()).toBe('mal');
     await saveDialect('nonsense');
     expect(await getDialect()).toBe('mr');
+  });
+});
+
+describe('blanks', () => {
+  test('a line with an empty blank is open, and closed once it is filled', () => {
+    expect(hasOpenBlank('{place}ला बस कधी आहे?', {})).toBe(true);
+    expect(hasOpenBlank('{place}ला बस कधी आहे?', {place: ''})).toBe(true);
+    expect(hasOpenBlank('{place}ला बस कधी आहे?', {place: 'Malvan'})).toBe(false);
+    expect(hasOpenBlank('{place}ला बस कधी आहे?', {place: {en: 'Malvan', mr: 'मालवण'}})).toBe(false);
+    expect(hasOpenBlank('नमस्कार', {})).toBe(false);
+  });
+
+  test('renderPhrase says when its line is open', () => {
+    const p = {text: {en: 'Bus to {place}?', mr: '{place}ला बस?', mal: '{place}क बस?'}, say: {mr: '{place}la bas?', mal: '{place}ka bas?'}};
+    expect(renderPhrase(p, 'mr', {}).open).toBe(true);
+    expect(renderPhrase(p, 'mal', {place: 'Kudal'}).open).toBe(false);
   });
 });

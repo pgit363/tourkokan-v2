@@ -40,8 +40,10 @@ BudyGlyph.propTypes = {
 const KokanBudyCard = ({navigation}) => {
   const {t} = useTranslation();
   const {isTablet} = useResponsive();
-  const title = t('HOME.BUDY_TITLE');
-  const sub = t('HOME.BUDY_SUB');
+  // Always English, whatever the app's language: the card speaks to the
+  // visitor who can't read Marathi, not to the Marathi reader holding the phone.
+  const title = t('HOME.BUDY_TITLE', {lng: 'en'});
+  const sub = t('HOME.BUDY_SUB', {lng: 'en'});
   return (
     <TouchableOpacity
       style={s.card}

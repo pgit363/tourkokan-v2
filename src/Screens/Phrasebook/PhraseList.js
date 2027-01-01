@@ -35,12 +35,17 @@ const PhraseRow = ({phrase, dialect, values, lang, onPlay, onShow}) => {
         <Text style={s.line}>{r.line}</Text>
       </View>
       <View style={s.cardActions}>
+        {/* Off until the blank is filled (on the card it opens): the voice
+            would read the sentence with a gap in it. */}
         <TouchableOpacity
-          style={s.playBtn}
+          style={[s.playBtn, r.open && s.playBtnOff]}
           onPress={() => onPlay(r.line)}
+          disabled={r.open}
           accessibilityRole="button"
-          accessibilityLabel={t('PHRASEBOOK.PLAY')}>
-          <Ionicons name="volume-high-outline" size={20} color={C.oceanDeep} />
+          accessibilityLabel={t('PHRASEBOOK.PLAY')}
+          accessibilityHint={r.open ? t('PHRASEBOOK.FILL_BLANK_FIRST') : undefined}
+          accessibilityState={{disabled: r.open}}>
+          <Ionicons name="volume-high-outline" size={20} color={r.open ? C.textLight : C.oceanDeep} />
         </TouchableOpacity>
         <TouchableOpacity
           style={s.showBtn}
@@ -214,6 +219,7 @@ const s = StyleSheet.create(scaleFontSizes({
   line: {fontSize: 20, fontWeight: '700', color: C.ink, lineHeight: 28},
   cardActions: {gap: 8},
   playBtn: {width: 44, height: 44, borderRadius: 22, backgroundColor: C.oceanTint, alignItems: 'center', justifyContent: 'center'},
+  playBtnOff: {opacity: 0.45},
   showBtn: {
     width: 44, height: 44, borderRadius: 22, borderWidth: 1, borderColor: '#D9E3E5',
     alignItems: 'center', justifyContent: 'center',

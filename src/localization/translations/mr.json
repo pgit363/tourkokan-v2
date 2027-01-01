@@ -664,8 +664,8 @@
     "VIEW_SPOT": "पहा",
     "SPONSORED": "प्रायोजित",
     "GET_AROUND": "फिरण्यासाठी",
-    "BUDY_TITLE": "पर्यटकांशी बोलायचंय?",
-    "BUDY_SUB": "कोकण बडी · त्यांच्या भाषेत भाषांतर",
+    "BUDY_TITLE": "Can't speak Marathi?",
+    "BUDY_SUB": "Ask Kokan Budy · works offline",
     "TILE_BUS": "बस वेळापत्रक",
     "TILE_STAYS": "निवास",
     "TILE_MY_TRIPS": "माझ्या ट्रिप्स",
@@ -2106,7 +2106,8 @@
     "ASK_IN_MARATHI": "Ask Kokan Budy",
     "ASK_IN_MARATHI_MR": "कोकण बडीला विचारा",
     "TAB_TRANSLATE": "भाषांतर",
-    "TAB_PHRASES": "तयार वाक्ये"
+    "TAB_PHRASES": "तयार वाक्ये",
+    "FILL_BLANK_FIRST": "आधी रिकामी जागा भरा"
   },
   "PHRASE_CHECK": {
     "TITLE_FARE": "भाडे तपासा",

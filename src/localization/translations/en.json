@@ -2106,7 +2106,8 @@
     "ASK_IN_MARATHI": "Ask Kokan Budy",
     "ASK_IN_MARATHI_MR": "कोकण बडीला विचारा",
     "TAB_TRANSLATE": "Translate",
-    "TAB_PHRASES": "Ready phrases"
+    "TAB_PHRASES": "Ready phrases",
+    "FILL_BLANK_FIRST": "Fill in the blank first"
   },
   "PHRASE_CHECK": {
     "TITLE_FARE": "Check the fare",

@@ -59,12 +59,20 @@ export const fillLine = (template, values = {}, lang = 'mr') => {
 };
 
 /** The phrase as shown for a dialect: {en, line, say}. */
+/** Whether a line still has a {slot} with nothing filled into it. */
+export const hasOpenBlank = (template, values = {}) =>
+  [...String(template || '').matchAll(/\{([a-z]+)\}/g)].some(
+    m => !pick(values[m[1]], 'deva'),
+  );
+
 export const renderPhrase = (phrase, dialect = 'mr', values = {}) => {
   const d = DIALECTS.includes(dialect) ? dialect : 'mr';
   return {
     en: fillLine(phrase.text.en, values, 'en'),
     line: fillLine(phrase.text[d], values, d),
     say: fillLine(phrase.say[d], values, 'say'),
+    // A line with a blank is not read aloud: the voice would skip the gap.
+    open: hasOpenBlank(phrase.text[d], values),
   };
 };
 
