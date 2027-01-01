@@ -616,6 +616,25 @@ const ItineraryScreen = ({navigation, route}) => {
     setTimeout(() => setTimesFor(index), SHEET_HANDOFF_MS);
   }, [actionsFor]);
 
+  // The whole trip as it is now, unsaved changes and all; a day's road only
+  // where it still fits the day's order. Kept from one render to the next:
+  // made afresh each time, they had the whole-trip map decode every day's
+  // road again whenever this screen redrew.
+  const shownDays = shown?.days;
+  const wholeDays = useMemo(
+    () => (shownDays || []).map((d, i) => viewOf(draft?.[i] ?? null, d)),
+    [shownDays, draft],
+  );
+  const wholeRoads = useMemo(() => {
+    const out = {};
+    (shownDays || []).forEach((d, i) => {
+      if (!draft?.[i] || sameOrder(draft[i], d)) {
+        out[d.day] = tripRoads[d.day];
+      }
+    });
+    return out;
+  }, [shownDays, draft, tripRoads]);
+
   // A reopened trip is already whole; a generation still in flight from an
   // earlier screen must not replace it with a spinner.
   if (generating && !saved) {
@@ -661,15 +680,6 @@ const ItineraryScreen = ({navigation, route}) => {
   // lines on the map until it is saved.
   const roadFits = !draftDay || sameOrder(draftDay, current);
 
-  // The whole trip as it is now, unsaved changes and all; a day's road only
-  // where it still fits the day's order.
-  const wholeDays = days.map((d, i) => viewOf(draft?.[i] ?? null, d));
-  const wholeRoads = {};
-  days.forEach((d, i) => {
-    if (!draft?.[i] || sameOrder(draft[i], d)) {
-      wholeRoads[d.day] = tripRoads[d.day];
-    }
-  });
   const wholeStops = wholeDays.reduce((n, d) => n + (d.stops?.length || 0), 0);
 
   const openStop = stop => {

@@ -38,8 +38,10 @@ import PropTypes from 'prop-types';
 import GlobalText from '../Customs/Text';
 import MapTypeToggle, {useMapType} from './MapTypeToggle';
 import {
+  cornersOf,
   keepToDistrict,
   letMapRoam,
+  regionFor,
   useDistrictZoom,
 } from '../../Services/mapBounds';
 import {shortName} from './PlaceMarker';
@@ -59,14 +61,6 @@ import {
   needsRoute,
   roadPieces,
 } from '../../Services/tripMap';
-
-/** Sindhudurg, for the moment before the map has fitted the day. */
-const DISTRICT = {
-  latitude: 16.05,
-  longitude: 73.55,
-  latitudeDelta: 0.7,
-  longitudeDelta: 0.7,
-};
 
 const NO_STOPS = {stops: []};
 
@@ -222,35 +216,44 @@ const TripDayMap = ({
     setSelectedKey(null);
   }, [dayNumber, pointsKey]);
 
-  const fit = useCallback(() => {
-    const coords = [...straight, ...roadLine];
-    if (!mapRef.current || coords.length === 0) {
-      return;
-    }
-    if (coords.length === 1) {
-      mapRef.current.animateToRegion(
-        {...coords[0], latitudeDelta: 0.04, longitudeDelta: 0.04},
-        300,
-      );
-      return;
-    }
-    mapRef.current.fitToCoordinates(coords, {
-      // Layout points on both platforms: react-native-maps scales them by
-      // density itself on Android. The sides leave room for a pin's label,
-      // which is centred on its point; the bottom keeps pins clear of the card.
-      edgePadding: {top: 60, right: 80, bottom: 60, left: 80},
-      animated: true,
-    });
-  }, [straight, roadLine]);
+  // The corners of the box round the stops and the road: the same fit as
+  // every point of the road, without sending them all over the bridge.
+  const fit = useCallback(
+    animated => {
+      const corners = cornersOf([...straight, ...roadLine]);
+      if (!mapRef.current || corners.length === 0) {
+        return;
+      }
+      if (corners.length === 1) {
+        mapRef.current.animateToRegion(
+          {...corners[0], latitudeDelta: 0.04, longitudeDelta: 0.04},
+          animated ? 300 : 0,
+        );
+        return;
+      }
+      mapRef.current.fitToCoordinates(corners, {
+        // Layout points on both platforms: react-native-maps scales them by
+        // density itself on Android. The sides leave room for a pin's label,
+        // which is centred on its point; the bottom keeps pins clear of the
+        // card.
+        edgePadding: {top: 60, right: 80, bottom: 60, left: 80},
+        animated,
+      });
+    },
+    [straight, roadLine],
+  );
 
   // Again when the day changes or its road arrives: the road can run wider
   // than the stops it joins. Not while navigating — the camera is the
-  // traveller's then.
+  // traveller's then. The first fit is not animated: the map opened on the
+  // day's box already, and a glide only kept it from being used.
   const fitRef = useRef(fit);
   fitRef.current = fit;
+  const fitted = useRef(false);
   useEffect(() => {
     if (ready) {
-      fitRef.current();
+      fitRef.current(fitted.current);
+      fitted.current = true;
     }
   }, [ready, pointsKey, roadKey]);
 
@@ -485,11 +488,8 @@ const TripDayMap = ({
         <MapView
           ref={mapRef}
           style={s.map}
-          initialRegion={
-            points[0]
-              ? {...straight[0], latitudeDelta: 0.2, longitudeDelta: 0.2}
-              : DISTRICT
-          }
+          // On the day's stops, or on Sindhudurg when none has a position.
+          initialRegion={regionFor(straight)}
           // Free while navigating: from the road into the district, the
           // traveller and the next stop may be far apart.
           minZoomLevel={navigating ? 3 : minZoom}

@@ -25,20 +25,17 @@ import {useTranslation} from 'react-i18next';
 import PropTypes from 'prop-types';
 import GlobalText from '../Customs/Text';
 import MapTypeToggle, {useMapType} from './MapTypeToggle';
-import {keepToDistrict, useDistrictZoom} from '../../Services/mapBounds';
+import {
+  cornersOf,
+  keepToDistrict,
+  regionFor,
+  useDistrictZoom,
+} from '../../Services/mapBounds';
 import {shortName} from './PlaceMarker';
 import {placeName} from './PlanEditor';
 import {C} from '../Marketplace/theme';
 import {formatClock} from '../../Services/CommonMethods';
 import {dayColor, mapStops, roadPieces} from '../../Services/tripMap';
-
-/** Sindhudurg, for the moment before the map has fitted the trip. */
-const DISTRICT = {
-  latitude: 16.05,
-  longitude: 73.55,
-  latitudeDelta: 0.7,
-  longitudeDelta: 0.7,
-};
 
 /** Height of a selected pin's name, and of the space balancing it above. */
 const LABEL_H = 22;
@@ -179,35 +176,43 @@ const TripWholeMap = ({
     [allPoints],
   );
 
-  const fit = useCallback(() => {
-    const coords = [
-      ...allPoints.map(({latitude, longitude}) => ({latitude, longitude})),
-      ...lines.flatMap(l => l.pieces.flatMap(p => p.coordinates)),
-    ];
-    if (!mapRef.current || coords.length === 0) {
-      return;
-    }
-    if (coords.length === 1) {
-      mapRef.current.animateToRegion(
-        {...coords[0], latitudeDelta: 0.04, longitudeDelta: 0.04},
-        300,
-      );
-      return;
-    }
-    mapRef.current.fitToCoordinates(coords, {
-      edgePadding: {top: 60, right: 40, bottom: 50, left: 40},
-      animated: true,
-    });
-  }, [allPoints, lines]);
+  // The corners of the box round every place and road: the same fit as
+  // every point of a week of roads, without sending them all over the bridge.
+  const fit = useCallback(
+    animated => {
+      const corners = cornersOf([
+        ...allPoints,
+        ...lines.flatMap(l => l.pieces.flatMap(p => p.coordinates)),
+      ]);
+      if (!mapRef.current || corners.length === 0) {
+        return;
+      }
+      if (corners.length === 1) {
+        mapRef.current.animateToRegion(
+          {...corners[0], latitudeDelta: 0.04, longitudeDelta: 0.04},
+          animated ? 300 : 0,
+        );
+        return;
+      }
+      mapRef.current.fitToCoordinates(corners, {
+        edgePadding: {top: 60, right: 40, bottom: 50, left: 40},
+        animated,
+      });
+    },
+    [allPoints, lines],
+  );
 
   // Once the map is ready, when the places change, and once more when the
   // last road has come in — not as each one arrives, which would pull the
-  // map from under a traveller already looking around.
+  // map from under a traveller already looking around. The first fit is not
+  // animated: the map opened on the trip's box already.
   const fitRef = useRef(fit);
   fitRef.current = fit;
+  const fitted = useRef(false);
   useEffect(() => {
     if (ready) {
-      fitRef.current();
+      fitRef.current(fitted.current);
+      fitted.current = true;
     }
   }, [ready, pointsKey, loading]);
 
@@ -252,16 +257,9 @@ const TripWholeMap = ({
         <MapView
           ref={mapRef}
           style={s.map}
-          initialRegion={
-            allPoints[0]
-              ? {
-                  latitude: allPoints[0].latitude,
-                  longitude: allPoints[0].longitude,
-                  latitudeDelta: 0.4,
-                  longitudeDelta: 0.4,
-                }
-              : DISTRICT
-          }
+          // On the whole trip's places, or on Sindhudurg when none has a
+          // position.
+          initialRegion={regionFor(allPoints)}
           minZoomLevel={minZoom}
           onMapReady={() => {
             keepToDistrict(mapRef.current);
