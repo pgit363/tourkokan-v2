@@ -305,6 +305,12 @@ const HomeScreen = ({navigation, route, ...props}) => {
   const [mode, setMode] = useState(true);
   const {modal: connectivityModal, ensureOnline} = useConnectivityGate();
   const {isTablet, width: rWidth, contentWidth} = useResponsive();
+  // The splash ad is a 1080x1920 (9:16) creative. It is fitted to the window
+  // as it is now, not the screen at launch, so it still fits in split screen
+  // or after a rotation, with room around it.
+  const {width: winW, height: winH} = useWindowDimensions();
+  const splashW = Math.round(Math.min(winW - 48, (winH * 0.82 * 9) / 16));
+  const splashSize = {width: splashW, height: Math.round((splashW * 16) / 9)};
   // Hero: keep phone ratio on phones; cap height on tablets so it isn't a
   // ~600dp stretched/cropped band.
   const heroHeight = isTablet
@@ -1131,10 +1137,7 @@ const HomeScreen = ({navigation, route, ...props}) => {
         isVisible={showSplash}
         onBackdropPress={() => setShowSplash(false)}
         overlayStyle={{padding: 0, backgroundColor: 'transparent', elevation: 0}}>
-        <View style={s.splashWrap}>
-          <TouchableOpacity onPress={() => setShowSplash(false)} style={s.splashClose}>
-            <Ionicons name="close-circle" size={30} color={C.white} />
-          </TouchableOpacity>
+        <View style={[s.splashWrap, splashSize]}>
           {splashBanner[0] && (
             <TouchableOpacity
               activeOpacity={1}
@@ -1170,6 +1173,16 @@ const HomeScreen = ({navigation, route, ...props}) => {
               />
             </TouchableOpacity>
           )}
+          {/* After the creative, so it is on top for taps as well as drawing:
+              on Android a tap on it went through to the ad's link. */}
+          <TouchableOpacity
+            onPress={() => setShowSplash(false)}
+            style={s.splashClose}
+            hitSlop={8}
+            accessibilityRole="button"
+            accessibilityLabel={t('BUTTON.CLOSE')}>
+            <Ionicons name="close" size={22} color={C.white} />
+          </TouchableOpacity>
         </View>
       </Overlay>
     </View>
@@ -1466,17 +1479,24 @@ const s = StyleSheet.create({
   modeNoteText: {flex: 1, fontSize: 11, color: C.textLight, lineHeight: 16},
 
   // ── Splash ──
+  // Its size comes from splashSize, fitted to the window.
   splashWrap: {
-    width: DIMENSIONS.screenWidth * 0.85,
-    height: DIMENSIONS.screenHeight * 0.7,
     alignItems: 'center',
     justifyContent: 'center',
   },
+  // Inside the creative's corner, so it can never be pushed off-screen, on a
+  // dark disc that reads on any artwork.
   splashClose: {
     position: 'absolute',
-    top: -15,
-    right: -15,
+    top: 10,
+    right: 10,
     zIndex: 10,
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: 'rgba(13,61,74,0.72)',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   splashImg: {width: '100%', height: '100%', borderRadius: 10, resizeMode: 'cover'},
 });

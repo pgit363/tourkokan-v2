@@ -203,7 +203,11 @@ const s = StyleSheet.create({
     justifyContent: 'center',
   },
   badgeText: {fontSize: 10.5, fontWeight: '800', color: '#FFFFFF'},
+  // The full tile width, not the text's own: sized to its measured width,
+  // Android drew the text a hair wider, wrapped it, and clipped the second
+  // line (in Marathi, "माझ्या ट्रिप्स" showed as "माझ्या").
   label: {
+    alignSelf: 'stretch',
     fontSize: 12.5,
     // Room for Devanagari's vowel signs above and below the line.
     lineHeight: 17,
