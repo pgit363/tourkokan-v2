@@ -169,6 +169,17 @@ export const inDistrict = (latitude, longitude) => {
 export const allInDistrict = points =>
   (points || []).every(p => inDistrict(p?.latitude, p?.longitude));
 
+/**
+ * The points a map should frame: the ones in the district when there are
+ * any, otherwise all of them. One listing in Mumbai among places in
+ * Sindhudurg otherwise pulls the map out to sea between the two; its pin
+ * still shows, and its card still moves the map to it.
+ */
+export const framedPoints = points => {
+  const inside = (points || []).filter(p => inDistrict(p?.latitude, p?.longitude));
+  return inside.length ? inside : points || [];
+};
+
 const bound = (map, northEast, southWest) => {
   try {
     map?.setMapBoundaries?.(northEast, southWest);

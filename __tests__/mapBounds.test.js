@@ -7,6 +7,7 @@ import {
   allInDistrict,
   boundsOf,
   cornersOf,
+  framedPoints,
   inDistrict,
   minZoomFor,
   regionFor,
@@ -107,5 +108,24 @@ describe('opening a map on its places', () => {
     ]);
     expect(cornersOf([malvan, malvan])).toEqual([malvan]);
     expect(cornersOf([])).toEqual([]);
+  });
+});
+
+describe('framedPoints', () => {
+  const malvan = {latitude: '16.0594', longitude: '73.4707'};
+  const kudal = {latitude: '16.0064', longitude: '73.6856'};
+  const mumbai = {latitude: '19.10038', longitude: '72.91504'};
+
+  it('leaves out a listing far outside the district when places in it were found', () => {
+    expect(framedPoints([mumbai, malvan, kudal])).toEqual([malvan, kudal]);
+  });
+
+  it('frames everything when nothing found is in the district', () => {
+    expect(framedPoints([mumbai])).toEqual([mumbai]);
+  });
+
+  it('is empty for nothing', () => {
+    expect(framedPoints([])).toEqual([]);
+    expect(framedPoints(undefined)).toEqual([]);
   });
 });

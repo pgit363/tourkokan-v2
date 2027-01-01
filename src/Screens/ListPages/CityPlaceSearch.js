@@ -23,6 +23,7 @@ import {mapProvider} from '../../Services/mapProvider';
 import {
   allInDistrict,
   cornersOf,
+  framedPoints,
   keepToDistrict,
   letMapRoam,
   regionFor,
@@ -222,7 +223,7 @@ const CityPlaceSearch = ({navigation, route}) => {
     }
     cardsMoved.current = false;
     if (mapReady.current) {
-      fitMap(results.filter(hasCoords), true);
+      fitMap(framedPoints(results.filter(hasCoords)), true);
     }
   }, [results, activeView]);
 
@@ -613,7 +614,8 @@ const CityPlaceSearch = ({navigation, route}) => {
   // ── Map view — map or satellite + horizontal scrollable card list ───────────
   const renderMapView = () => {
     const markers = results.filter(hasCoords);
-    const mapHeld = allInDistrict(cornersOf(markers));
+    const framed = framedPoints(markers);
+    const mapHeld = allInDistrict(cornersOf(framed));
     // Horizontal card list shows only current page items (not accumulated pages)
     const pageMarkers = pageItems.filter(hasCoords);
 
@@ -629,11 +631,11 @@ const CityPlaceSearch = ({navigation, route}) => {
             minZoomLevel={mapHeld ? minZoom : 3}
             onMapReady={() => {
               mapReady.current = true;
-              fitMap(markers, false);
+              fitMap(framed, false);
             }}
             // On what was found, or on Sindhudurg until something is: it used
             // to open on Goa at 2.5° and fly in, loading its tiles twice.
-            initialRegion={regionFor(markers)}>
+            initialRegion={regionFor(framed)}>
             {markers.map(item => (
               <Marker
                 key={String(item.id)}
