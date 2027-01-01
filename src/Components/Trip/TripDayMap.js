@@ -156,6 +156,7 @@ const TripDayMap = ({
   straightNote,
   navigation,
   bottomOffset = 14,
+  active = true,
 }) => {
   const {t, i18n} = useTranslation();
   const mapRef = useRef(null);
@@ -297,6 +298,13 @@ const TripDayMap = ({
   useEffect(() => {
     endNavigation();
   }, [dayNumber, endNavigation]);
+  // Likewise when the plan screen shows its list in the map's place: it
+  // keeps the map built underneath instead of unmounting it.
+  useEffect(() => {
+    if (!active) {
+      endNavigation();
+    }
+  }, [active, endNavigation]);
 
   const offerGoogle = useCallback(() => {
     Alert.alert(t('TRIP.NAV_NO_LOCATION_TITLE'), t('TRIP.NAV_NO_LOCATION'), [
@@ -836,6 +844,8 @@ TripDayMap.propTypes = {
   straightNote: PropTypes.string,
   navigation: PropTypes.object.isRequired,
   bottomOffset: PropTypes.number,
+  /** False while the map is kept built under a list: no navigating then. */
+  active: PropTypes.bool,
 };
 
 const s = StyleSheet.create({

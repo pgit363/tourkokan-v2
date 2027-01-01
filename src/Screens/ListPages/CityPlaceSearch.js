@@ -29,6 +29,7 @@ import {
   useDistrictZoom,
 } from '../../Services/mapBounds';
 import MapTypeToggle, {useMapType} from '../../Components/Trip/MapTypeToggle';
+import KeptMap from '../../Components/Common/KeptMap';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import LinearGradient from 'react-native-linear-gradient';
 import {connect} from 'react-redux';
@@ -217,12 +218,12 @@ const CityPlaceSearch = ({navigation, route}) => {
   // (see renderMapView), and onMapReady does the first fit.
   useEffect(() => {
     if (activeView !== 'map') {
-      // Leaving the map unmounts it; the next one has to say it is ready.
-      mapReady.current = false;
       return;
     }
     cardsMoved.current = false;
-    if (mapReady.current) fitMap(results.filter(hasCoords), true);
+    if (mapReady.current) {
+      fitMap(results.filter(hasCoords), true);
+    }
   }, [results, activeView]);
 
   /**
@@ -930,56 +931,60 @@ const CityPlaceSearch = ({navigation, route}) => {
         </>
       )}
 
-      {/* Content */}
-      {activeView === 'map' && hasSearched ? (
-        <View style={s.mapWrapper}>
-          {renderMapView()}
-          {/* Over the map, not in its place: each search (one per pause in
-              typing) used to throw the map away and build a new one. */}
-          {isSearching && (
-            <View style={StyleSheet.absoluteFill}>
-              <SkeletonMapView />
-            </View>
-          )}
-        </View>
-      ) : (
-        <FlatList
-          // Remount when results transition empty ↔ loaded: VirtualizedList
-          // otherwise keeps the render window from the initial empty mount,
-          // which blocks onEndReached from ever firing (same issue as
-          // Emergency.js — see its FlatList key comment).
-          key={`results-${hasSearched && results.length > 0 ? 'loaded' : 'empty'}`}
-          data={hasSearched ? results : []}
-          renderItem={activeView === 'grid' ? renderResultGrid : renderResultList}
-          keyExtractor={item => String(item.id)}
-          extraData={`${activeView}_${isLoadingMore}_${isSearching}`}
-          style={s.list}
-          contentContainerStyle={[s.listContent, {paddingBottom: 32 + insets.bottom}]}
-          keyboardShouldPersistTaps="handled"
-          showsVerticalScrollIndicator={false}
-          ListHeaderComponent={ListHeaderComp}
-          ListEmptyComponent={ListEmptyComp}
-          onEndReached={loadMore}
-          onEndReachedThreshold={0.5}
-          onScroll={e => {
-            const {contentOffset, contentSize, layoutMeasurement} = e.nativeEvent;
-            const distanceFromEnd = contentSize.height - layoutMeasurement.height - contentOffset.y;
-            // Manual end-reach fallback: VirtualizedList skips onEndReached
-            // when its internal render window is stale, so drive the same
-            // guarded loadMore from the raw scroll metrics instead.
-            if (distanceFromEnd <= layoutMeasurement.height * 0.5) {
-              loadMore();
-            }
-          }}
-          ListFooterComponent={
-            isLoadingMore ? (
-              <View style={s.loadMoreSpinner}>
-                <ActivityIndicator size="small" color={C.oceanMid} />
+      {/* Content: the list, or the map in the same space. Once opened, the
+          map stays built under the list (see KeptMap). */}
+      <View style={s.mapWrapper}>
+        {hasSearched && (
+          <KeptMap visible={activeView === 'map'}>
+            {renderMapView()}
+            {/* Over the map, not in its place: each search (one per pause in
+                typing) used to throw the map away and build a new one. */}
+            {isSearching && (
+              <View style={StyleSheet.absoluteFill}>
+                <SkeletonMapView />
               </View>
-            ) : null
-          }
-        />
-      )}
+            )}
+          </KeptMap>
+        )}
+        {!(activeView === 'map' && hasSearched) && (
+          <FlatList
+            // Remount when results transition empty ↔ loaded: VirtualizedList
+            // otherwise keeps the render window from the initial empty mount,
+            // which blocks onEndReached from ever firing (same issue as
+            // Emergency.js — see its FlatList key comment).
+            key={`results-${hasSearched && results.length > 0 ? 'loaded' : 'empty'}`}
+            data={hasSearched ? results : []}
+            renderItem={activeView === 'grid' ? renderResultGrid : renderResultList}
+            keyExtractor={item => String(item.id)}
+            extraData={`${activeView}_${isLoadingMore}_${isSearching}`}
+            style={s.list}
+            contentContainerStyle={[s.listContent, {paddingBottom: 32 + insets.bottom}]}
+            keyboardShouldPersistTaps="handled"
+            showsVerticalScrollIndicator={false}
+            ListHeaderComponent={ListHeaderComp}
+            ListEmptyComponent={ListEmptyComp}
+            onEndReached={loadMore}
+            onEndReachedThreshold={0.5}
+            onScroll={e => {
+              const {contentOffset, contentSize, layoutMeasurement} = e.nativeEvent;
+              const distanceFromEnd = contentSize.height - layoutMeasurement.height - contentOffset.y;
+              // Manual end-reach fallback: VirtualizedList skips onEndReached
+              // when its internal render window is stale, so drive the same
+              // guarded loadMore from the raw scroll metrics instead.
+              if (distanceFromEnd <= layoutMeasurement.height * 0.5) {
+                loadMore();
+              }
+            }}
+            ListFooterComponent={
+              isLoadingMore ? (
+                <View style={s.loadMoreSpinner}>
+                  <ActivityIndicator size="small" color={C.oceanMid} />
+                </View>
+              ) : null
+            }
+          />
+        )}
+      </View>
       {guestModal}
       {connectivityModal}
     </View>

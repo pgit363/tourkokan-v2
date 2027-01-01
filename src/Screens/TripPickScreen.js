@@ -39,6 +39,7 @@ import GlobalText from '../Components/Customs/Text';
 import {C} from '../Components/Marketplace/theme';
 import AddToTripButton from '../Components/Trip/AddToTripButton';
 import PlaceMarker from '../Components/Trip/PlaceMarker';
+import KeptMap from '../Components/Common/KeptMap';
 import PlacePickCard from '../Components/Trip/PlacePickCard';
 import {photoOf} from '../Components/Trip/TripStopCard';
 import CachedImage from '../Components/Customs/CachedImage';
@@ -305,106 +306,113 @@ const TripPickScreen = ({navigation}) => {
 
       {loading && places.length === 0 ? (
         <MediaListSkeleton count={6} thumb={64} style={s.skeleton} />
-      ) : onMap ? (
-        <View style={s.mapWrap} onLayout={onMapLayout}>
-          <MapView
-            ref={mapRef}
-            style={s.map}
-            initialRegion={region}
-            minZoomLevel={minZoom}
-            onMapReady={() => {
-              keepToDistrict(mapRef.current);
-              fitMap();
-            }}
-            // Pinch is on by default; the +/- buttons (Android) are not, and a
-            // dense beach cluster is easier to pull apart with a tap than a
-            // pinch on a phone held one-handed.
-            zoomEnabled
-            zoomControlEnabled
-            rotateEnabled={false}
-            pitchEnabled={false}
-            toolbarEnabled={false}>
-            {visible.map(p => (
-              <PlaceMarker
-                key={p.id}
-                place={p}
-                selected={selected?.id === p.id}
-                inTrip={inCart.has(p.id)}
-                onPress={setSelected}
-              />
-            ))}
-          </MapView>
-          {!selected && (
-            <>
-              <View style={s.mapHint} pointerEvents="none">
-                <Ionicons
-                  name="hand-left-outline"
-                  size={15}
-                  color={C.oceanMid}
-                />
-                <GlobalText
-                  text={t('TRIP.STEP2_MAP_HINT')}
-                  style={s.mapHintTxt}
-                />
-              </View>
-              {/* The list's "add your own place" control, kept reachable now
-                  that the map is where people start. */}
-              <TouchableOpacity
-                style={s.mapAddOwn}
-                accessibilityRole="button"
-                onPress={addOwnPlace}>
-                <Ionicons name="link-outline" size={16} color={C.oceanMid} />
-                <GlobalText
-                  text={t('TRIP.ADD_OWN_TITLE')}
-                  style={s.mapAddOwnTxt}
-                />
-              </TouchableOpacity>
-            </>
-          )}
-          {!!selected && (
-            <View style={s.card}>
-              <PlacePickCard
-                place={selected}
-                navigation={navigation}
-                onClose={() => setSelected(null)}
-              />
+      ) : (
+        // The list, or the map in the same space. Once opened, the map stays
+        // built under the list (see KeptMap), so switching back is instant.
+        <View style={s.content}>
+          <KeptMap visible={onMap}>
+            <View style={s.mapWrap} onLayout={onMapLayout}>
+              <MapView
+                ref={mapRef}
+                style={s.map}
+                initialRegion={region}
+                minZoomLevel={minZoom}
+                onMapReady={() => {
+                  keepToDistrict(mapRef.current);
+                  fitMap();
+                }}
+                // Pinch is on by default; the +/- buttons (Android) are not, and a
+                // dense beach cluster is easier to pull apart with a tap than a
+                // pinch on a phone held one-handed.
+                zoomEnabled
+                zoomControlEnabled
+                rotateEnabled={false}
+                pitchEnabled={false}
+                toolbarEnabled={false}>
+                {visible.map(p => (
+                  <PlaceMarker
+                    key={p.id}
+                    place={p}
+                    selected={selected?.id === p.id}
+                    inTrip={inCart.has(p.id)}
+                    onPress={setSelected}
+                  />
+                ))}
+              </MapView>
+              {!selected && (
+                <>
+                  <View style={s.mapHint} pointerEvents="none">
+                    <Ionicons
+                      name="hand-left-outline"
+                      size={15}
+                      color={C.oceanMid}
+                    />
+                    <GlobalText
+                      text={t('TRIP.STEP2_MAP_HINT')}
+                      style={s.mapHintTxt}
+                    />
+                  </View>
+                  {/* The list's "add your own place" control, kept reachable now
+                      that the map is where people start. */}
+                  <TouchableOpacity
+                    style={s.mapAddOwn}
+                    accessibilityRole="button"
+                    onPress={addOwnPlace}>
+                    <Ionicons name="link-outline" size={16} color={C.oceanMid} />
+                    <GlobalText
+                      text={t('TRIP.ADD_OWN_TITLE')}
+                      style={s.mapAddOwnTxt}
+                    />
+                  </TouchableOpacity>
+                </>
+              )}
+              {!!selected && (
+                <View style={s.card}>
+                  <PlacePickCard
+                    place={selected}
+                    navigation={navigation}
+                    onClose={() => setSelected(null)}
+                  />
+                </View>
+              )}
             </View>
+          </KeptMap>
+          {!onMap && (
+            <FlatList
+              data={visible}
+              keyExtractor={p => String(p.id)}
+              renderItem={({item}) => (
+                <PickRow place={item} navigation={navigation} />
+              )}
+              contentContainerStyle={s.list}
+              ListEmptyComponent={
+                <GlobalText
+                  style={s.empty}
+                  text={search ? t('TRIP.STEP2_NO_MATCH') : t('TRIP.STEP2_EMPTY')}
+                />
+              }
+              ListFooterComponent={
+                <>
+                  {truncated && !search && (
+                    <GlobalText style={s.empty} text={t('TRIP.STEP2_TRUNCATED')} />
+                  )}
+                  {/* The same control, in the same words, as step 3 and the cart:
+                      one affordance the traveller learns once. */}
+                  <TouchableOpacity
+                    style={s.addOwn}
+                    accessibilityRole="button"
+                    onPress={addOwnPlace}>
+                    <Ionicons name="link-outline" size={17} color={C.oceanMid} />
+                    <GlobalText
+                      text={t('TRIP.ADD_OWN_TITLE')}
+                      style={s.addOwnTxt}
+                    />
+                  </TouchableOpacity>
+                </>
+              }
+            />
           )}
         </View>
-      ) : (
-        <FlatList
-          data={visible}
-          keyExtractor={p => String(p.id)}
-          renderItem={({item}) => (
-            <PickRow place={item} navigation={navigation} />
-          )}
-          contentContainerStyle={s.list}
-          ListEmptyComponent={
-            <GlobalText
-              style={s.empty}
-              text={search ? t('TRIP.STEP2_NO_MATCH') : t('TRIP.STEP2_EMPTY')}
-            />
-          }
-          ListFooterComponent={
-            <>
-              {truncated && !search && (
-                <GlobalText style={s.empty} text={t('TRIP.STEP2_TRUNCATED')} />
-              )}
-              {/* The same control, in the same words, as step 3 and the cart:
-                  one affordance the traveller learns once. */}
-              <TouchableOpacity
-                style={s.addOwn}
-                accessibilityRole="button"
-                onPress={addOwnPlace}>
-                <Ionicons name="link-outline" size={17} color={C.oceanMid} />
-                <GlobalText
-                  text={t('TRIP.ADD_OWN_TITLE')}
-                  style={s.addOwnTxt}
-                />
-              </TouchableOpacity>
-            </>
-          }
-        />
       )}
 
       <StepFooter
@@ -506,6 +514,7 @@ const s = StyleSheet.create({
   },
   addOwnTxt: {fontSize: 15, fontWeight: '600', color: C.oceanMid},
 
+  content: {flex: 1},
   mapWrap: {flex: 1},
   map: {flex: 1},
   mapHint: {

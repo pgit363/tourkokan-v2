@@ -38,6 +38,7 @@ import TripStopCard from '../Components/Trip/TripStopCard';
 import TripDayMap from '../Components/Trip/TripDayMap';
 import TripWholeList from '../Components/Trip/TripWholeList';
 import TripWholeMap from '../Components/Trip/TripWholeMap';
+import KeptMap from '../Components/Common/KeptMap';
 import {
   AddPlaceSheet,
   StopActionsSheet,
@@ -912,66 +913,78 @@ const ItineraryScreen = ({navigation, route}) => {
         </View>
       </View>
 
+      {/* The list, or the map in the same space. Once opened, a map stays
+          built under its list (see KeptMap): the whole trip's while the whole
+          trip is on screen, the day's while a day is. */}
       <GestureHandlerRootView style={s.flex}>
         {whole ? (
-          view === 'map' ? (
-            <TripWholeMap
-              days={wholeDays}
-              roads={wholeRoads}
-              loading={roadsLoading}
-              onOpenDay={showDay}
-              onShowRoads={
-                planTripId != null ? () => setWholeRoadsOn(true) : undefined
-              }
-            />
-          ) : (
-            <TripWholeList
-              days={wholeDays}
-              roads={wholeRoads}
-              header={
-                <>
-                  {justSaved && (
-                    <View style={s.savedNote}>
-                      <Ionicons
-                        name="checkmark-circle"
-                        size={17}
-                        color={C.forestMid}
-                      />
-                      <GlobalText
-                        text={t('TRIP.EDIT_SAVED')}
-                        style={s.savedNoteTxt}
-                      />
-                    </View>
-                  )}
-                  {shown.arrival ? <Arrival arrival={shown.arrival} /> : null}
-                </>
-              }
-              footer={tripNotes}
-              onOpenDay={showDay}
-            />
-          )
-        ) : view === 'map' ? (
-          <TripDayMap
-            day={shownDay}
-            tripId={planTripId}
-            allowRoad={roadFits}
-            roadOnTap
-            navigation={navigation}
-          />
+          <>
+            <KeptMap key="whole-map" visible={view === 'map'}>
+              <TripWholeMap
+                days={wholeDays}
+                roads={wholeRoads}
+                loading={roadsLoading}
+                onOpenDay={showDay}
+                onShowRoads={
+                  planTripId != null ? () => setWholeRoadsOn(true) : undefined
+                }
+              />
+            </KeptMap>
+            {view !== 'map' && (
+              <TripWholeList
+                days={wholeDays}
+                roads={wholeRoads}
+                header={
+                  <>
+                    {justSaved && (
+                      <View style={s.savedNote}>
+                        <Ionicons
+                          name="checkmark-circle"
+                          size={17}
+                          color={C.forestMid}
+                        />
+                        <GlobalText
+                          text={t('TRIP.EDIT_SAVED')}
+                          style={s.savedNoteTxt}
+                        />
+                      </View>
+                    )}
+                    {shown.arrival ? <Arrival arrival={shown.arrival} /> : null}
+                  </>
+                }
+                footer={tripNotes}
+                onOpenDay={showDay}
+              />
+            )}
+          </>
         ) : (
-          <DraggableFlatList
-            data={shownDay.stops}
-            keyExtractor={(stop, i) => stop.key ?? `${stop.site?.id}-${i}`}
-            renderItem={renderStop}
-            onDragEnd={({from, to}) =>
-              setDraft(d => (d ? moveWithin(d, day, from, to) : d))
-            }
-            ListHeaderComponent={listHeader}
-            ListFooterComponent={listFooter}
-            containerStyle={s.flex}
-            contentContainerStyle={s.body}
-            activationDistance={12}
-          />
+          <>
+            <KeptMap key="day-map" visible={view === 'map'}>
+              <TripDayMap
+                day={shownDay}
+                tripId={planTripId}
+                allowRoad={roadFits}
+                roadOnTap
+                active={view === 'map'}
+                navigation={navigation}
+              />
+            </KeptMap>
+            {view !== 'map' && (
+              <DraggableFlatList
+                data={shownDay.stops}
+                keyExtractor={(stop, i) => stop.key ?? `${stop.site?.id}-${i}`}
+                renderItem={renderStop}
+                onDragEnd={({from, to}) =>
+                  setDraft(d => (d ? moveWithin(d, day, from, to) : d))
+                }
+                ListHeaderComponent={listHeader}
+                ListFooterComponent={listFooter}
+                containerStyle={s.flex}
+                contentContainerStyle={s.body}
+                activationDistance={12}
+              />
+            )}
+          </>
         )}
       </GestureHandlerRootView>
 
