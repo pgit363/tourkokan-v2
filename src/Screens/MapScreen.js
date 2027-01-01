@@ -1,10 +1,16 @@
 /* eslint-disable react-hooks/exhaustive-deps */
-import React, {useEffect, useRef, useState} from 'react';
+import React, {useCallback, useEffect, useRef, useState} from 'react';
 import {View, Text, TouchableOpacity, StyleSheet} from 'react-native';
 import MapView, {Marker} from 'react-native-maps';
 import Ionicons from 'react-native-vector-icons/Ionicons';
 import styles from './Styles';
-import {comnPost, dataSync, getFromStorage} from '../Services/Api/CommonServices';
+import {
+  comnPost,
+  dataSync,
+  getFromStorage,
+  saveToStorage,
+} from '../Services/Api/CommonServices';
+import {cornersOf, regionFor} from '../Services/mapBounds';
 import {connect} from 'react-redux';
 import {setLoader} from '../Reducers/CommonActions';
 import {backPage, checkLogin, useGoBackHandler} from '../Services/CommonMethods';
@@ -24,6 +30,10 @@ const MapScreen = ({navigation, ...props}) => {
 
   const [cities, setCities] = useState([]);
   const [offline, setOffline] = useState(false);
+  /** Whether the map now on screen has said it is ready to be moved. */
+  const mapReady = useRef(false);
+  /** The box the map was last fitted to, so the same cities are not fitted twice. */
+  const fittedTo = useRef('');
 
   useGoBackHandler(navigation);
 
@@ -31,10 +41,18 @@ const MapScreen = ({navigation, ...props}) => {
     let unsubscribe;
     checkLogin(navigation);
 
+    // The map is already up, on the district: the cities the phone has kept
+    // (the landing page's, or this screen's last answer) go on it at once,
+    // and the server is asked in the background.
     const init = async () => {
       const localData = await getFromStorage(t('STORAGE.CITIES_RESPONSE'));
       if (localData) {
-        setCities(JSON.parse(localData));
+        try {
+          const kept = JSON.parse(localData);
+          if (Array.isArray(kept)) {
+            setCities(kept);
+          }
+        } catch (e) { log.warn('[caught]', e); }
       }
 
       // Fetch only on the first connected event or a genuine offline→online
@@ -66,36 +84,51 @@ const MapScreen = ({navigation, ...props}) => {
     };
   }, []);
 
-  const fitMap = () => {
-    if (cities.length > 0 && mapRef.current) {
-      const coordinates = cities
-        .map(marker => ({
-          latitude: parseFloat(marker.latitude),
-          longitude: parseFloat(marker.longitude),
-        }))
-        .filter(coord => !isNaN(coord.latitude) && !isNaN(coord.longitude));
-
-      if (coordinates.length > 0) {
-        setTimeout(() => {
-          if (mapRef.current) {
-            mapRef.current.fitToCoordinates(coordinates, {
-              edgePadding: {
-                top: 50,
-                right: 50,
-                bottom: 50,
-                left: 50,
-              },
-              animated: true,
-            });
-          }
-        }, 500);
-      }
+  /**
+   * Frame the cities once the map is ready, and again only if a new answer
+   * spans a different box: the kept cities and the server's are usually the
+   * same, and fitting them twice (each behind a timer) only delayed the map.
+   */
+  const fitMap = useCallback(() => {
+    const corners = cornersOf(cities);
+    if (!mapReady.current || !mapRef.current || corners.length === 0) {
+      return;
     }
-  };
+    const box = corners.map(c => `${c.latitude},${c.longitude}`).join('|');
+    if (box === fittedTo.current) {
+      return;
+    }
+    fittedTo.current = box;
+    if (corners.length === 1) {
+      mapRef.current.animateToRegion(
+        {...corners[0], latitudeDelta: 0.2, longitudeDelta: 0.2},
+        0,
+      );
+      return;
+    }
+    mapRef.current.fitToCoordinates(corners, {
+      edgePadding: {
+        top: 50,
+        right: 50,
+        bottom: 50,
+        left: 50,
+      },
+      animated: false,
+    });
+  }, [cities]);
 
   useEffect(() => {
     fitMap();
-  }, [cities]);
+  }, [fitMap]);
+
+  // Offline, the map gives way to a notice; the one that comes back with the
+  // connection is a new map, to be fitted afresh.
+  useEffect(() => {
+    if (offline) {
+      mapReady.current = false;
+      fittedTo.current = '';
+    }
+  }, [offline]);
 
   const getCities = () => {
     if (props.mode) {
@@ -106,8 +139,13 @@ const MapScreen = ({navigation, ...props}) => {
       return comnPost('v2/sites', data, navigation)
         .then(async res => {
           if (res && res.data.data) {
-            setCities(res.data.data.data);
-            return res.data.data.data;
+            const fresh = res.data.data.data;
+            setCities(fresh);
+            // Kept for the next visit, which then opens with them at once.
+            if (Array.isArray(fresh) && fresh.length > 0) {
+              saveToStorage(t('STORAGE.CITIES_RESPONSE'), JSON.stringify(fresh));
+            }
+            return fresh;
           }
         })
         .catch(error => {
@@ -138,40 +176,38 @@ const MapScreen = ({navigation, ...props}) => {
           <GlobalText style={styles.offlineText} text={t('NO_INTERNET_MAP')} />
         </View>
       ) : (
-        cities.length > 0 && (
-          <View style={mapStyles.mapWrapper}>
-            <MapView
-              ref={mapRef}
-              style={StyleSheet.absoluteFillObject}
-              initialRegion={{
-                latitude: parseFloat(cities[0].latitude) || 16.6956,
-                longitude: parseFloat(cities[0].longitude) || 73.466,
-                latitudeDelta: 0.7,
-                longitudeDelta: 0.7,
-              }}
-              onMapReady={fitMap}
-              scrollEnabled={false}
-              zoomEnabled={false}
-              pitchEnabled={false}
-              rotateEnabled={false}
-              zoomTapEnabled={false}
-              zoomControlEnabled={false}>
-              {cities.map(marker => {
-                const lat = parseFloat(marker.latitude);
-                const lng = parseFloat(marker.longitude);
-                if (isNaN(lat) || isNaN(lng)) return null;
-                return (
-                  <Marker
-                    key={marker.id}
-                    coordinate={{latitude: lat, longitude: lng}}
-                    title={marker.name}
-                    description={marker.name}
-                  />
-                );
-              })}
-            </MapView>
-          </View>
-        )
+        // Up straight away, on Sindhudurg: it used to wait, blank, for the
+        // cities before there was a map at all.
+        <View style={mapStyles.mapWrapper}>
+          <MapView
+            ref={mapRef}
+            style={StyleSheet.absoluteFillObject}
+            initialRegion={regionFor(cities)}
+            onMapReady={() => {
+              mapReady.current = true;
+              fitMap();
+            }}
+            scrollEnabled={false}
+            zoomEnabled={false}
+            pitchEnabled={false}
+            rotateEnabled={false}
+            zoomTapEnabled={false}
+            zoomControlEnabled={false}>
+            {cities.map(marker => {
+              const lat = parseFloat(marker.latitude);
+              const lng = parseFloat(marker.longitude);
+              if (isNaN(lat) || isNaN(lng)) return null;
+              return (
+                <Marker
+                  key={marker.id}
+                  coordinate={{latitude: lat, longitude: lng}}
+                  title={marker.name}
+                  description={marker.name}
+                />
+              );
+            })}
+          </MapView>
+        </View>
       )}
     </View>
   );
