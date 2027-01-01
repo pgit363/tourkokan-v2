@@ -10,11 +10,17 @@
  * is both shorter and no less clear. Names that do not follow that pattern are
  * truncated instead.
  *
- * `tracksViewChanges` is turned off after the first paint. A custom marker
- * view on Android re-renders on every frame while it is true, and with sixty
- * markers that is the difference between a map you can pan and one you cannot.
+ * `tracksViewChanges` is on only for a moment after the pin's look changes
+ * (first drawn, selected, ticked into the trip, named or not). A custom
+ * marker view on Android re-renders on every frame while it is true, and with
+ * the hundreds of places the picker can show that is the difference between a
+ * map you can pan and one you cannot. Off for good after the first paint, as
+ * it used to be, a tapped or ticked pin was never redrawn on Android.
+ *
+ * Memoised: the picking screen redraws on every cart change and every tap,
+ * and without it each of its pins redrew with it.
  */
-import React, {useEffect, useState} from 'react';
+import React, {memo, useEffect, useState} from 'react';
 import {StyleSheet, View} from 'react-native';
 import {Marker} from 'react-native-maps';
 import Ionicons from 'react-native-vector-icons/Ionicons';
@@ -94,15 +100,16 @@ export const shortName = (name, words = []) => {
   return out.length > MAX_LABEL ? `${out.slice(0, MAX_LABEL - 1)}…` : out;
 };
 
-const PlaceMarker = ({place, selected, inTrip, onPress}) => {
+const PlaceMarker = ({place, selected, inTrip, showLabel = true, onPress}) => {
   const [tracking, setTracking] = useState(true);
 
-  // One extra frame to let the label lay out, then stop redrawing it.
+  // Long enough for the new look to lay out, then stop redrawing it.
   useEffect(() => {
+    setTracking(true);
     const timer = setTimeout(() => setTracking(false), 600);
 
     return () => clearTimeout(timer);
-  }, []);
+  }, [selected, inTrip, showLabel]);
 
   const lat = parseFloat(place.latitude);
   const lng = parseFloat(place.longitude);
@@ -136,10 +143,12 @@ const PlaceMarker = ({place, selected, inTrip, onPress}) => {
           size={13}
           color={inTrip ? C.oceanDeep : C.white}
         />
-        <GlobalText
-          style={[s.label, inTrip && s.labelOn]}
-          text={shortName(place.name, kind.words)}
-        />
+        {showLabel && (
+          <GlobalText
+            style={[s.label, inTrip && s.labelOn]}
+            text={shortName(place.name, kind.words)}
+          />
+        )}
       </View>
       <View style={[s.tail, inTrip && s.tailOn, selected && s.tailSelected]} />
     </Marker>
@@ -150,6 +159,8 @@ PlaceMarker.propTypes = {
   place: PropTypes.object.isRequired,
   selected: PropTypes.bool,
   inTrip: PropTypes.bool,
+  /** The short name beside the glyph; off while the map is zoomed out. */
+  showLabel: PropTypes.bool,
   onPress: PropTypes.func.isRequired,
 };
 
@@ -179,4 +190,4 @@ const s = StyleSheet.create({
   tailSelected: {backgroundColor: C.sandMid},
 });
 
-export default PlaceMarker;
+export default memo(PlaceMarker);
