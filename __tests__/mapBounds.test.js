@@ -2,10 +2,14 @@
  * Keeping the maps on Sindhudurg (src/Services/mapBounds.js).
  */
 import {
+  DISTRICT_REGION,
   MIN_ZOOM,
   allInDistrict,
+  boundsOf,
+  cornersOf,
   inDistrict,
   minZoomFor,
+  regionFor,
 } from '../src/Services/mapBounds';
 
 describe('inDistrict', () => {
@@ -56,5 +60,52 @@ describe('minZoomFor', () => {
   test('before the map is laid out, the fixed floor', () => {
     expect(minZoomFor(0, 0)).toBe(MIN_ZOOM);
     expect(minZoomFor(undefined, 300)).toBe(MIN_ZOOM);
+  });
+});
+
+describe('opening a map on its places', () => {
+  const malvan = {latitude: 16.0594, longitude: 73.4707};
+  const sawantwadi = {latitude: '15.9050', longitude: '73.8213'};
+
+  test('the box takes numbers and the strings the API sends, and skips the rest', () => {
+    expect(
+      boundsOf([malvan, sawantwadi, {latitude: null, longitude: 73}, {}]),
+    ).toEqual({north: 16.0594, south: 15.905, east: 73.8213, west: 73.4707});
+    expect(boundsOf([{latitude: 0, longitude: 0}])).toBeNull();
+    expect(boundsOf([])).toBeNull();
+    expect(boundsOf(undefined)).toBeNull();
+  });
+
+  test('the region is centred on the places and shows all of them', () => {
+    const region = regionFor([malvan, sawantwadi]);
+    expect(region.latitude).toBeCloseTo((16.0594 + 15.905) / 2, 5);
+    expect(region.longitude).toBeCloseTo((73.4707 + 73.8213) / 2, 5);
+    expect(region.latitudeDelta).toBeGreaterThan(16.0594 - 15.905);
+    expect(region.longitudeDelta).toBeGreaterThan(73.8213 - 73.4707);
+  });
+
+  test('one place opens close to it, not at zoom 20', () => {
+    const region = regionFor([malvan]);
+    expect(region.latitude).toBe(16.0594);
+    expect(region.latitudeDelta).toBeGreaterThan(0);
+  });
+
+  test('nothing to show opens on the district, or what the caller gives', () => {
+    expect(regionFor([])).toBe(DISTRICT_REGION);
+    const other = {latitude: 1, longitude: 2, latitudeDelta: 3, longitudeDelta: 4};
+    expect(regionFor(null, other)).toBe(other);
+    expect(inDistrict(DISTRICT_REGION.latitude, DISTRICT_REGION.longitude)).toBe(
+      true,
+    );
+  });
+
+  test('a fit needs only the two corners, or one point for one place', () => {
+    const road = [malvan, {latitude: 16.2, longitude: 73.5}, sawantwadi];
+    expect(cornersOf(road)).toEqual([
+      {latitude: 16.2, longitude: 73.8213},
+      {latitude: 15.905, longitude: 73.4707},
+    ]);
+    expect(cornersOf([malvan, malvan])).toEqual([malvan]);
+    expect(cornersOf([])).toEqual([]);
   });
 });

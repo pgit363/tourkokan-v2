@@ -66,6 +66,91 @@ export const useDistrictZoom = () => {
   return [zoom, onLayout];
 };
 
+/**
+ * The district as a map region, for a map that has nothing of its own to
+ * show yet: it opens on Sindhudurg rather than on Goa or all of India.
+ */
+export const DISTRICT_REGION = {
+  latitude: (DISTRICT.north + DISTRICT.south) / 2,
+  longitude: (DISTRICT.east + DISTRICT.west) / 2,
+  latitudeDelta: DISTRICT.north - DISTRICT.south + 2 * ROOM,
+  longitudeDelta: DISTRICT.east - DISTRICT.west + 2 * ROOM,
+};
+
+/**
+ * The box round `points` ({latitude, longitude}, numbers or the numeric
+ * strings the API sends): `{north, south, east, west}`, or null when none of
+ * them is a position. A point at (0,0) is a missing one, not the Atlantic.
+ */
+export const boundsOf = points => {
+  let box = null;
+  (points || []).forEach(p => {
+    const lat = parseFloat(p?.latitude);
+    const lng = parseFloat(p?.longitude);
+    if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
+      return;
+    }
+    if (lat === 0 && lng === 0) {
+      return;
+    }
+    box = box
+      ? {
+          north: Math.max(box.north, lat),
+          south: Math.min(box.south, lat),
+          east: Math.max(box.east, lng),
+          west: Math.min(box.west, lng),
+        }
+      : {north: lat, south: lat, east: lng, west: lng};
+  });
+  return box;
+};
+
+/** Never closer than this on opening (degrees, about 2 km). */
+const MIN_DELTA = 0.02;
+
+/**
+ * A region that shows every one of `points`, for a map's `initialRegion`.
+ *
+ * A map that opens somewhere else and then flies to its pins once it is
+ * ready loads its tiles twice, and cannot be used until the flight is over.
+ * Opened here, it is already on them; the fit that follows only settles the
+ * padding. A quarter of the span is added on each side so the pins at the
+ * edge are not under it. With no points, `fallback` (the district).
+ */
+export const regionFor = (points, fallback = DISTRICT_REGION) => {
+  const box = boundsOf(points);
+  if (!box) {
+    return fallback;
+  }
+  return {
+    latitude: (box.north + box.south) / 2,
+    longitude: (box.east + box.west) / 2,
+    latitudeDelta: Math.max(MIN_DELTA, (box.north - box.south) * 1.5),
+    longitudeDelta: Math.max(MIN_DELTA, (box.east - box.west) * 1.5),
+  };
+};
+
+/**
+ * What to hand `fitToCoordinates` to frame `points`: the two corners of
+ * their box. The fit is the same as with every point, without sending a
+ * road's hundreds of points over the bridge to find it. One point when they
+ * are all the same place (the caller zooms to it instead), none when there
+ * is nothing to frame.
+ */
+export const cornersOf = points => {
+  const box = boundsOf(points);
+  if (!box) {
+    return [];
+  }
+  if (box.north === box.south && box.east === box.west) {
+    return [{latitude: box.north, longitude: box.east}];
+  }
+  return [
+    {latitude: box.north, longitude: box.east},
+    {latitude: box.south, longitude: box.west},
+  ];
+};
+
 /** Whether a point is in the district (with the room around it). */
 export const inDistrict = (latitude, longitude) => {
   const lat = Number(latitude);

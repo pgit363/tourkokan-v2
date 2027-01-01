@@ -1,14 +1,14 @@
 /**
- * Map / Satellite, for the trip maps.
+ * Map / Satellite, for the trip maps and the place search map.
  *
  * Satellite is the "hybrid" map type: the photo with road and place names
  * over it, so a fort or a beach is recognisable and still named. Both kinds
  * are drawn by the phone's map SDK at no cost per view; nothing is fetched
  * from the server to switch.
  *
- * The choice is remembered on the phone and shared by the day map and the
- * whole-trip map, so a traveller who prefers the photo is not switching it
- * back on every day.
+ * The choice is remembered on the phone and shared by the day map, the
+ * whole-trip map and the search map, so a traveller who prefers the photo is
+ * not switching it back on every day.
  */
 import React, {useCallback, useEffect, useState} from 'react';
 import {StyleSheet, TouchableOpacity} from 'react-native';

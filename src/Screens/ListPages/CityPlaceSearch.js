@@ -20,7 +20,15 @@ import {SystemBars} from 'react-native-edge-to-edge';
 import {s, C} from './CityPlaceSearchStyles';
 import MapView, {Marker} from 'react-native-maps';
 import {mapProvider} from '../../Services/mapProvider';
-import {allInDistrict, keepToDistrict, letMapRoam, useDistrictZoom} from '../../Services/mapBounds';
+import {
+  allInDistrict,
+  cornersOf,
+  keepToDistrict,
+  letMapRoam,
+  regionFor,
+  useDistrictZoom,
+} from '../../Services/mapBounds';
+import MapTypeToggle, {useMapType} from '../../Components/Trip/MapTypeToggle';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import LinearGradient from 'react-native-linear-gradient';
 import {connect} from 'react-redux';
@@ -53,6 +61,13 @@ const CAT_EMOJI = {
   kokan: '🌊', view: '🔭', accommodation: '🏠', wildlife: '🐾',
   heritage: '🏛', adventure: '🧗', park: '🌳', lake: '🏞',
 };
+/** A result that can go on the map. */
+const hasCoords = item =>
+  !!item?.latitude &&
+  !!item?.longitude &&
+  !isNaN(parseFloat(item.latitude)) &&
+  !isNaN(parseFloat(item.longitude));
+
 const getCatEmoji = code => {
   if (!code) return '📍';
   const lc = code.toLowerCase();
@@ -68,7 +83,14 @@ const CityPlaceSearch = ({navigation, route}) => {
   const inputRef = useRef(null);
   const mapRef = useRef(null);
   const [minZoom, onMapLayout] = useDistrictZoom();
-  const [mapHeld, setMapHeld] = useState(false);
+  // The same Map / Satellite choice as the trip maps. It used to be satellite
+  // always, whose photo tiles are many times the weight of the map's own on a
+  // Konkan mobile connection; now it is one tap away.
+  const [mapType, toggleMapType] = useMapType();
+  /** Whether the map now on screen has said it is ready to be moved. */
+  const mapReady = useRef(false);
+  /** Whether the traveller has swiped the cards under the map since the last results. */
+  const cardsMoved = useRef(false);
   const cardsListRef = useRef(null);
   const currentSearch = useRef({search: '', categoryKey: null});
   const isLoadingMoreRef = useRef(false);
@@ -191,36 +213,44 @@ const CityPlaceSearch = ({navigation, route}) => {
   }, [query]);
 
   // ── Fit map when results / view changes ───────────────────────────────────
+  // Only once the map is ready: before that it opens on the results already
+  // (see renderMapView), and onMapReady does the first fit.
   useEffect(() => {
-    if (activeView === 'map' && results.length > 0) fitMap(results);
+    if (activeView !== 'map') {
+      // Leaving the map unmounts it; the next one has to say it is ready.
+      mapReady.current = false;
+      return;
+    }
+    cardsMoved.current = false;
+    if (mapReady.current) fitMap(results.filter(hasCoords), true);
   }, [results, activeView]);
 
-  const fitMap = useCallback(data => {
-    if (!mapRef.current || !data?.length) return;
-    const coords = data
-      .map(item => ({
-        latitude: parseFloat(item.latitude),
-        longitude: parseFloat(item.longitude),
-      }))
-      .filter(c => !isNaN(c.latitude) && !isNaN(c.longitude));
-    if (!coords.length) return;
-    // Held to Sindhudurg while everything found is in it; a search that finds
-    // a stop in Mumbai or Kolhapur has to be able to show it.
-    const held = allInDistrict(coords);
-    setMapHeld(held);
-    if (held) {
+  /**
+   * Frame what was found: its box, or close in on a single place. The map is
+   * held to Sindhudurg while everything found is in it; a search that finds a
+   * stop in Mumbai or Kolhapur has to be able to show it. Its zoom limit
+   * follows the same rule in renderMapView, worked out in the same render as
+   * the results, so it has already changed when this runs: no timer needed.
+   */
+  const fitMap = useCallback((data, animated) => {
+    const corners = cornersOf(data);
+    if (!mapRef.current || !corners.length) return;
+    if (allInDistrict(corners)) {
       keepToDistrict(mapRef.current);
     } else {
       letMapRoam(mapRef.current);
     }
-    setTimeout(
-      () =>
-        mapRef.current?.fitToCoordinates(coords, {
-          edgePadding: {top: 60, right: 40, bottom: 220, left: 40},
-          animated: true,
-        }),
-      400,
-    );
+    if (corners.length === 1) {
+      mapRef.current.animateToRegion(
+        {...corners[0], latitudeDelta: 0.015, longitudeDelta: 0.015},
+        animated ? 350 : 0,
+      );
+      return;
+    }
+    mapRef.current.fitToCoordinates(corners, {
+      edgePadding: {top: 60, right: 40, bottom: 220, left: 40},
+      animated,
+    });
   }, []);
 
   // ── Map card list ↔ marker sync ───────────────────────────────────────────
@@ -230,6 +260,10 @@ const CityPlaceSearch = ({navigation, route}) => {
     const focused = viewableItems[Math.floor(viewableItems.length / 2)]?.item
       ?? viewableItems[0].item;
     setSelectedPlace(focused);
+    // Only a card the traveller swiped to moves the map. The first card comes
+    // into view as the results arrive, and following it zoomed the map in past
+    // everything it had just been fitted to (a timer used to fit it again).
+    if (!cardsMoved.current) return;
     const lat = parseFloat(focused.latitude);
     const lng = parseFloat(focused.longitude);
     if (!isNaN(lat) && !isNaN(lng)) {
@@ -575,13 +609,10 @@ const CityPlaceSearch = ({navigation, route}) => {
     );
   };
 
-  // ── Map view — satellite hybrid + horizontal scrollable card list ───────────
+  // ── Map view — map or satellite + horizontal scrollable card list ───────────
   const renderMapView = () => {
-    const hasCoords = item =>
-      item.latitude && item.longitude &&
-      !isNaN(parseFloat(item.latitude)) &&
-      !isNaN(parseFloat(item.longitude));
     const markers = results.filter(hasCoords);
+    const mapHeld = allInDistrict(cornersOf(markers));
     // Horizontal card list shows only current page items (not accumulated pages)
     const pageMarkers = pageItems.filter(hasCoords);
 
@@ -592,15 +623,15 @@ const CityPlaceSearch = ({navigation, route}) => {
           ref={mapRef}
           style={s.map}
           provider={mapProvider}
-          mapType="hybrid"
+          mapType={mapType}
           minZoomLevel={mapHeld ? minZoom : 3}
-          onMapReady={() => fitMap(markers)}
-          initialRegion={{
-            latitude: markers[0] ? parseFloat(markers[0].latitude) : 15.2993,
-            longitude: markers[0] ? parseFloat(markers[0].longitude) : 74.124,
-            latitudeDelta: 2.5,
-            longitudeDelta: 2.5,
-          }}>
+          onMapReady={() => {
+            mapReady.current = true;
+            fitMap(markers, false);
+          }}
+          // On what was found, or on Sindhudurg until something is: it used
+          // to open on Goa at 2.5° and fly in, loading its tiles twice.
+          initialRegion={regionFor(markers)}>
           {markers.map(item => (
             <Marker
               key={String(item.id)}
@@ -639,6 +670,10 @@ const CityPlaceSearch = ({navigation, route}) => {
           </View>
         )}
 
+        {markers.length > 0 && (
+          <MapTypeToggle mapType={mapType} onToggle={toggleMapType} />
+        )}
+
         {/* Horizontal scrollable place cards — current page only */}
         {pageMarkers.length > 0 && (
           <FlatList
@@ -655,6 +690,9 @@ const CityPlaceSearch = ({navigation, route}) => {
             decelerationRate="fast"
             showsHorizontalScrollIndicator={false}
             ItemSeparatorComponent={() => <View style={{width: MAP_CARD_GAP}} />}
+            onScrollBeginDrag={() => {
+              cardsMoved.current = true;
+            }}
             onViewableItemsChanged={onCardViewableItemsChanged}
             viewabilityConfig={viewabilityConfig.current}
             onScrollToIndexFailed={() => {}}
@@ -895,7 +933,14 @@ const CityPlaceSearch = ({navigation, route}) => {
       {/* Content */}
       {activeView === 'map' && hasSearched ? (
         <View style={s.mapWrapper}>
-          {isSearching ? <SkeletonMapView /> : renderMapView()}
+          {renderMapView()}
+          {/* Over the map, not in its place: each search (one per pause in
+              typing) used to throw the map away and build a new one. */}
+          {isSearching && (
+            <View style={StyleSheet.absoluteFill}>
+              <SkeletonMapView />
+            </View>
+          )}
         </View>
       ) : (
         <FlatList
