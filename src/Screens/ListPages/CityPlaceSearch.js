@@ -619,49 +619,51 @@ const CityPlaceSearch = ({navigation, route}) => {
 
     return (
       <View style={s.mapContainer} onLayout={onMapLayout}>
-        {/* Satellite map */}
-        <MapView
-          ref={mapRef}
-          style={s.map}
-          provider={mapProvider}
-          mapType={mapType}
-          minZoomLevel={mapHeld ? minZoom : 3}
-          onMapReady={() => {
-            mapReady.current = true;
-            fitMap(markers, false);
-          }}
-          // On what was found, or on Sindhudurg until something is: it used
-          // to open on Goa at 2.5° and fly in, loading its tiles twice.
-          initialRegion={regionFor(markers)}>
-          {markers.map(item => (
-            <Marker
-              key={String(item.id)}
-              coordinate={{
-                latitude: parseFloat(item.latitude),
-                longitude: parseFloat(item.longitude),
-              }}
-              title={item.name}
-              pinColor={selectedPlace?.id === item.id ? '#F4A62A' : C.oceanMid}
-              onPress={e => {
-                e.stopPropagation?.();
-                setSelectedPlace(item);
-                mapRef.current?.animateToRegion(
-                  {
-                    latitude: parseFloat(item.latitude),
-                    longitude: parseFloat(item.longitude),
-                    latitudeDelta: 0.015,
-                    longitudeDelta: 0.015,
-                  },
-                  350,
-                );
-                const idx = pageMarkers.findIndex(m => m.id === item.id);
-                if (idx >= 0) {
-                  cardsListRef.current?.scrollToIndex({index: idx, animated: true});
-                }
-              }}
-            />
-          ))}
-        </MapView>
+        {/* The map, once the stored Map / Satellite choice is known (see useMapType). */}
+        {mapType != null && (
+          <MapView
+            ref={mapRef}
+            style={s.map}
+            provider={mapProvider}
+            mapType={mapType}
+            minZoomLevel={mapHeld ? minZoom : 3}
+            onMapReady={() => {
+              mapReady.current = true;
+              fitMap(markers, false);
+            }}
+            // On what was found, or on Sindhudurg until something is: it used
+            // to open on Goa at 2.5° and fly in, loading its tiles twice.
+            initialRegion={regionFor(markers)}>
+            {markers.map(item => (
+              <Marker
+                key={String(item.id)}
+                coordinate={{
+                  latitude: parseFloat(item.latitude),
+                  longitude: parseFloat(item.longitude),
+                }}
+                title={item.name}
+                pinColor={selectedPlace?.id === item.id ? '#F4A62A' : C.oceanMid}
+                onPress={e => {
+                  e.stopPropagation?.();
+                  setSelectedPlace(item);
+                  mapRef.current?.animateToRegion(
+                    {
+                      latitude: parseFloat(item.latitude),
+                      longitude: parseFloat(item.longitude),
+                      latitudeDelta: 0.015,
+                      longitudeDelta: 0.015,
+                    },
+                    350,
+                  );
+                  const idx = pageMarkers.findIndex(m => m.id === item.id);
+                  if (idx >= 0) {
+                    cardsListRef.current?.scrollToIndex({index: idx, animated: true});
+                  }
+                }}
+              />
+            ))}
+          </MapView>
+        )}
 
         {/* No markers fallback */}
         {markers.length === 0 && (
@@ -671,7 +673,7 @@ const CityPlaceSearch = ({navigation, route}) => {
           </View>
         )}
 
-        {markers.length > 0 && (
+        {markers.length > 0 && mapType != null && (
           <MapTypeToggle mapType={mapType} onToggle={toggleMapType} />
         )}
 

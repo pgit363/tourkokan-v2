@@ -254,60 +254,63 @@ const TripWholeMap = ({
   return (
     <View style={s.wrap}>
       <View style={s.mapWrap} onLayout={onMapLayout}>
-        <MapView
-          ref={mapRef}
-          style={s.map}
-          // On the whole trip's places, or on Sindhudurg when none has a
-          // position.
-          initialRegion={regionFor(allPoints)}
-          minZoomLevel={minZoom}
-          onMapReady={() => {
-            keepToDistrict(mapRef.current);
-            setReady(true);
-          }}
-          onPress={() => setSelectedKey(null)}
-          moveOnMarkerPress={false}
-          zoomEnabled
-          zoomControlEnabled
-          rotateEnabled={false}
-          pitchEnabled={false}
-          mapType={mapType}
-          toolbarEnabled={false}>
-          {/* Keyed by day and kind: a dashed line must never be reconciled
-            into a road one (it keeps its dash pattern). */}
-          {lines.flatMap(l =>
-            l.pieces.map((piece, i) =>
-              piece.byRoad ? (
-                <Polyline
-                  key={`whole-road-${l.dayNumber}-${i}`}
-                  coordinates={piece.coordinates}
-                  strokeColor={l.color}
-                  strokeWidth={4}
-                  lineJoin="round"
-                  lineCap="round"
-                />
-              ) : (
-                <Polyline
-                  key={`whole-straight-${l.dayNumber}-${i}`}
-                  coordinates={piece.coordinates}
-                  strokeColor={l.color}
-                  strokeWidth={2.5}
-                  lineDashPattern={[8, 7]}
-                />
+        {/* Once the stored Map / Satellite choice is known (see useMapType). */}
+        {mapType != null && (
+          <MapView
+            ref={mapRef}
+            style={s.map}
+            // On the whole trip's places, or on Sindhudurg when none has a
+            // position.
+            initialRegion={regionFor(allPoints)}
+            minZoomLevel={minZoom}
+            onMapReady={() => {
+              keepToDistrict(mapRef.current);
+              setReady(true);
+            }}
+            onPress={() => setSelectedKey(null)}
+            moveOnMarkerPress={false}
+            zoomEnabled
+            zoomControlEnabled
+            rotateEnabled={false}
+            pitchEnabled={false}
+            mapType={mapType}
+            toolbarEnabled={false}>
+            {/* Keyed by day and kind: a dashed line must never be reconciled
+              into a road one (it keeps its dash pattern). */}
+            {lines.flatMap(l =>
+              l.pieces.map((piece, i) =>
+                piece.byRoad ? (
+                  <Polyline
+                    key={`whole-road-${l.dayNumber}-${i}`}
+                    coordinates={piece.coordinates}
+                    strokeColor={l.color}
+                    strokeWidth={4}
+                    lineJoin="round"
+                    lineCap="round"
+                  />
+                ) : (
+                  <Polyline
+                    key={`whole-straight-${l.dayNumber}-${i}`}
+                    coordinates={piece.coordinates}
+                    strokeColor={l.color}
+                    strokeWidth={2.5}
+                    lineDashPattern={[8, 7]}
+                  />
+                ),
               ),
-            ),
-          )}
-          {allPoints.map(p => (
-            <WholePin
-              key={p.key}
-              point={p}
-              selected={p.key === selectedKey}
-              onPress={setSelectedKey}
-            />
-          ))}
-        </MapView>
+            )}
+            {allPoints.map(p => (
+              <WholePin
+                key={p.key}
+                point={p}
+                selected={p.key === selectedKey}
+                onPress={setSelectedKey}
+              />
+            ))}
+          </MapView>
+        )}
 
-        {allPoints.length > 0 && (
+        {allPoints.length > 0 && mapType != null && (
           <MapTypeToggle mapType={mapType} onToggle={toggleMapType} />
         )}
 

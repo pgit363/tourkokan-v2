@@ -23,26 +23,43 @@ const STORAGE_KEY = 'tripMapType';
 const SATELLITE = 'hybrid';
 const STANDARD = 'standard';
 
-// Read once per app run, so the second map opens in the right look at once.
+// Read once, as the app starts (this module is loaded with the screens that
+// use it), and kept: a map that opened on the map's tiles and then switched to
+// the stored satellite loaded two sets of tiles, the first for nothing.
 let remembered = null;
+const reading = AsyncStorage.getItem(STORAGE_KEY)
+  .then(value => {
+    // Unless a choice was made in the meantime, which is the newer one.
+    if (remembered === null) {
+      remembered = value === SATELLITE ? SATELLITE : STANDARD;
+    }
+  })
+  .catch(() => {
+    if (remembered === null) {
+      remembered = STANDARD;
+    }
+  });
 
-/** `[mapType, toggle]` for <MapView mapType={mapType}>. */
+/**
+ * `[mapType, toggle]` for <MapView mapType={mapType}>.
+ *
+ * `mapType` is null until the stored choice is known, which is only in the
+ * first moments after the app starts: render the map once it is not, so it
+ * loads one kind of tile.
+ */
 export const useMapType = () => {
-  const [mapType, setMapType] = useState(remembered ?? STANDARD);
+  const [mapType, setMapType] = useState(remembered);
 
   useEffect(() => {
     if (remembered !== null) {
       return undefined;
     }
     let live = true;
-    AsyncStorage.getItem(STORAGE_KEY)
-      .then(value => {
-        remembered = value === SATELLITE ? SATELLITE : STANDARD;
-        if (live) {
-          setMapType(remembered);
-        }
-      })
-      .catch(() => {});
+    reading.then(() => {
+      if (live) {
+        setMapType(current => current ?? remembered);
+      }
+    });
     return () => {
       live = false;
     };
