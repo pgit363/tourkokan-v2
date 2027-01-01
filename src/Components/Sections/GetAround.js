@@ -129,6 +129,7 @@ const GetAround = ({navigation, ensureOnline}) => {
         {TILES.map(tile => {
           const badge = badgeFor(tile.key);
           const label = t(tile.label);
+          const oneWord = !label.includes(' ');
           return (
             <TouchableOpacity
               key={tile.key}
@@ -150,11 +151,14 @@ const GetAround = ({navigation, ensureOnline}) => {
                 )}
               </View>
               {/* A one-word label shrinks to fit rather than break mid-word
-                  under a large system font; two words wrap at the space. */}
+                  under a large system font; two words wrap at the space.
+                  Only one-word labels shrink: on Android, shrink-to-fit on a
+                  wrapped label drops its second line ("माझ्या ट्रिप्स"
+                  showed as "माझ्या"). */}
               <Text
                 style={s.label}
-                numberOfLines={label.includes(' ') ? 2 : 1}
-                adjustsFontSizeToFit
+                numberOfLines={oneWord ? 1 : 2}
+                adjustsFontSizeToFit={oneWord}
                 minimumFontScale={0.75}>
                 {label}
               </Text>
@@ -201,7 +205,8 @@ const s = StyleSheet.create({
   badgeText: {fontSize: 10.5, fontWeight: '800', color: '#FFFFFF'},
   label: {
     fontSize: 12.5,
-    lineHeight: 16,
+    // Room for Devanagari's vowel signs above and below the line.
+    lineHeight: 17,
     fontWeight: '500',
     color: '#1C1917',
     textAlign: 'center',
