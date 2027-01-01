@@ -627,8 +627,11 @@ const Profile = ({navigation, ...props}) => {
           {/* Map */}
           <View style={s.mapWrap}>
             {hasLocation ? (
+              // Lite mode (Android): a still picture of the map, which is
+              // all a map that cannot be moved needs.
               <MapView
                 style={StyleSheet.absoluteFillObject}
+                liteMode
                 region={{
                   latitude: locationLat,
                   longitude: locationLng,

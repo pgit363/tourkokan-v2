@@ -80,6 +80,8 @@ const C = {
   textDark: '#1C1917', textMid: '#44403C', textLight: '#78716C',
 };
 const RADIUS = 18;
+/** The location map waits at most this long for the page's slide to end. */
+const MAP_AFTER_MS = 700;
 const money = n => (n == null ? '' : '₹' + Number(n).toLocaleString('en-IN'));
 
 // ─── Shimmer hook ─────────────────────────────────────────────────────────────
@@ -158,6 +160,22 @@ const SiteDetailPage = ({navigation, route}) => {
   const [isGuestPopup, setIsGuestPopup] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const {modal: connectivityModal, ensureOnline} = useConnectivityGate();
+  // The location map is built once the page has finished sliding in: Google
+  // Maps starting up mid-slide made the slide stutter, for a map that is
+  // below the fold anyway. The timer is for an opening with no slide.
+  const [mapDue, setMapDue] = useState(false);
+  useEffect(() => {
+    const unsub = navigation.addListener('transitionEnd', e => {
+      if (!e?.data?.closing) {
+        setMapDue(true);
+      }
+    });
+    const timer = setTimeout(() => setMapDue(true), MAP_AFTER_MS);
+    return () => {
+      unsub();
+      clearTimeout(timer);
+    };
+  }, [navigation]);
 
   // ── Back handler ─────────────────────────────────────────────────────────────
   useFocusEffect(
@@ -841,13 +859,18 @@ const SiteDetailPage = ({navigation, route}) => {
         />
         {hasCoords && (
           <View style={[st.mapOuterCard, {marginHorizontal: gutter, height: m.ms(150)}]}>
-            <MapView
-              style={StyleSheet.absoluteFill}
-              provider={mapProvider}
-              initialRegion={{latitude: lat, longitude: lng, latitudeDelta: 0.05, longitudeDelta: 0.05}}
-              scrollEnabled={false} zoomEnabled={false} rotateEnabled={false} pitchEnabled={false}>
-              <Marker coordinate={{latitude: lat, longitude: lng}} title={city.name} />
-            </MapView>
+            {/* Lite mode (Android): a still picture of the map, which is all a
+                map that cannot be moved needs, for a fraction of a live one. */}
+            {mapDue && (
+              <MapView
+                style={StyleSheet.absoluteFill}
+                provider={mapProvider}
+                liteMode
+                initialRegion={{latitude: lat, longitude: lng, latitudeDelta: 0.05, longitudeDelta: 0.05}}
+                scrollEnabled={false} zoomEnabled={false} rotateEnabled={false} pitchEnabled={false}>
+                <Marker coordinate={{latitude: lat, longitude: lng}} title={city.name} />
+              </MapView>
+            )}
             <TouchableOpacity style={st.mapAddr} onPress={onDirections} activeOpacity={0.85}>
               <Text style={st.mapAddrTxt} numberOfLines={1}>
                 {[city.name, getParentName()].filter(Boolean).join(', ')}
