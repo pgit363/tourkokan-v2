@@ -84,6 +84,7 @@ import StopAlertHomeCard from '../Components/StopAlert/StopAlertHomeCard';
 import NextBuses from '../Components/Sections/NextBuses';
 import ArrowScroller from '../Components/Common/ArrowScroller';
 import TrendingPlaces from '../Components/Sections/TrendingPlaces';
+import UpcomingEvents from '../Components/Sections/UpcomingEvents';
 // TripCTA retired from Home — the AI trip planner now lives in the center tab (CustomTabBar).
 import STRING from '../Services/Constants/STRINGS';
 import DIMENSIONS from '../Services/Constants/DIMENSIONS';
@@ -966,30 +967,21 @@ const HomeScreen = ({navigation, route, ...props}) => {
         navigation={navigation}
       />
 
-      {/* ── EVENTS ── */}
-      <View style={s.afterSection}>
-        <TouchableOpacity
-          style={[
-            s.eventsBanner,
-            {minHeight: isTablet ? 124 : 88},
-            isTablet && {padding: 28},
-          ]}
-          onPress={() => ensureOnline(() => navigation.navigate(STRING.SCREEN.EVENTS_LIST))}
-          activeOpacity={0.85}>
-          <Ionicons name="calendar" size={isTablet ? 44 : 32} color="#FFFFFF" />
-          <View style={{flex: 1}}>
-            <Text style={[s.eventsBannerTitle, {fontSize: isTablet ? 21 : 17}]}>{t('HOME.EVENTS_TITLE')}</Text>
-            <Text style={[s.eventsBannerSub, isTablet && {fontSize: 14}]}>{t('HOME.EVENTS_SUBTITLE')}</Text>
-          </View>
-          <Ionicons name="arrow-forward-circle" size={isTablet ? 32 : 26} color="rgba(255,255,255,0.8)" />
-        </TouchableOpacity>
-      </View>
+      {/* ── EVENTS ── the next few, as date cards; hidden while there are none.
+          It goes by the app's mode, not `offline`: that flag turns on after a
+          fresh load too, when dataSync hands back nothing to cache. */}
+      <UpcomingEvents
+        navigation={navigation}
+        reloadKey={routesAt}
+        offline={!mode}
+        ensureOnline={ensureOnline}
+      />
 
       {/* ── SHARE A PLACE ── */}
       <SharePlaceCTA navigation={navigation} />
     </>
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  ), [bannerObject, cities, sortedCities, routes, routesAt, topComponentCities, trending, offline, navigation, isTablet, rWidth, heroHeight, cardWidth, cardImgH, ensureOnline, selectedCityId, currentCity, t]);
+  ), [bannerObject, cities, sortedCities, routes, routesAt, topComponentCities, trending, offline, mode, navigation, isTablet, rWidth, heroHeight, cardWidth, cardImgH, ensureOnline, selectedCityId, currentCity, t]);
 
   // Clears the floating tab bar, which CustomTabBar lifts by the bottom
   // inset: without it, on 3-button navigation the last 48dp of the page
@@ -1320,14 +1312,6 @@ const s = StyleSheet.create({
   },
   seeAllBtn: {flexDirection: 'row', alignItems: 'center', gap: 2},
   seeAllText: {fontSize: 13, color: C.oceanMid, fontWeight: '600'},
-  eventsBanner: {
-    flexDirection: 'row', alignItems: 'center', gap: 14,
-    marginHorizontal: 20, borderRadius: 18,
-    backgroundColor: C.oceanMid,
-    paddingHorizontal: 18, paddingVertical: 18,
-  },
-  eventsBannerTitle: {fontSize: 15, fontWeight: '700', color: '#FFFFFF', marginBottom: 2},
-  eventsBannerSub: {fontSize: 12, color: 'rgba(255,255,255,0.8)'},
 
   // ── Talukas ──
   talukasList: {paddingHorizontal: 20},
