@@ -445,9 +445,13 @@
     "NATIONAL_HELPLINES": "राष्ट्रीय हेल्पलाइन",
     "WOMEN_HELPLINE": "महिला हेल्पलाइन",
     "CHILD_HELPLINE": "बाल हेल्पलाइन",
-    "SENIOR_CITIZENS": "ज्येष्ठ नागरिक",
+    "SENIOR_CITIZENS": "ज्येष्ठ नागरिक (एल्डरलाइन)",
     "TOURIST_HELPLINE": "पर्यटक हेल्पलाइन",
-    "DISASTER_MGMT": "आपत्ती व्यवस्थापन"
+    "DISASTER_MGMT": "जिल्हा आपत्ती नियंत्रण कक्ष",
+    "ALL_EMERGENCIES": "सर्व आपत्कालीन सेवा",
+    "HELPLINES": "हेल्पलाइन",
+    "CALL_NOW": "आता कॉल करा",
+    "DIRECTIONS": "मार्ग दाखवा"
   },
   "CATEGORIES_SCREEN": {
     "TITLE": "श्रेणी",

@@ -45,7 +45,7 @@ const styles = StyleSheet.create(scaleFontSizes({
     quickActions: {
       flexDirection: 'row',
       gap: 10,
-      marginTop: 20,
+      marginTop: 10,
     },
     // No border: it was white on a white card, so it only ever showed as a
     // pink rim on the red header — and on Android, a border on the view that
@@ -65,6 +65,32 @@ const styles = StyleSheet.create(scaleFontSizes({
     },
     quickIcon: {
       fontSize: 30,
+    },
+    quickWide: {
+      marginTop: 20,
+      backgroundColor: '#fff',
+      borderRadius: 18,
+      paddingVertical: 12,
+      paddingHorizontal: 16,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 12,
+    },
+    quickWideIcon: {
+      fontSize: 26,
+    },
+    quickWideLabel: {
+      flex: 1,
+      fontSize: 13,
+      fontWeight: '700',
+      color: '#DC2626',
+      textTransform: 'uppercase',
+      letterSpacing: 0.5,
+    },
+    quickWideNumber: {
+      fontSize: 22,
+      fontWeight: '800',
+      color: '#1C1917',
     },
     quickLabel: {
       fontSize: 11,

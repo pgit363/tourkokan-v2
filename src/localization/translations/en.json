@@ -445,9 +445,13 @@
     "NATIONAL_HELPLINES": "National helplines",
     "WOMEN_HELPLINE": "Women Helpline",
     "CHILD_HELPLINE": "Child Helpline",
-    "SENIOR_CITIZENS": "Senior Citizens",
+    "SENIOR_CITIZENS": "Senior citizens (Elderline)",
     "TOURIST_HELPLINE": "Tourist Helpline",
-    "DISASTER_MGMT": "Disaster Mgmt"
+    "DISASTER_MGMT": "District disaster control room",
+    "ALL_EMERGENCIES": "All emergencies",
+    "HELPLINES": "Helplines",
+    "CALL_NOW": "Call now",
+    "DIRECTIONS": "Directions"
   },
   "CATEGORIES_SCREEN": {
     "TITLE": "Categories",
