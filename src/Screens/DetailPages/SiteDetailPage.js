@@ -21,6 +21,8 @@ import LinearGradient from 'react-native-linear-gradient';
 import MapView, {Marker} from 'react-native-maps';
 import {mapProvider} from '../../Services/mapProvider';
 import KokanBudyPlaceCard from '../../Components/Sections/KokanBudyPlaceCard';
+import NextBuses from '../../Components/Sections/NextBuses';
+import {localDateTime} from '../../Services/busTime';
 import {BudyGlyph} from '../../Components/Sections/KokanBudyCard';
 import {connect} from 'react-redux';
 import {useTranslation} from 'react-i18next';
@@ -236,9 +238,13 @@ const SiteDetailPage = ({navigation, route}) => {
       if (!id) return;
       setIsLoading(true);
       const fetchedAt = Date.now();
-      const res = await comnPost('v2/getSite', {id});
+      // The phone's own clock: the answer then carries the next buses leaving
+      // this place, as the home screen's board does for a town.
+      const datetime = localDateTime();
+      const res = await comnPost('v2/getSite', {id, datetime});
       if (res?.data?.data) {
         const fresh = res.data.data;
+        fresh.routes_at = datetime;
         setCity(fresh);
         // Server truth re-seeds the shared store (a local toggle made while this
         // request was in flight still wins — see seedFavourites).
@@ -249,6 +255,20 @@ const SiteDetailPage = ({navigation, route}) => {
     } catch (e) { log.warn("[caught]", e); } finally {
       setIsLoading(false);
     }
+  };
+
+  // Listed buses have left and the board is short: ask for the next ones.
+  // Only the buses change; the rest of the page stays as it is.
+  const refreshBuses = async () => {
+    try {
+      const id = route.params?.city?.id;
+      const net = await NetInfo.fetch();
+      if (!id || !net.isConnected) { return; }
+      const datetime = localDateTime();
+      const res = await comnPost('v2/getSite', {id, datetime});
+      const routes = res?.data?.data?.routes;
+      if (Array.isArray(routes)) { setCity(c => ({...c, routes, routes_at: datetime})); }
+    } catch (e) { log.warn('[buses]', e); }
   };
 
   // ── Pull-to-refresh ──────────────────────────────────────────────────────────
@@ -592,6 +612,25 @@ const SiteDetailPage = ({navigation, route}) => {
           />
         </Block>
       </View>
+    );
+  };
+
+  // The home screen's "Next buses from" board, for this place. A place with no
+  // bus stop of its own (a fort, a beach) has no buses, and no board.
+  const renderBuses = () => {
+    const routes = Array.isArray(city?.routes) ? city.routes : [];
+    if (!city?.id || !routes.some(r => r?.departure)) { return null; }
+    return (
+      <NextBuses
+        navigation={navigation}
+        routes={routes}
+        fetchedAt={city.routes_at}
+        townName={city.name || ''}
+        selectedCityId={Number(city.id)}
+        onStale={refreshBuses}
+        ensureOnline={ensureOnline}
+        style={[st.busesWrap, {paddingHorizontal: m.gutter}]}
+      />
     );
   };
 
@@ -992,6 +1031,7 @@ const SiteDetailPage = ({navigation, route}) => {
     quick: renderQuick,
     about: renderAbout,
     budy: renderBudy,
+    buses: renderBuses,
     special: renderSpeciality,
     offerings: renderOfferings,
     adMid: () => renderAd('CITY_MIDDLE', t('SITE_DETAIL.SPONSORED')),
@@ -1380,6 +1420,7 @@ const st = StyleSheet.create({
   },
   bottomBtnSecondaryText: {fontSize: 14, fontWeight: '700', color: C.oceanMid},
   bottomBtnHalf: {flex: 1},
+  busesWrap: {marginTop: 14},
   budyBtn: {backgroundColor: '#FDF1D6', borderColor: '#F4B73F', paddingHorizontal: 8},
   budyBtnText: {fontSize: 14, fontWeight: '700', color: '#14232B', flexShrink: 1},
   budyIconBtn: {backgroundColor: '#FDF1D6', borderColor: '#F4B73F', borderWidth: 1.5},

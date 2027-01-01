@@ -170,6 +170,7 @@ const POLICY = {
       'quick',
       'about',
       'budy',
+      'buses',
       'special',
       'adMid',
       'villages',
@@ -222,6 +223,7 @@ const POLICY = {
     order: [
       'facts',
       'about',
+      'buses',
       'special',
       'reach',
       'location',
