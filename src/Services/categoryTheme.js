@@ -169,6 +169,7 @@ const POLICY = {
       'facts',
       'quick',
       'about',
+      'budy',
       'special',
       'adMid',
       'villages',

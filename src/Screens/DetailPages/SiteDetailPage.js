@@ -20,7 +20,8 @@ import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import LinearGradient from 'react-native-linear-gradient';
 import MapView, {Marker} from 'react-native-maps';
 import {mapProvider} from '../../Services/mapProvider';
-import AskInMarathiButton from '../../Components/Common/AskInMarathiButton';
+import KokanBudyPlaceCard from '../../Components/Sections/KokanBudyPlaceCard';
+import {BudyGlyph} from '../../Components/Sections/KokanBudyCard';
 import {connect} from 'react-redux';
 import {useTranslation} from 'react-i18next';
 import Ionicons from 'react-native-vector-icons/Ionicons';
@@ -332,6 +333,23 @@ const SiteDetailPage = ({navigation, route}) => {
   };
 
   // ── Directions ───────────────────────────────────────────────────────────────
+  // Kokan Budy, with this place filled into its questions.
+  const budyPlace = city?.name ? {en: city.name, mr: city.mr_name || null} : null;
+  const onAskBudy = () =>
+    navigation.navigate(STRING.SCREEN.PHRASEBOOK, {cat: 'directions', place: budyPlace});
+  // Always English: the button is for the visitor who can't read Marathi.
+  const budyLabel = t('PHRASEBOOK.ASK_IN_MARATHI', {lng: 'en'});
+  const budyIconBtn = (
+    <TouchableOpacity
+      style={[st.bottomBtnIcon, st.budyIconBtn]}
+      onPress={onAskBudy}
+      activeOpacity={0.85}
+      accessibilityRole="button"
+      accessibilityLabel={budyLabel}>
+      <BudyGlyph size={24} />
+    </TouchableOpacity>
+  );
+
   const onDirections = () => {
     const lat = parseFloat(city.latitude);
     const lng = parseFloat(city.longitude);
@@ -576,6 +594,10 @@ const SiteDetailPage = ({navigation, route}) => {
       </View>
     );
   };
+
+  const renderBudy = () => (
+    <KokanBudyPlaceCard navigation={navigation} place={budyPlace} gutter={m.gutter} />
+  );
 
   const renderSpeciality = () => {
     const txt = city?.speciality || city?.rules;
@@ -969,6 +991,7 @@ const SiteDetailPage = ({navigation, route}) => {
     facts: renderFacts,
     quick: renderQuick,
     about: renderAbout,
+    budy: renderBudy,
     special: renderSpeciality,
     offerings: renderOfferings,
     adMid: () => renderAd('CITY_MIDDLE', t('SITE_DETAIL.SPONSORED')),
@@ -1049,9 +1072,7 @@ const SiteDetailPage = ({navigation, route}) => {
       <View style={[st.bottomBar, {paddingBottom: Math.max(insets.bottom, 12), paddingHorizontal: gutter}]}>
         {policy.bottomBar === 'whatsapp' && hasContact ? (
           <>
-            <TouchableOpacity style={[st.bottomBtnIcon, {borderColor: tint(theme.accent, 0.4)}]} onPress={onShare} activeOpacity={0.85}>
-              <Ionicons name="share-social-outline" size={19} color={theme.accent} />
-            </TouchableOpacity>
+            {budyIconBtn}
             {!!phoneNum && (
               <TouchableOpacity style={[st.bottomBtnIcon, {borderColor: tint(theme.accent, 0.4)}]} onPress={onCall} activeOpacity={0.85}>
                 <Ionicons name="call" size={18} color={theme.accent} />
@@ -1064,6 +1085,7 @@ const SiteDetailPage = ({navigation, route}) => {
           </>
         ) : policy.bottomBar === 'civic' ? (
           <>
+            {budyIconBtn}
             {!!phoneNum && (
               <TouchableOpacity style={[st.bottomBtnSecondary, {borderColor: tint(theme.accent, 0.4)}]} onPress={onCall} activeOpacity={0.85}>
                 <Ionicons name="call" size={18} color={theme.accent} />
@@ -1077,11 +1099,19 @@ const SiteDetailPage = ({navigation, route}) => {
           </>
         ) : (
           <>
-            <TouchableOpacity style={[st.bottomBtnSecondary, {borderColor: tint(theme.accent, 0.4)}]} onPress={onShare} activeOpacity={0.85}>
-              <Ionicons name="share-social-outline" size={18} color={theme.accent} />
-              <Text style={[st.bottomBtnSecondaryText, {color: theme.accent}]}>{t('SITE_DETAIL.SHARE')}</Text>
+            {/* Share is already in the photo's top corner, so this slot asks Kokan Budy. */}
+            <TouchableOpacity
+              style={[st.bottomBtnSecondary, st.budyBtn]}
+              onPress={onAskBudy}
+              activeOpacity={0.85}
+              accessibilityRole="button"
+              accessibilityLabel={budyLabel}>
+              <BudyGlyph size={22} />
+              <Text style={st.budyBtnText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
+                {budyLabel}
+              </Text>
             </TouchableOpacity>
-            <TouchableOpacity style={[st.bottomBtnPrimary, {backgroundColor: theme.accent}]} onPress={onDirections} activeOpacity={0.85}>
+            <TouchableOpacity style={[st.bottomBtnPrimary, st.bottomBtnHalf, {backgroundColor: theme.accent}]} onPress={onDirections} activeOpacity={0.85}>
               <Ionicons name="navigate" size={18} color={C.white} />
               <Text style={st.bottomBtnPrimaryText}>{t('SITE_DETAIL.GET_DIRECTIONS')}</Text>
             </TouchableOpacity>
@@ -1139,12 +1169,6 @@ const SiteDetailPage = ({navigation, route}) => {
           </View>
         </View>
       </Modal>
-      {!isLoading && (
-        <AskInMarathiButton
-          cat="directions"
-          place={city?.name ? {en: city.name, mr: city.mr_name || null} : null}
-        />
-      )}
     </View>
   );
 };
@@ -1355,6 +1379,10 @@ const st = StyleSheet.create({
     borderWidth: 1.5, borderColor: 'rgba(27,107,123,0.25)',
   },
   bottomBtnSecondaryText: {fontSize: 14, fontWeight: '700', color: C.oceanMid},
+  bottomBtnHalf: {flex: 1},
+  budyBtn: {backgroundColor: '#FDF1D6', borderColor: '#F4B73F', paddingHorizontal: 8},
+  budyBtnText: {fontSize: 14, fontWeight: '700', color: '#14232B', flexShrink: 1},
+  budyIconBtn: {backgroundColor: '#FDF1D6', borderColor: '#F4B73F', borderWidth: 1.5},
 });
 
 // ─── Guest Modal styles ───────────────────────────────────────────────────────

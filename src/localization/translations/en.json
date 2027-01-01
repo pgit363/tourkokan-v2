@@ -2107,7 +2107,9 @@
     "ASK_IN_MARATHI_MR": "कोकण बडीला विचारा",
     "TAB_TRANSLATE": "Translate",
     "TAB_PHRASES": "Ready phrases",
-    "FILL_BLANK_FIRST": "Fill in the blank first"
+    "FILL_BLANK_FIRST": "Fill in the blank first",
+    "PLACE_CARD_TITLE": "Going to {{place}}?",
+    "PLACE_CARD_SUB": "Ask Kokan Budy in Marathi · works offline"
   },
   "PHRASE_CHECK": {
     "TITLE_FARE": "Check the fare",
