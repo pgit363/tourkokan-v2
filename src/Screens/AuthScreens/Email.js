@@ -594,11 +594,9 @@ const ls = StyleSheet.create({
   rowLabel: {flex: 1, fontSize: 14, color: '#FFFFFF', textAlign: 'left'},
   cell: {width: 72, alignItems: 'center', textAlign: 'center'},
   headText: {
-    fontSize: 10.5,
+    fontSize: 12.5,
     fontWeight: '700',
-    letterSpacing: 1.2,
     color: MIST,
-    textTransform: 'uppercase',
   },
   headSigned: {color: GOLD},
   partial: {fontSize: 12, color: GOLD},
