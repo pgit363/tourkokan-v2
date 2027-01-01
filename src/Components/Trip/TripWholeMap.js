@@ -25,20 +25,17 @@ import {useTranslation} from 'react-i18next';
 import PropTypes from 'prop-types';
 import GlobalText from '../Customs/Text';
 import MapTypeToggle, {useMapType} from './MapTypeToggle';
-import {keepToDistrict, useDistrictZoom} from '../../Services/mapBounds';
+import {
+  cornersOf,
+  keepToDistrict,
+  regionFor,
+  useDistrictZoom,
+} from '../../Services/mapBounds';
 import {shortName} from './PlaceMarker';
 import {placeName} from './PlanEditor';
 import {C} from '../Marketplace/theme';
 import {formatClock} from '../../Services/CommonMethods';
 import {dayColor, mapStops, roadPieces} from '../../Services/tripMap';
-
-/** Sindhudurg, for the moment before the map has fitted the trip. */
-const DISTRICT = {
-  latitude: 16.05,
-  longitude: 73.55,
-  latitudeDelta: 0.7,
-  longitudeDelta: 0.7,
-};
 
 /** Height of a selected pin's name, and of the space balancing it above. */
 const LABEL_H = 22;
@@ -179,35 +176,43 @@ const TripWholeMap = ({
     [allPoints],
   );
 
-  const fit = useCallback(() => {
-    const coords = [
-      ...allPoints.map(({latitude, longitude}) => ({latitude, longitude})),
-      ...lines.flatMap(l => l.pieces.flatMap(p => p.coordinates)),
-    ];
-    if (!mapRef.current || coords.length === 0) {
-      return;
-    }
-    if (coords.length === 1) {
-      mapRef.current.animateToRegion(
-        {...coords[0], latitudeDelta: 0.04, longitudeDelta: 0.04},
-        300,
-      );
-      return;
-    }
-    mapRef.current.fitToCoordinates(coords, {
-      edgePadding: {top: 60, right: 40, bottom: 50, left: 40},
-      animated: true,
-    });
-  }, [allPoints, lines]);
+  // The corners of the box round every place and road: the same fit as
+  // every point of a week of roads, without sending them all over the bridge.
+  const fit = useCallback(
+    animated => {
+      const corners = cornersOf([
+        ...allPoints,
+        ...lines.flatMap(l => l.pieces.flatMap(p => p.coordinates)),
+      ]);
+      if (!mapRef.current || corners.length === 0) {
+        return;
+      }
+      if (corners.length === 1) {
+        mapRef.current.animateToRegion(
+          {...corners[0], latitudeDelta: 0.04, longitudeDelta: 0.04},
+          animated ? 300 : 0,
+        );
+        return;
+      }
+      mapRef.current.fitToCoordinates(corners, {
+        edgePadding: {top: 60, right: 40, bottom: 50, left: 40},
+        animated,
+      });
+    },
+    [allPoints, lines],
+  );
 
   // Once the map is ready, when the places change, and once more when the
   // last road has come in — not as each one arrives, which would pull the
-  // map from under a traveller already looking around.
+  // map from under a traveller already looking around. The first fit is not
+  // animated: the map opened on the trip's box already.
   const fitRef = useRef(fit);
   fitRef.current = fit;
+  const fitted = useRef(false);
   useEffect(() => {
     if (ready) {
-      fitRef.current();
+      fitRef.current(fitted.current);
+      fitted.current = true;
     }
   }, [ready, pointsKey, loading]);
 
@@ -249,67 +254,63 @@ const TripWholeMap = ({
   return (
     <View style={s.wrap}>
       <View style={s.mapWrap} onLayout={onMapLayout}>
-        <MapView
-          ref={mapRef}
-          style={s.map}
-          initialRegion={
-            allPoints[0]
-              ? {
-                  latitude: allPoints[0].latitude,
-                  longitude: allPoints[0].longitude,
-                  latitudeDelta: 0.4,
-                  longitudeDelta: 0.4,
-                }
-              : DISTRICT
-          }
-          minZoomLevel={minZoom}
-          onMapReady={() => {
-            keepToDistrict(mapRef.current);
-            setReady(true);
-          }}
-          onPress={() => setSelectedKey(null)}
-          moveOnMarkerPress={false}
-          zoomEnabled
-          zoomControlEnabled
-          rotateEnabled={false}
-          pitchEnabled={false}
-          mapType={mapType}
-          toolbarEnabled={false}>
-          {/* Keyed by day and kind: a dashed line must never be reconciled
-            into a road one (it keeps its dash pattern). */}
-          {lines.flatMap(l =>
-            l.pieces.map((piece, i) =>
-              piece.byRoad ? (
-                <Polyline
-                  key={`whole-road-${l.dayNumber}-${i}`}
-                  coordinates={piece.coordinates}
-                  strokeColor={l.color}
-                  strokeWidth={4}
-                  lineJoin="round"
-                  lineCap="round"
-                />
-              ) : (
-                <Polyline
-                  key={`whole-straight-${l.dayNumber}-${i}`}
-                  coordinates={piece.coordinates}
-                  strokeColor={l.color}
-                  strokeWidth={2.5}
-                  lineDashPattern={[8, 7]}
-                />
+        {/* Once the stored Map / Satellite choice is known (see useMapType). */}
+        {mapType != null && (
+          <MapView
+            ref={mapRef}
+            style={s.map}
+            // On the whole trip's places, or on Sindhudurg when none has a
+            // position.
+            initialRegion={regionFor(allPoints)}
+            minZoomLevel={minZoom}
+            onMapReady={() => {
+              keepToDistrict(mapRef.current);
+              setReady(true);
+            }}
+            onPress={() => setSelectedKey(null)}
+            moveOnMarkerPress={false}
+            zoomEnabled
+            zoomControlEnabled
+            rotateEnabled={false}
+            pitchEnabled={false}
+            mapType={mapType}
+            toolbarEnabled={false}>
+            {/* Keyed by day and kind: a dashed line must never be reconciled
+              into a road one (it keeps its dash pattern). */}
+            {lines.flatMap(l =>
+              l.pieces.map((piece, i) =>
+                piece.byRoad ? (
+                  <Polyline
+                    key={`whole-road-${l.dayNumber}-${i}`}
+                    coordinates={piece.coordinates}
+                    strokeColor={l.color}
+                    strokeWidth={4}
+                    lineJoin="round"
+                    lineCap="round"
+                  />
+                ) : (
+                  <Polyline
+                    key={`whole-straight-${l.dayNumber}-${i}`}
+                    coordinates={piece.coordinates}
+                    strokeColor={l.color}
+                    strokeWidth={2.5}
+                    lineDashPattern={[8, 7]}
+                  />
+                ),
               ),
-            ),
-          )}
-          {allPoints.map(p => (
-            <WholePin
-              key={p.key}
-              point={p}
-              selected={p.key === selectedKey}
-              onPress={setSelectedKey}
-            />
-          ))}
-        </MapView>
+            )}
+            {allPoints.map(p => (
+              <WholePin
+                key={p.key}
+                point={p}
+                selected={p.key === selectedKey}
+                onPress={setSelectedKey}
+              />
+            ))}
+          </MapView>
+        )}
 
-        {allPoints.length > 0 && (
+        {allPoints.length > 0 && mapType != null && (
           <MapTypeToggle mapType={mapType} onToggle={toggleMapType} />
         )}
 

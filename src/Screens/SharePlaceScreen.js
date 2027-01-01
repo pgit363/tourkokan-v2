@@ -173,8 +173,11 @@ const FixMap = ({fix, label}) => {
       pointerEvents="none"
       accessible
       accessibilityLabel={label}>
+      {/* Lite mode (Android): a still picture of the map, which is all a
+          map that cannot be moved needs, for a fraction of a live one. */}
       <MapView
         style={StyleSheet.absoluteFillObject}
+        liteMode
         region={{...at, latitudeDelta: delta, longitudeDelta: delta}}
         scrollEnabled={false}
         zoomEnabled={false}

@@ -39,6 +39,7 @@ import GlobalText from '../Components/Customs/Text';
 import {C} from '../Components/Marketplace/theme';
 import AddToTripButton from '../Components/Trip/AddToTripButton';
 import PlaceMarker from '../Components/Trip/PlaceMarker';
+import KeptMap from '../Components/Common/KeptMap';
 import PlacePickCard from '../Components/Trip/PlacePickCard';
 import {photoOf} from '../Components/Trip/TripStopCard';
 import CachedImage from '../Components/Customs/CachedImage';
@@ -46,7 +47,12 @@ import CategoryArt from '../Components/Common/CategoryArt';
 import {StepFooter, StepHeader} from '../Components/Trip/StepChrome';
 import STRING from '../Services/Constants/STRINGS';
 import {navigateTo} from '../Services/CommonMethods';
-import {keepToDistrict, useDistrictZoom} from '../Services/mapBounds';
+import {
+  cornersOf,
+  keepToDistrict,
+  regionFor,
+  useDistrictZoom,
+} from '../Services/mapBounds';
 import {
   useInTrip,
   useTripCart,
@@ -55,13 +61,17 @@ import {
 } from '../Services/trip';
 import {MediaListSkeleton} from '../Components/Common/Skeleton';
 
-/** Sindhudurg, for the map's opening frame when a place has no coordinates. */
-const FALLBACK_REGION = {
-  latitude: 16.1,
-  longitude: 73.55,
-  latitudeDelta: 0.9,
-  longitudeDelta: 0.9,
-};
+/** The search filters the places once typing pauses this long (ms). */
+const SEARCH_MS = 250;
+
+/**
+ * The pins carry their names only when the map shows less than this much
+ * latitude (degrees, about 25 km top to bottom). Further out, over a district
+ * of places, the names only cover each other, and each one makes its pin a
+ * bigger picture to draw; the glyph still says what the place is, and a tap
+ * gives its name.
+ */
+const LABEL_DELTA = 0.22;
 
 // ── Pieces ──────────────────────────────────────────────────────────────────
 
@@ -117,6 +127,9 @@ const TripPickScreen = ({navigation}) => {
   const {places, towns, loading, truncated, minimum, fetch} = useTripPlaces();
 
   const [search, setSearch] = useState('');
+  // What the places are filtered by: the search once typing pauses, so the
+  // map does not take its pins down and put them back at every keystroke.
+  const [term, setTerm] = useState('');
   // The map is the default view: choosing places in a district is a question
   // of where they are, and a list of names hides that. The list stays one tap
   // away for searching by name.
@@ -124,6 +137,11 @@ const TripPickScreen = ({navigation}) => {
   const [selected, setSelected] = useState(null);
   const mapRef = useRef(null);
   const [minZoom, onMapLayout] = useDistrictZoom();
+  const [labelled, setLabelled] = useState(false);
+  /** Whether the map has said it is ready to be moved. */
+  const mapReady = useRef(false);
+  /** The box the map was last fitted to. */
+  const fittedTo = useRef('');
 
   const filters = cart.filters || {};
 
@@ -142,9 +160,18 @@ const TripPickScreen = ({navigation}) => {
     }, []),
   );
 
-  const visible = useMemo(() => {
-    const term = search.trim().toLowerCase();
+  useEffect(() => {
+    const next = search.trim().toLowerCase();
+    // Cleared, the places come back at once; typed, once typing pauses.
+    if (!next) {
+      setTerm('');
+      return undefined;
+    }
+    const timer = setTimeout(() => setTerm(next), SEARCH_MS);
+    return () => clearTimeout(timer);
+  }, [search]);
 
+  const visible = useMemo(() => {
     if (!term) {
       return places;
     }
@@ -157,7 +184,7 @@ const TripPickScreen = ({navigation}) => {
         (p.name || '').toLowerCase().includes(term) ||
         (p.mr_name || '').toLowerCase().includes(term),
     );
-  }, [places, search]);
+  }, [places, term]);
 
   // One set for every marker, rather than a useInTrip subscription per pin.
   const inCart = useMemo(
@@ -169,37 +196,38 @@ const TripPickScreen = ({navigation}) => {
   const needed = Math.max(0, (minimum || 3) - picked);
   const ready = needed === 0;
 
-  const region = useMemo(() => {
-    const first = places.find(p => p.latitude && p.longitude);
-
-    return first
-      ? {
-          latitude: Number(first.latitude),
-          longitude: Number(first.longitude),
-          latitudeDelta: 0.35,
-          longitudeDelta: 0.35,
-        }
-      : FALLBACK_REGION;
-  }, [places]);
+  // Opens on every place rather than on the first one with a 0.35° view,
+  // which left most of a three-town trip off screen until the fit.
+  const region = useMemo(() => regionFor(places), [places]);
 
   /**
-   * Frame every pin rather than centring on the first place. The first place
-   * alone left most of a three-town trip off screen.
+   * Frame every pin shown: all the places, or what the search matched. Only
+   * when that box changes — not at each keystroke (the search waits for a
+   * pause), and not when the map comes back from the list with the same
+   * pins, where the traveller left it.
    */
   const fitMap = useCallback(() => {
-    const coords = visible
-      .filter(p => p.latitude && p.longitude)
-      .map(p => ({
-        latitude: Number(p.latitude),
-        longitude: Number(p.longitude),
-      }));
-
-    if (coords.length > 1) {
-      mapRef.current?.fitToCoordinates(coords, {
-        edgePadding: {top: 80, right: 40, bottom: 140, left: 40},
-        animated: false,
-      });
+    const corners = cornersOf(visible);
+    if (!mapReady.current || !mapRef.current || corners.length === 0) {
+      return;
     }
+    const box = corners.map(c => `${c.latitude},${c.longitude}`).join('|');
+    if (box === fittedTo.current) {
+      return;
+    }
+    fittedTo.current = box;
+
+    if (corners.length === 1) {
+      mapRef.current.animateToRegion(
+        {...corners[0], latitudeDelta: 0.04, longitudeDelta: 0.04},
+        0,
+      );
+      return;
+    }
+    mapRef.current.fitToCoordinates(corners, {
+      edgePadding: {top: 80, right: 40, bottom: 140, left: 40},
+      animated: false,
+    });
   }, [visible]);
 
   useEffect(() => {
@@ -207,6 +235,12 @@ const TripPickScreen = ({navigation}) => {
       fitMap();
     }
   }, [onMap, fitMap]);
+
+  // Names on the pins once the map is close enough to read them (see
+  // LABEL_DELTA). Set only as the answer flips, so a pan redraws nothing.
+  const onRegionChangeComplete = useCallback(r => {
+    setLabelled(r.latitudeDelta < LABEL_DELTA);
+  }, []);
 
   const showMap = value => {
     setOnMap(value);
@@ -305,106 +339,118 @@ const TripPickScreen = ({navigation}) => {
 
       {loading && places.length === 0 ? (
         <MediaListSkeleton count={6} thumb={64} style={s.skeleton} />
-      ) : onMap ? (
-        <View style={s.mapWrap} onLayout={onMapLayout}>
-          <MapView
-            ref={mapRef}
-            style={s.map}
-            initialRegion={region}
-            minZoomLevel={minZoom}
-            onMapReady={() => {
-              keepToDistrict(mapRef.current);
-              fitMap();
-            }}
-            // Pinch is on by default; the +/- buttons (Android) are not, and a
-            // dense beach cluster is easier to pull apart with a tap than a
-            // pinch on a phone held one-handed.
-            zoomEnabled
-            zoomControlEnabled
-            rotateEnabled={false}
-            pitchEnabled={false}
-            toolbarEnabled={false}>
-            {visible.map(p => (
-              <PlaceMarker
-                key={p.id}
-                place={p}
-                selected={selected?.id === p.id}
-                inTrip={inCart.has(p.id)}
-                onPress={setSelected}
-              />
-            ))}
-          </MapView>
-          {!selected && (
-            <>
-              <View style={s.mapHint} pointerEvents="none">
-                <Ionicons
-                  name="hand-left-outline"
-                  size={15}
-                  color={C.oceanMid}
-                />
-                <GlobalText
-                  text={t('TRIP.STEP2_MAP_HINT')}
-                  style={s.mapHintTxt}
-                />
-              </View>
-              {/* The list's "add your own place" control, kept reachable now
-                  that the map is where people start. */}
-              <TouchableOpacity
-                style={s.mapAddOwn}
-                accessibilityRole="button"
-                onPress={addOwnPlace}>
-                <Ionicons name="link-outline" size={16} color={C.oceanMid} />
-                <GlobalText
-                  text={t('TRIP.ADD_OWN_TITLE')}
-                  style={s.mapAddOwnTxt}
-                />
-              </TouchableOpacity>
-            </>
-          )}
-          {!!selected && (
-            <View style={s.card}>
-              <PlacePickCard
-                place={selected}
-                navigation={navigation}
-                onClose={() => setSelected(null)}
-              />
+      ) : (
+        // The list, or the map in the same space. Once opened, the map stays
+        // built under the list (see KeptMap), so switching back is instant.
+        <View style={s.content}>
+          <KeptMap visible={onMap}>
+            <View style={s.mapWrap} onLayout={onMapLayout}>
+              <MapView
+                ref={mapRef}
+                style={s.map}
+                initialRegion={region}
+                minZoomLevel={minZoom}
+                onMapReady={() => {
+                  keepToDistrict(mapRef.current);
+                  mapReady.current = true;
+                  // A new map has been fitted to nothing yet.
+                  fittedTo.current = '';
+                  fitMap();
+                }}
+                onRegionChangeComplete={onRegionChangeComplete}
+                // Pinch is on by default; the +/- buttons (Android) are not, and a
+                // dense beach cluster is easier to pull apart with a tap than a
+                // pinch on a phone held one-handed.
+                zoomEnabled
+                zoomControlEnabled
+                rotateEnabled={false}
+                pitchEnabled={false}
+                toolbarEnabled={false}>
+                {visible.map(p => (
+                  <PlaceMarker
+                    key={p.id}
+                    place={p}
+                    selected={selected?.id === p.id}
+                    inTrip={inCart.has(p.id)}
+                    showLabel={labelled}
+                    onPress={setSelected}
+                  />
+                ))}
+              </MapView>
+              {!selected && (
+                <>
+                  <View style={s.mapHint} pointerEvents="none">
+                    <Ionicons
+                      name="hand-left-outline"
+                      size={15}
+                      color={C.oceanMid}
+                    />
+                    <GlobalText
+                      text={t('TRIP.STEP2_MAP_HINT')}
+                      style={s.mapHintTxt}
+                    />
+                  </View>
+                  {/* The list's "add your own place" control, kept reachable now
+                      that the map is where people start. */}
+                  <TouchableOpacity
+                    style={s.mapAddOwn}
+                    accessibilityRole="button"
+                    onPress={addOwnPlace}>
+                    <Ionicons name="link-outline" size={16} color={C.oceanMid} />
+                    <GlobalText
+                      text={t('TRIP.ADD_OWN_TITLE')}
+                      style={s.mapAddOwnTxt}
+                    />
+                  </TouchableOpacity>
+                </>
+              )}
+              {!!selected && (
+                <View style={s.card}>
+                  <PlacePickCard
+                    place={selected}
+                    navigation={navigation}
+                    onClose={() => setSelected(null)}
+                  />
+                </View>
+              )}
             </View>
+          </KeptMap>
+          {!onMap && (
+            <FlatList
+              data={visible}
+              keyExtractor={p => String(p.id)}
+              renderItem={({item}) => (
+                <PickRow place={item} navigation={navigation} />
+              )}
+              contentContainerStyle={s.list}
+              ListEmptyComponent={
+                <GlobalText
+                  style={s.empty}
+                  text={search ? t('TRIP.STEP2_NO_MATCH') : t('TRIP.STEP2_EMPTY')}
+                />
+              }
+              ListFooterComponent={
+                <>
+                  {truncated && !search && (
+                    <GlobalText style={s.empty} text={t('TRIP.STEP2_TRUNCATED')} />
+                  )}
+                  {/* The same control, in the same words, as step 3 and the cart:
+                      one affordance the traveller learns once. */}
+                  <TouchableOpacity
+                    style={s.addOwn}
+                    accessibilityRole="button"
+                    onPress={addOwnPlace}>
+                    <Ionicons name="link-outline" size={17} color={C.oceanMid} />
+                    <GlobalText
+                      text={t('TRIP.ADD_OWN_TITLE')}
+                      style={s.addOwnTxt}
+                    />
+                  </TouchableOpacity>
+                </>
+              }
+            />
           )}
         </View>
-      ) : (
-        <FlatList
-          data={visible}
-          keyExtractor={p => String(p.id)}
-          renderItem={({item}) => (
-            <PickRow place={item} navigation={navigation} />
-          )}
-          contentContainerStyle={s.list}
-          ListEmptyComponent={
-            <GlobalText
-              style={s.empty}
-              text={search ? t('TRIP.STEP2_NO_MATCH') : t('TRIP.STEP2_EMPTY')}
-            />
-          }
-          ListFooterComponent={
-            <>
-              {truncated && !search && (
-                <GlobalText style={s.empty} text={t('TRIP.STEP2_TRUNCATED')} />
-              )}
-              {/* The same control, in the same words, as step 3 and the cart:
-                  one affordance the traveller learns once. */}
-              <TouchableOpacity
-                style={s.addOwn}
-                accessibilityRole="button"
-                onPress={addOwnPlace}>
-                <Ionicons name="link-outline" size={17} color={C.oceanMid} />
-                <GlobalText
-                  text={t('TRIP.ADD_OWN_TITLE')}
-                  style={s.addOwnTxt}
-                />
-              </TouchableOpacity>
-            </>
-          }
-        />
       )}
 
       <StepFooter
@@ -506,6 +552,7 @@ const s = StyleSheet.create({
   },
   addOwnTxt: {fontSize: 15, fontWeight: '600', color: C.oceanMid},
 
+  content: {flex: 1},
   mapWrap: {flex: 1},
   map: {flex: 1},
   mapHint: {

@@ -11,8 +11,11 @@ const MapContainer = ({initialRegion, currentLatitude, currentLongitude}) => {
 
   return (
     <View style={styles.profileMapView}>
+      {/* Lite mode (Android): a still picture of the map, which is all a map
+          that cannot be moved needs, for a fraction of a live one. */}
       <MapView
         style={styles.map}
+        liteMode
         region={{
           latitude: lat,
           longitude: lng,
