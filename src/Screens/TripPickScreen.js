@@ -353,6 +353,8 @@ const TripPickScreen = ({navigation}) => {
                 onMapReady={() => {
                   keepToDistrict(mapRef.current);
                   mapReady.current = true;
+                  // A new map has been fitted to nothing yet.
+                  fittedTo.current = '';
                   fitMap();
                 }}
                 onRegionChangeComplete={onRegionChangeComplete}

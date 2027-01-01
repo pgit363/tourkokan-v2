@@ -185,6 +185,8 @@ const MapScreen = ({navigation, ...props}) => {
             initialRegion={regionFor(cities)}
             onMapReady={() => {
               mapReady.current = true;
+              // A new map has been fitted to nothing yet.
+              fittedTo.current = '';
               fitMap();
             }}
             scrollEnabled={false}
