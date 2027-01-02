@@ -1,0 +1,2089 @@
+{
+ "version": 1,
+ "malvaniReviewed": false,
+ "categories": [
+  {
+   "code": "bus",
+   "icon": "bus-outline"
+  },
+  {
+   "code": "rickshaw",
+   "icon": "car-outline"
+  },
+  {
+   "code": "food",
+   "icon": "restaurant-outline"
+  },
+  {
+   "code": "stay",
+   "icon": "bed-outline"
+  },
+  {
+   "code": "shopping",
+   "icon": "bag-handle-outline"
+  },
+  {
+   "code": "directions",
+   "icon": "navigate-outline"
+  },
+  {
+   "code": "greetings",
+   "icon": "hand-left-outline"
+  },
+  {
+   "code": "help",
+   "icon": "medkit-outline"
+  }
+ ],
+ "cardText": {
+  "mr": {
+   "pleaseRead": "कृपया वाचा",
+   "isRight": "हे बरोबर आहे का?",
+   "yes": "हो, बरोबर",
+   "no": "नाही",
+   "rupees": "रुपये"
+  },
+  "mal": {
+   "pleaseRead": "जरा वाचा",
+   "isRight": "हे बरोबर आसा काय?",
+   "yes": "व्हय, बरोबर",
+   "no": "नाय",
+   "rupees": "रुपये"
+  }
+ },
+ "phrases": [
+  {
+   "id": "bus_stand",
+   "cat": "bus",
+   "text": {
+    "en": "Where is the bus stand?",
+    "mr": "बस स्टँड कुठे आहे?",
+    "mal": "एसटी स्टँड खंय आसा?"
+   },
+   "say": {
+    "mr": "Bas stand kuthe aahe?",
+    "mal": "ST stand khanya aasa?"
+   },
+   "keywords": [
+    "depot",
+    "station",
+    "ST",
+    "एसटी"
+   ]
+  },
+  {
+   "id": "bus_goes",
+   "cat": "bus",
+   "text": {
+    "en": "Does this bus go to {place}?",
+    "mr": "ही बस {place}ला जाते का?",
+    "mal": "ही गाडी {place}ाक जाता काय?"
+   },
+   "say": {
+    "mr": "Hee bas {place}-la jaate ka?",
+    "mal": "Hee gaadi {place}-ak jaata kay?"
+   },
+   "ask": true,
+   "slots": [
+    "place"
+   ],
+   "keywords": [
+    "route",
+    "which bus"
+   ]
+  },
+  {
+   "id": "bus_which",
+   "cat": "bus",
+   "text": {
+    "en": "Which bus goes to {place}?",
+    "mr": "{place}ला कोणती बस जाते?",
+    "mal": "{place}ाक खयची गाडी जाता?"
+   },
+   "say": {
+    "mr": "{place}-la konti bas jaate?",
+    "mal": "{place}-ak khaychi gaadi jaata?"
+   },
+   "slots": [
+    "place"
+   ],
+   "card": "time"
+  },
+  {
+   "id": "bus_next",
+   "cat": "bus",
+   "text": {
+    "en": "When does the next bus leave?",
+    "mr": "पुढची बस किती वाजता सुटते?",
+    "mal": "फुडली गाडी कितक्या वाजता सुटता?"
+   },
+   "say": {
+    "mr": "Pudhchi bas kiti vaajta sutte?",
+    "mal": "Phudli gaadi kitkya vaajta sutta?"
+   },
+   "card": "time",
+   "keywords": [
+    "time",
+    "timing",
+    "next"
+   ]
+  },
+  {
+   "id": "bus_last",
+   "cat": "bus",
+   "text": {
+    "en": "When is the last bus to {place}?",
+    "mr": "{place}ला शेवटची बस किती वाजता आहे?",
+    "mal": "{place}ाक शेवटची गाडी कितक्या वाजता आसा?"
+   },
+   "say": {
+    "mr": "{place}-la shevatchi bas kiti vaajta aahe?",
+    "mal": "{place}-ak shevatchi gaadi kitkya vaajta aasa?"
+   },
+   "slots": [
+    "place"
+   ],
+   "card": "time",
+   "keywords": [
+    "last",
+    "night"
+   ]
+  },
+  {
+   "id": "bus_fare",
+   "cat": "bus",
+   "text": {
+    "en": "How much is the ticket to {place}?",
+    "mr": "{place}चं तिकीट किती आहे?",
+    "mal": "{place}चा तिकीट कितक्याचा?"
+   },
+   "say": {
+    "mr": "{place}-cha tikeet kiti aahe?",
+    "mal": "{place}-cha tikeet kitkyacha?"
+   },
+   "slots": [
+    "place"
+   ],
+   "card": "fare",
+   "keywords": [
+    "fare",
+    "ticket",
+    "price",
+    "cost"
+   ]
+  },
+  {
+   "id": "bus_ticket_one",
+   "cat": "bus",
+   "text": {
+    "en": "One ticket to {place}, please.",
+    "mr": "{place}चं एक तिकीट द्या.",
+    "mal": "{place}चा एक तिकीट दिया."
+   },
+   "say": {
+    "mr": "{place}-cha ek tikeet dya.",
+    "mal": "{place}-cha ek tikeet diya."
+   },
+   "slots": [
+    "place"
+   ],
+   "keywords": [
+    "ticket",
+    "conductor"
+   ]
+  },
+  {
+   "id": "bus_ticket_two",
+   "cat": "bus",
+   "text": {
+    "en": "Two tickets to {place}, please.",
+    "mr": "{place}ची दोन तिकिटं द्या.",
+    "mal": "{place}ची दोन तिकिटां दिया."
+   },
+   "say": {
+    "mr": "{place}-chi don tikita dya.",
+    "mal": "{place}-chi don tikitaa diya."
+   },
+   "slots": [
+    "place"
+   ],
+   "keywords": [
+    "ticket",
+    "conductor"
+   ]
+  },
+  {
+   "id": "bus_how_long",
+   "cat": "bus",
+   "text": {
+    "en": "How long does it take to reach {place}?",
+    "mr": "{place}ला पोचायला किती वेळ लागतो?",
+    "mal": "{place}ाक पोचूक कितको वेळ लागता?"
+   },
+   "say": {
+    "mr": "{place}-la pochaayla kiti vel laagto?",
+    "mal": "{place}-ak pochook kitko vel laagta?"
+   },
+   "slots": [
+    "place"
+   ],
+   "keywords": [
+    "duration",
+    "hours",
+    "minutes"
+   ]
+  },
+  {
+   "id": "bus_stop_tell",
+   "cat": "bus",
+   "text": {
+    "en": "Please tell me when my stop comes.",
+    "mr": "माझा स्टॉप आला की सांगाल का?",
+    "mal": "माझो स्टॉप इलो की सांगशात?"
+   },
+   "say": {
+    "mr": "Maazha stop aala ki saangaal ka?",
+    "mal": "Maazho stop ilo ki saangshat?"
+   },
+   "keywords": [
+    "stop",
+    "get down"
+   ]
+  },
+  {
+   "id": "bus_get_down",
+   "cat": "bus",
+   "text": {
+    "en": "I want to get down here.",
+    "mr": "मला इथे उतरायचं आहे.",
+    "mal": "माका हंयसर उतरूचा आसा."
+   },
+   "say": {
+    "mr": "Mala ithe utaraaycha aahe.",
+    "mal": "Maaka hanysar utroocha aasa."
+   },
+   "keywords": [
+    "stop",
+    "get off",
+    "down"
+   ]
+  },
+  {
+   "id": "bus_stop_where",
+   "cat": "bus",
+   "text": {
+    "en": "Where should I get down for {place}?",
+    "mr": "{place}साठी कुठे उतरू?",
+    "mal": "{place}साठी खंय उतरूं?"
+   },
+   "say": {
+    "mr": "{place}-saathi kuthe utaru?",
+    "mal": "{place}-saathi khanya utroon?"
+   },
+   "slots": [
+    "place"
+   ],
+   "keywords": [
+    "stop",
+    "get off"
+   ]
+  },
+  {
+   "id": "bus_seat",
+   "cat": "bus",
+   "text": {
+    "en": "Is this seat free?",
+    "mr": "ही सीट रिकामी आहे का?",
+    "mal": "ही सीट रिकामी आसा काय?"
+   },
+   "say": {
+    "mr": "Hee seet rikaami aahe ka?",
+    "mal": "Hee seet rikaami aasa kay?"
+   },
+   "ask": true,
+   "keywords": [
+    "seat",
+    "sit"
+   ]
+  },
+  {
+   "id": "bus_platform",
+   "cat": "bus",
+   "text": {
+    "en": "Which platform is the bus for {place}?",
+    "mr": "{place}ची बस कोणत्या फलाटावर लागते?",
+    "mal": "{place}ची गाडी खयच्या फलाटार लागता?"
+   },
+   "say": {
+    "mr": "{place}-chi bas kontya phalaataavar laagte?",
+    "mal": "{place}-chi gaadi khaychya phalaatar laagta?"
+   },
+   "slots": [
+    "place"
+   ],
+   "keywords": [
+    "platform",
+    "bay"
+   ]
+  },
+  {
+   "id": "bus_late",
+   "cat": "bus",
+   "text": {
+    "en": "Is the bus late?",
+    "mr": "बस उशिरा आहे का?",
+    "mal": "गाडी उशिरा आसा काय?"
+   },
+   "say": {
+    "mr": "Bas ushira aahe ka?",
+    "mal": "Gaadi ushira aasa kay?"
+   },
+   "ask": true,
+   "keywords": [
+    "late",
+    "delay"
+   ]
+  },
+  {
+   "id": "bus_cancelled",
+   "cat": "bus",
+   "text": {
+    "en": "Is this bus cancelled?",
+    "mr": "ही बस रद्द झाली आहे का?",
+    "mal": "ही गाडी रद्द झाली काय?"
+   },
+   "say": {
+    "mr": "Hee bas radd zhaali aahe ka?",
+    "mal": "Hee gaadi radd zhaali kay?"
+   },
+   "ask": true,
+   "keywords": [
+    "cancel"
+   ]
+  },
+  {
+   "id": "bus_change",
+   "cat": "bus",
+   "text": {
+    "en": "Do I need to change buses?",
+    "mr": "मला बस बदलावी लागेल का?",
+    "mal": "माका गाडी बदलूक लागतली काय?"
+   },
+   "say": {
+    "mr": "Mala bas badlaavi laagel ka?",
+    "mal": "Maaka gaadi badlook laagtali kay?"
+   },
+   "ask": true,
+   "keywords": [
+    "change",
+    "connection"
+   ]
+  },
+  {
+   "id": "bus_slow",
+   "cat": "bus",
+   "text": {
+    "en": "Please speak slowly.",
+    "mr": "कृपया हळू बोला.",
+    "mal": "जरा हळू बोला."
+   },
+   "say": {
+    "mr": "Krupaya halu bola.",
+    "mal": "Jara halu bola."
+   },
+   "keywords": [
+    "slow",
+    "repeat"
+   ]
+  },
+  {
+   "id": "auto_go",
+   "cat": "rickshaw",
+   "text": {
+    "en": "Please take me to {place}.",
+    "mr": "मला {place}ला घेऊन चला.",
+    "mal": "माका {place}ाक घेवन चला."
+   },
+   "say": {
+    "mr": "Mala {place}-la gheoon chala.",
+    "mal": "Maaka {place}-ak ghevan chala."
+   },
+   "slots": [
+    "place"
+   ],
+   "keywords": [
+    "auto",
+    "taxi",
+    "drop"
+   ]
+  },
+  {
+   "id": "auto_fare",
+   "cat": "rickshaw",
+   "text": {
+    "en": "How much to {place}?",
+    "mr": "{place}पर्यंत किती घेणार?",
+    "mal": "{place}पर्यंत कितके घेतालास?"
+   },
+   "say": {
+    "mr": "{place}-paryant kiti ghenaar?",
+    "mal": "{place}-paryant kitke ghetaalaas?"
+   },
+   "slots": [
+    "place"
+   ],
+   "card": "fare",
+   "keywords": [
+    "fare",
+    "price",
+    "auto",
+    "taxi"
+   ]
+  },
+  {
+   "id": "auto_meter",
+   "cat": "rickshaw",
+   "text": {
+    "en": "Please go by the meter.",
+    "mr": "मीटरप्रमाणे चला.",
+    "mal": "मीटरान चला."
+   },
+   "say": {
+    "mr": "Meetar-pramaane chala.",
+    "mal": "Meetaraan chala."
+   },
+   "keywords": [
+    "meter",
+    "auto"
+   ]
+  },
+  {
+   "id": "auto_too_much",
+   "cat": "rickshaw",
+   "text": {
+    "en": "That is too much.",
+    "mr": "हे खूप जास्त आहे.",
+    "mal": "हे खूप जास्त जाला."
+   },
+   "say": {
+    "mr": "He khoop jaasta aahe.",
+    "mal": "He khoop jaasta jaala."
+   },
+   "keywords": [
+    "expensive",
+    "bargain"
+   ]
+  },
+  {
+   "id": "auto_less",
+   "cat": "rickshaw",
+   "text": {
+    "en": "Can you take a little less?",
+    "mr": "थोडं कमी करा ना.",
+    "mal": "थोडे कमी करा मरे."
+   },
+   "say": {
+    "mr": "Thoda kami kara na.",
+    "mal": "Thode kami kara mare."
+   },
+   "keywords": [
+    "bargain",
+    "discount"
+   ]
+  },
+  {
+   "id": "auto_wait",
+   "cat": "rickshaw",
+   "text": {
+    "en": "Please wait here for ten minutes.",
+    "mr": "दहा मिनिटं इथे थांबा.",
+    "mal": "धा मिनिटां हंयसर थांबा."
+   },
+   "say": {
+    "mr": "Daha minita ithe thaamba.",
+    "mal": "Dhaa minitaa hanysar thaamba."
+   },
+   "keywords": [
+    "wait"
+   ]
+  },
+  {
+   "id": "auto_stop",
+   "cat": "rickshaw",
+   "text": {
+    "en": "Please stop here.",
+    "mr": "इथे थांबा.",
+    "mal": "हंयसर थांबा."
+   },
+   "say": {
+    "mr": "Ithe thaamba.",
+    "mal": "Hanysar thaamba."
+   },
+   "keywords": [
+    "stop"
+   ]
+  },
+  {
+   "id": "auto_return",
+   "cat": "rickshaw",
+   "text": {
+    "en": "Will you bring me back too?",
+    "mr": "परत पण आणाल का?",
+    "mal": "परत पण हाडशात काय?"
+   },
+   "say": {
+    "mr": "Parat pan aanaal ka?",
+    "mal": "Parat pan haadshaat kay?"
+   },
+   "ask": true,
+   "keywords": [
+    "return",
+    "round trip"
+   ]
+  },
+  {
+   "id": "auto_slow",
+   "cat": "rickshaw",
+   "text": {
+    "en": "Please drive slowly.",
+    "mr": "हळू चालवा.",
+    "mal": "हळू चलया."
+   },
+   "say": {
+    "mr": "Halu chaalva.",
+    "mal": "Halu chalaya."
+   },
+   "keywords": [
+    "slow",
+    "drive"
+   ]
+  },
+  {
+   "id": "auto_available",
+   "cat": "rickshaw",
+   "text": {
+    "en": "Where can I get a rickshaw?",
+    "mr": "रिक्षा कुठे मिळेल?",
+    "mal": "रिक्षा खंय गावतली?"
+   },
+   "say": {
+    "mr": "Riksha kuthe milel?",
+    "mal": "Riksha khanya gaavtali?"
+   },
+   "keywords": [
+    "auto",
+    "taxi"
+   ]
+  },
+  {
+   "id": "food_veg",
+   "cat": "food",
+   "text": {
+    "en": "Do you have vegetarian food?",
+    "mr": "शाकाहारी जेवण आहे का?",
+    "mal": "शाकाहारी जेवण आसा काय?"
+   },
+   "say": {
+    "mr": "Shaakaahaari jevan aahe ka?",
+    "mal": "Shaakaahaari jevan aasa kay?"
+   },
+   "ask": true,
+   "keywords": [
+    "veg",
+    "vegetarian"
+   ]
+  },
+  {
+   "id": "food_fish_thali",
+   "cat": "food",
+   "text": {
+    "en": "One fish thali, please.",
+    "mr": "एक फिश थाळी द्या.",
+    "mal": "एक माशाची थाळी दिया."
+   },
+   "say": {
+    "mr": "Ek fish thaali dya.",
+    "mal": "Ek maashaachi thaali diya."
+   },
+   "keywords": [
+    "fish",
+    "thali",
+    "seafood"
+   ]
+  },
+  {
+   "id": "food_spicy",
+   "cat": "food",
+   "text": {
+    "en": "Is this spicy?",
+    "mr": "हे तिखट आहे का?",
+    "mal": "हे तिखट आसा काय?"
+   },
+   "say": {
+    "mr": "He tikhat aahe ka?",
+    "mal": "He tikhat aasa kay?"
+   },
+   "ask": true,
+   "keywords": [
+    "spicy",
+    "chilli"
+   ]
+  },
+  {
+   "id": "food_less_spicy",
+   "cat": "food",
+   "text": {
+    "en": "Less spicy, please.",
+    "mr": "कमी तिखट करा.",
+    "mal": "कमी तिखट करा."
+   },
+   "say": {
+    "mr": "Kami tikhat kara.",
+    "mal": "Kami tikhat kara."
+   },
+   "keywords": [
+    "spicy",
+    "mild"
+   ]
+  },
+  {
+   "id": "food_no_spicy",
+   "cat": "food",
+   "text": {
+    "en": "No chilli at all, please.",
+    "mr": "अजिबात तिखट नको.",
+    "mal": "अजिबात तिखट नको."
+   },
+   "say": {
+    "mr": "Ajibaat tikhat nako.",
+    "mal": "Ajibaat tikhat nako."
+   },
+   "keywords": [
+    "spicy",
+    "chilli"
+   ]
+  },
+  {
+   "id": "food_water",
+   "cat": "food",
+   "text": {
+    "en": "Drinking water, please.",
+    "mr": "प्यायचं पाणी द्या.",
+    "mal": "पिवचा पाणी दिया."
+   },
+   "say": {
+    "mr": "Pyaaycha paani dya.",
+    "mal": "Pivcha paani diya."
+   },
+   "keywords": [
+    "water",
+    "drink"
+   ]
+  },
+  {
+   "id": "food_bottle",
+   "cat": "food",
+   "text": {
+    "en": "A bottle of mineral water, please.",
+    "mr": "एक पाण्याची बाटली द्या.",
+    "mal": "एक पाण्याची बाटली दिया."
+   },
+   "say": {
+    "mr": "Ek paanyaachi baatli dya.",
+    "mal": "Ek paanyaachi baatli diya."
+   },
+   "keywords": [
+    "water",
+    "bottle"
+   ]
+  },
+  {
+   "id": "food_bill",
+   "cat": "food",
+   "text": {
+    "en": "The bill, please.",
+    "mr": "बिल आणा.",
+    "mal": "बील हाडा."
+   },
+   "say": {
+    "mr": "Bil aana.",
+    "mal": "Beel haada."
+   },
+   "keywords": [
+    "bill",
+    "pay",
+    "check"
+   ]
+  },
+  {
+   "id": "food_price",
+   "cat": "food",
+   "text": {
+    "en": "How much is this?",
+    "mr": "याचे किती पैसे?",
+    "mal": "हेचे कितके पैसे?"
+   },
+   "say": {
+    "mr": "Yaache kiti paise?",
+    "mal": "Heche kitke paise?"
+   },
+   "card": "fare",
+   "keywords": [
+    "price",
+    "cost"
+   ]
+  },
+  {
+   "id": "food_today",
+   "cat": "food",
+   "text": {
+    "en": "What is today's special?",
+    "mr": "आज खास काय आहे?",
+    "mal": "आज खास काय आसा?"
+   },
+   "say": {
+    "mr": "Aaj khaas kaay aahe?",
+    "mal": "Aaj khaas kaay aasa?"
+   },
+   "keywords": [
+    "special",
+    "menu"
+   ]
+  },
+  {
+   "id": "food_fish_today",
+   "cat": "food",
+   "text": {
+    "en": "Which fish is fresh today?",
+    "mr": "आज कोणता मासा ताजा आहे?",
+    "mal": "आज खयचो मासो ताजो आसा?"
+   },
+   "say": {
+    "mr": "Aaj konta maasa taaja aahe?",
+    "mal": "Aaj khaycho maaso taajo aasa?"
+   },
+   "keywords": [
+    "fish",
+    "fresh",
+    "seafood"
+   ]
+  },
+  {
+   "id": "food_solkadhi",
+   "cat": "food",
+   "text": {
+    "en": "One solkadhi, please.",
+    "mr": "एक सोलकढी द्या.",
+    "mal": "एक सोलकडी दिया."
+   },
+   "say": {
+    "mr": "Ek solkadhi dya.",
+    "mal": "Ek solkadi diya."
+   },
+   "keywords": [
+    "solkadhi",
+    "drink",
+    "kokum"
+   ]
+  },
+  {
+   "id": "food_no_egg",
+   "cat": "food",
+   "text": {
+    "en": "I don't eat egg.",
+    "mr": "मी अंडं खात नाही.",
+    "mal": "मी अंडी खायनय."
+   },
+   "say": {
+    "mr": "Mee anda khaat naahi.",
+    "mal": "Mee andi khaaynay."
+   },
+   "keywords": [
+    "egg",
+    "allergy"
+   ]
+  },
+  {
+   "id": "food_allergy_nuts",
+   "cat": "food",
+   "text": {
+    "en": "I am allergic to nuts.",
+    "mr": "मला सुक्या मेव्याची अ‍ॅलर्जी आहे.",
+    "mal": "माका सुक्या मेव्याची अ‍ॅलर्जी आसा."
+   },
+   "say": {
+    "mr": "Mala sukyaa mevyaachi allergy aahe.",
+    "mal": "Maaka sukyaa mevyaachi allergy aasa."
+   },
+   "keywords": [
+    "allergy",
+    "nuts",
+    "cashew"
+   ]
+  },
+  {
+   "id": "food_takeaway",
+   "cat": "food",
+   "text": {
+    "en": "Please pack this to take away.",
+    "mr": "हे पार्सल करून द्या.",
+    "mal": "हे पार्सल करून दिया."
+   },
+   "say": {
+    "mr": "He paarsal karoon dya.",
+    "mal": "He paarsal karoon diya."
+   },
+   "keywords": [
+    "parcel",
+    "takeaway",
+    "pack"
+   ]
+  },
+  {
+   "id": "food_tasty",
+   "cat": "food",
+   "text": {
+    "en": "The food was very tasty.",
+    "mr": "जेवण खूप छान होतं.",
+    "mal": "जेवण लय बरा जाला."
+   },
+   "say": {
+    "mr": "Jevan khoop chhaan hota.",
+    "mal": "Jevan lay bara jaala."
+   },
+   "keywords": [
+    "thanks",
+    "tasty",
+    "good"
+   ]
+  },
+  {
+   "id": "food_toilet",
+   "cat": "food",
+   "text": {
+    "en": "Is there a toilet here?",
+    "mr": "इथे शौचालय आहे का?",
+    "mal": "हंयसर संडास आसा काय?"
+   },
+   "say": {
+    "mr": "Ithe shauchaalay aahe ka?",
+    "mal": "Hanysar sandaas aasa kay?"
+   },
+   "ask": true,
+   "keywords": [
+    "toilet",
+    "washroom",
+    "restroom",
+    "bathroom"
+   ]
+  },
+  {
+   "id": "food_open",
+   "cat": "food",
+   "text": {
+    "en": "Is the restaurant open now?",
+    "mr": "हॉटेल आता उघडं आहे का?",
+    "mal": "हॉटेल आता उघडा आसा काय?"
+   },
+   "say": {
+    "mr": "Hotel aata ughada aahe ka?",
+    "mal": "Hotel aata ughda aasa kay?"
+   },
+   "ask": true,
+   "keywords": [
+    "open",
+    "restaurant",
+    "hotel"
+   ]
+  },
+  {
+   "id": "stay_room",
+   "cat": "stay",
+   "text": {
+    "en": "Do you have a room for tonight?",
+    "mr": "आज रात्रीसाठी खोली आहे का?",
+    "mal": "आज रातीक खोली आसा काय?"
+   },
+   "say": {
+    "mr": "Aaj raatreesaathi kholi aahe ka?",
+    "mal": "Aaj raateek kholi aasa kay?"
+   },
+   "ask": true,
+   "keywords": [
+    "room",
+    "homestay",
+    "hotel",
+    "night"
+   ]
+  },
+  {
+   "id": "stay_price",
+   "cat": "stay",
+   "text": {
+    "en": "How much per night?",
+    "mr": "एका रात्रीचं भाडं किती?",
+    "mal": "एका रातीचा भाडा कितक्याचा?"
+   },
+   "say": {
+    "mr": "Eka raatreecha bhaada kiti?",
+    "mal": "Eka raateecha bhaada kitkyacha?"
+   },
+   "card": "fare",
+   "keywords": [
+    "price",
+    "rent",
+    "night"
+   ]
+  },
+  {
+   "id": "stay_see",
+   "cat": "stay",
+   "text": {
+    "en": "Can I see the room first?",
+    "mr": "आधी खोली बघू शकतो का?",
+    "mal": "आदी खोली बघूं काय?"
+   },
+   "say": {
+    "mr": "Aadhi kholi baghu shakto ka?",
+    "mal": "Aadi kholi baghoon kay?"
+   },
+   "ask": true,
+   "keywords": [
+    "room",
+    "see"
+   ]
+  },
+  {
+   "id": "stay_ac",
+   "cat": "stay",
+   "text": {
+    "en": "Is there AC in the room?",
+    "mr": "खोलीत एसी आहे का?",
+    "mal": "खोलयेत एसी आसा काय?"
+   },
+   "say": {
+    "mr": "Kholit AC aahe ka?",
+    "mal": "Kholyet AC aasa kay?"
+   },
+   "ask": true,
+   "keywords": [
+    "ac",
+    "fan"
+   ]
+  },
+  {
+   "id": "stay_hot_water",
+   "cat": "stay",
+   "text": {
+    "en": "Is there hot water?",
+    "mr": "गरम पाणी आहे का?",
+    "mal": "गरम पाणी आसा काय?"
+   },
+   "say": {
+    "mr": "Garam paani aahe ka?",
+    "mal": "Garam paani aasa kay?"
+   },
+   "ask": true,
+   "keywords": [
+    "water",
+    "bath",
+    "shower"
+   ]
+  },
+  {
+   "id": "stay_checkout",
+   "cat": "stay",
+   "text": {
+    "en": "What time is checkout?",
+    "mr": "चेक-आउट किती वाजता आहे?",
+    "mal": "चेक-आउट कितक्या वाजता आसा?"
+   },
+   "say": {
+    "mr": "Check-out kiti vaajta aahe?",
+    "mal": "Check-out kitkya vaajta aasa?"
+   },
+   "card": "time",
+   "keywords": [
+    "checkout",
+    "time"
+   ]
+  },
+  {
+   "id": "stay_breakfast",
+   "cat": "stay",
+   "text": {
+    "en": "Is breakfast included?",
+    "mr": "नाश्ता भाड्यात आहे का?",
+    "mal": "न्याहारी भाड्यात आसा काय?"
+   },
+   "say": {
+    "mr": "Naashta bhaadyaat aahe ka?",
+    "mal": "Nyaahaari bhaadyaat aasa kay?"
+   },
+   "ask": true,
+   "keywords": [
+    "breakfast",
+    "food"
+   ]
+  },
+  {
+   "id": "stay_wifi",
+   "cat": "stay",
+   "text": {
+    "en": "Is there Wi-Fi?",
+    "mr": "वायफाय आहे का?",
+    "mal": "वायफाय आसा काय?"
+   },
+   "say": {
+    "mr": "Wi-Fi aahe ka?",
+    "mal": "Wi-Fi aasa kay?"
+   },
+   "ask": true,
+   "keywords": [
+    "wifi",
+    "internet"
+   ]
+  },
+  {
+   "id": "stay_towel",
+   "cat": "stay",
+   "text": {
+    "en": "Please give me a towel.",
+    "mr": "एक टॉवेल द्या.",
+    "mal": "एक टॉवेल दिया."
+   },
+   "say": {
+    "mr": "Ek towel dya.",
+    "mal": "Ek towel diya."
+   },
+   "keywords": [
+    "towel"
+   ]
+  },
+  {
+   "id": "stay_clean",
+   "cat": "stay",
+   "text": {
+    "en": "Please clean the room.",
+    "mr": "खोली साफ करा.",
+    "mal": "खोली साफ करा."
+   },
+   "say": {
+    "mr": "Kholi saaph kara.",
+    "mal": "Kholi saaph kara."
+   },
+   "keywords": [
+    "clean",
+    "housekeeping"
+   ]
+  },
+  {
+   "id": "stay_key",
+   "cat": "stay",
+   "text": {
+    "en": "I have lost my key.",
+    "mr": "माझी चावी हरवली.",
+    "mal": "माझी चावी हरवली."
+   },
+   "say": {
+    "mr": "Maazhi chaavi haravli.",
+    "mal": "Maazhi chaavi haravli."
+   },
+   "keywords": [
+    "key",
+    "lost"
+   ]
+  },
+  {
+   "id": "stay_power",
+   "cat": "stay",
+   "text": {
+    "en": "There is no electricity in the room.",
+    "mr": "खोलीत लाईट नाही.",
+    "mal": "खोलयेत लाईट नाय."
+   },
+   "say": {
+    "mr": "Kholit laait naahi.",
+    "mal": "Kholyet laait naay."
+   },
+   "keywords": [
+    "power",
+    "light",
+    "electricity"
+   ]
+  },
+  {
+   "id": "stay_late",
+   "cat": "stay",
+   "text": {
+    "en": "I will arrive late tonight.",
+    "mr": "मी आज रात्री उशिरा येईन.",
+    "mal": "मी आज रातीक उशिरा येतलंय."
+   },
+   "say": {
+    "mr": "Mee aaj raatri ushira yeeen.",
+    "mal": "Mee aaj raateek ushira yetlany."
+   },
+   "keywords": [
+    "late",
+    "arrive"
+   ]
+  },
+  {
+   "id": "stay_pay_upi",
+   "cat": "stay",
+   "text": {
+    "en": "Can I pay by UPI?",
+    "mr": "यूपीआयने पैसे देऊ का?",
+    "mal": "यूपीआयान पैसे दिऊं काय?"
+   },
+   "say": {
+    "mr": "UPI-ne paise deoo ka?",
+    "mal": "UPI-aan paise dioon kay?"
+   },
+   "ask": true,
+   "keywords": [
+    "pay",
+    "upi",
+    "gpay",
+    "phonepe"
+   ]
+  },
+  {
+   "id": "shop_price",
+   "cat": "shopping",
+   "text": {
+    "en": "How much does this cost?",
+    "mr": "हे किती रुपयांना आहे?",
+    "mal": "हे कितक्या रुपयांक आसा?"
+   },
+   "say": {
+    "mr": "He kiti rupayaanna aahe?",
+    "mal": "He kitkya rupayaank aasa?"
+   },
+   "card": "fare",
+   "keywords": [
+    "price",
+    "cost"
+   ]
+  },
+  {
+   "id": "shop_less",
+   "cat": "shopping",
+   "text": {
+    "en": "Please give it a bit cheaper.",
+    "mr": "थोडं स्वस्त द्या ना.",
+    "mal": "थोडा स्वस्त दिया मरे."
+   },
+   "say": {
+    "mr": "Thoda swasta dya na.",
+    "mal": "Thoda swasta diya mare."
+   },
+   "keywords": [
+    "bargain",
+    "discount"
+   ]
+  },
+  {
+   "id": "shop_kokum",
+   "cat": "shopping",
+   "text": {
+    "en": "Do you have kokum syrup?",
+    "mr": "कोकम सरबत आहे का?",
+    "mal": "कोकम सरबत आसा काय?"
+   },
+   "say": {
+    "mr": "Kokam sarbat aahe ka?",
+    "mal": "Kokam sarbat aasa kay?"
+   },
+   "ask": true,
+   "keywords": [
+    "kokum",
+    "syrup",
+    "souvenir"
+   ]
+  },
+  {
+   "id": "shop_cashew",
+   "cat": "shopping",
+   "text": {
+    "en": "I want half a kilo of cashews.",
+    "mr": "मला अर्धा किलो काजू हवेत.",
+    "mal": "माका अर्धो किलो काजू व्हये."
+   },
+   "say": {
+    "mr": "Mala ardha kilo kaaju havet.",
+    "mal": "Maaka ardho kilo kaaju vhaye."
+   },
+   "keywords": [
+    "cashew",
+    "kaju"
+   ]
+  },
+  {
+   "id": "shop_mango",
+   "cat": "shopping",
+   "text": {
+    "en": "Are these Devgad Alphonso mangoes?",
+    "mr": "हे देवगड हापूस आंबे आहेत का?",
+    "mal": "हे देवगडचे हापूस आंबे आसत काय?"
+   },
+   "say": {
+    "mr": "He Devgad haapoos aambe aahet ka?",
+    "mal": "He Devgad-che haapoos aambe aasat kay?"
+   },
+   "ask": true,
+   "keywords": [
+    "mango",
+    "hapus",
+    "alphonso",
+    "devgad"
+   ]
+  },
+  {
+   "id": "shop_bag",
+   "cat": "shopping",
+   "text": {
+    "en": "Can I have a bag?",
+    "mr": "एक पिशवी मिळेल का?",
+    "mal": "एक पिशवी गावतली काय?"
+   },
+   "say": {
+    "mr": "Ek pishavi milel ka?",
+    "mal": "Ek pishavi gaavtali kay?"
+   },
+   "ask": true,
+   "keywords": [
+    "bag"
+   ]
+  },
+  {
+   "id": "shop_card",
+   "cat": "shopping",
+   "text": {
+    "en": "Do you accept cards?",
+    "mr": "कार्डने पैसे घेता का?",
+    "mal": "कार्डान पैसे घेतास काय?"
+   },
+   "say": {
+    "mr": "Kaard-ne paise gheta ka?",
+    "mal": "Kaard-aan paise ghetaas kay?"
+   },
+   "ask": true,
+   "keywords": [
+    "card",
+    "pay"
+   ]
+  },
+  {
+   "id": "shop_upi",
+   "cat": "shopping",
+   "text": {
+    "en": "Can I pay by UPI?",
+    "mr": "यूपीआयने पैसे देऊ का?",
+    "mal": "यूपीआयान पैसे दिऊं काय?"
+   },
+   "say": {
+    "mr": "UPI-ne paise deoo ka?",
+    "mal": "UPI-aan paise dioon kay?"
+   },
+   "ask": true,
+   "keywords": [
+    "upi",
+    "gpay",
+    "phonepe",
+    "pay"
+   ]
+  },
+  {
+   "id": "shop_change",
+   "cat": "shopping",
+   "text": {
+    "en": "I don't have change.",
+    "mr": "माझ्याकडे सुटे पैसे नाहीत.",
+    "mal": "माझ्याकडे सुटे पैसे नाय."
+   },
+   "say": {
+    "mr": "Maazhyaakade sute paise naaheet.",
+    "mal": "Maazhyaakade sute paise naay."
+   },
+   "keywords": [
+    "change",
+    "cash"
+   ]
+  },
+  {
+   "id": "shop_just_looking",
+   "cat": "shopping",
+   "text": {
+    "en": "I am just looking, thank you.",
+    "mr": "फक्त बघतोय, धन्यवाद.",
+    "mal": "नुसता बघतंय, देव बरा करो."
+   },
+   "say": {
+    "mr": "Phakta baghtoy, dhanyavaad.",
+    "mal": "Nusta baghtany, dev bara karo."
+   },
+   "keywords": [
+    "looking",
+    "browse"
+   ]
+  },
+  {
+   "id": "dir_where",
+   "cat": "directions",
+   "text": {
+    "en": "Where is {place}?",
+    "mr": "{place} कुठे आहे?",
+    "mal": "{place} खंय आसा?"
+   },
+   "say": {
+    "mr": "{place} kuthe aahe?",
+    "mal": "{place} khanya aasa?"
+   },
+   "slots": [
+    "place"
+   ],
+   "keywords": [
+    "where",
+    "find"
+   ]
+  },
+  {
+   "id": "dir_far",
+   "cat": "directions",
+   "text": {
+    "en": "How far is {place} from here?",
+    "mr": "{place} इथून किती लांब आहे?",
+    "mal": "{place} हंयसून कितक्या लांब आसा?"
+   },
+   "say": {
+    "mr": "{place} ithoon kiti laamb aahe?",
+    "mal": "{place} hanysoon kitkya laamb aasa?"
+   },
+   "slots": [
+    "place"
+   ],
+   "keywords": [
+    "distance",
+    "far",
+    "km"
+   ]
+  },
+  {
+   "id": "dir_walk",
+   "cat": "directions",
+   "text": {
+    "en": "Can I walk there?",
+    "mr": "चालत जाता येईल का?",
+    "mal": "चलत जावंक जमतला काय?"
+   },
+   "say": {
+    "mr": "Chaalat jaata yeil ka?",
+    "mal": "Chalat jaavank jamtala kay?"
+   },
+   "ask": true,
+   "keywords": [
+    "walk"
+   ]
+  },
+  {
+   "id": "dir_way",
+   "cat": "directions",
+   "text": {
+    "en": "Is this the way to {place}?",
+    "mr": "{place}ला हाच रस्ता जातो का?",
+    "mal": "{place}ाक होच रस्तो जाता काय?"
+   },
+   "say": {
+    "mr": "{place}-la haach rasta jaato ka?",
+    "mal": "{place}-ak hoch rasto jaata kay?"
+   },
+   "ask": true,
+   "slots": [
+    "place"
+   ],
+   "keywords": [
+    "road",
+    "way"
+   ]
+  },
+  {
+   "id": "dir_left_right",
+   "cat": "directions",
+   "text": {
+    "en": "Left or right?",
+    "mr": "डावीकडे की उजवीकडे?",
+    "mal": "डाव्या बाजूक की उजव्या?"
+   },
+   "say": {
+    "mr": "Daavikade ki ujavikade?",
+    "mal": "Daavya baajook ki ujavya?"
+   },
+   "keywords": [
+    "left",
+    "right",
+    "turn"
+   ]
+  },
+  {
+   "id": "dir_beach",
+   "cat": "directions",
+   "text": {
+    "en": "Where is the beach?",
+    "mr": "समुद्रकिनारा कुठे आहे?",
+    "mal": "दर्याकिनारो खंय आसा?"
+   },
+   "say": {
+    "mr": "Samudrakinaara kuthe aahe?",
+    "mal": "Daryaakinaaro khanya aasa?"
+   },
+   "keywords": [
+    "beach",
+    "sea"
+   ]
+  },
+  {
+   "id": "dir_temple",
+   "cat": "directions",
+   "text": {
+    "en": "Where is the temple?",
+    "mr": "मंदिर कुठे आहे?",
+    "mal": "देऊळ खंय आसा?"
+   },
+   "say": {
+    "mr": "Mandir kuthe aahe?",
+    "mal": "Deool khanya aasa?"
+   },
+   "keywords": [
+    "temple",
+    "mandir"
+   ]
+  },
+  {
+   "id": "dir_fort_time",
+   "cat": "directions",
+   "text": {
+    "en": "What time does the fort open?",
+    "mr": "किल्ला किती वाजता उघडतो?",
+    "mal": "किल्लो कितक्या वाजता उघडता?"
+   },
+   "say": {
+    "mr": "Killa kiti vaajta ughadto?",
+    "mal": "Killo kitkya vaajta ughadta?"
+   },
+   "card": "time",
+   "keywords": [
+    "fort",
+    "open",
+    "timing"
+   ]
+  },
+  {
+   "id": "dir_boat",
+   "cat": "directions",
+   "text": {
+    "en": "Where do the boats to the fort leave from?",
+    "mr": "किल्ल्याला जाणाऱ्या बोटी कुठून सुटतात?",
+    "mal": "किल्ल्याक जाणारी होडी खंयसून सुटता?"
+   },
+   "say": {
+    "mr": "Killyaala jaanaaryaa boti kuthoon sutataat?",
+    "mal": "Killyaak jaanaari hodi khanysoon sutta?"
+   },
+   "keywords": [
+    "boat",
+    "fort",
+    "ferry",
+    "jetty"
+   ]
+  },
+  {
+   "id": "dir_boat_fare",
+   "cat": "directions",
+   "text": {
+    "en": "How much is the boat ride?",
+    "mr": "बोटीचं भाडं किती आहे?",
+    "mal": "होडयेचा भाडा कितक्याचा?"
+   },
+   "say": {
+    "mr": "Boticha bhaada kiti aahe?",
+    "mal": "Hodyecha bhaada kitkyacha?"
+   },
+   "card": "fare",
+   "keywords": [
+    "boat",
+    "fare",
+    "price"
+   ]
+  },
+  {
+   "id": "dir_atm",
+   "cat": "directions",
+   "text": {
+    "en": "Is there an ATM nearby?",
+    "mr": "जवळ एटीएम आहे का?",
+    "mal": "जवळ एटीएम आसा काय?"
+   },
+   "say": {
+    "mr": "Javal ATM aahe ka?",
+    "mal": "Javal ATM aasa kay?"
+   },
+   "ask": true,
+   "keywords": [
+    "atm",
+    "cash",
+    "bank"
+   ]
+  },
+  {
+   "id": "dir_petrol",
+   "cat": "directions",
+   "text": {
+    "en": "Where is the petrol pump?",
+    "mr": "पेट्रोल पंप कुठे आहे?",
+    "mal": "पेट्रोल पंप खंय आसा?"
+   },
+   "say": {
+    "mr": "Petrol pump kuthe aahe?",
+    "mal": "Petrol pump khanya aasa?"
+   },
+   "keywords": [
+    "petrol",
+    "fuel"
+   ]
+  },
+  {
+   "id": "dir_photo",
+   "cat": "directions",
+   "text": {
+    "en": "Can I take a photo here?",
+    "mr": "इथे फोटो काढू शकतो का?",
+    "mal": "हंयसर फोटो काडूं काय?"
+   },
+   "say": {
+    "mr": "Ithe photo kaadhu shakto ka?",
+    "mal": "Hanysar photo kaadoon kay?"
+   },
+   "ask": true,
+   "keywords": [
+    "photo",
+    "camera"
+   ]
+  },
+  {
+   "id": "dir_swim",
+   "cat": "directions",
+   "text": {
+    "en": "Is it safe to swim here?",
+    "mr": "इथे पोहणं सुरक्षित आहे का?",
+    "mal": "हंयसर पवूक धोको नाय मा?"
+   },
+   "say": {
+    "mr": "Ithe pohana surakshit aahe ka?",
+    "mal": "Hanysar pavook dhoko naay maa?"
+   },
+   "ask": true,
+   "keywords": [
+    "swim",
+    "sea",
+    "safe"
+   ]
+  },
+  {
+   "id": "gr_namaskar",
+   "cat": "greetings",
+   "text": {
+    "en": "Hello / Namaskar.",
+    "mr": "नमस्कार.",
+    "mal": "नमस्कार."
+   },
+   "say": {
+    "mr": "Namaskaar.",
+    "mal": "Namaskaar."
+   },
+   "keywords": [
+    "hello",
+    "hi"
+   ]
+  },
+  {
+   "id": "gr_thanks",
+   "cat": "greetings",
+   "text": {
+    "en": "Thank you.",
+    "mr": "धन्यवाद.",
+    "mal": "देव बरा करो."
+   },
+   "say": {
+    "mr": "Dhanyavaad.",
+    "mal": "Dev bara karo."
+   },
+   "keywords": [
+    "thanks"
+   ]
+  },
+  {
+   "id": "gr_yes",
+   "cat": "greetings",
+   "text": {
+    "en": "Yes.",
+    "mr": "हो.",
+    "mal": "व्हय."
+   },
+   "say": {
+    "mr": "Ho.",
+    "mal": "Vhay."
+   },
+   "keywords": [
+    "yes"
+   ]
+  },
+  {
+   "id": "gr_no",
+   "cat": "greetings",
+   "text": {
+    "en": "No.",
+    "mr": "नाही.",
+    "mal": "नाय."
+   },
+   "say": {
+    "mr": "Naahi.",
+    "mal": "Naay."
+   },
+   "keywords": [
+    "no"
+   ]
+  },
+  {
+   "id": "gr_sorry",
+   "cat": "greetings",
+   "text": {
+    "en": "Sorry.",
+    "mr": "माफ करा.",
+    "mal": "माफ करा."
+   },
+   "say": {
+    "mr": "Maaph kara.",
+    "mal": "Maaph kara."
+   },
+   "keywords": [
+    "sorry",
+    "excuse"
+   ]
+  },
+  {
+   "id": "gr_understand_not",
+   "cat": "greetings",
+   "text": {
+    "en": "I don't understand Marathi.",
+    "mr": "मला मराठी समजत नाही.",
+    "mal": "माका मराठी कळना नाय."
+   },
+   "say": {
+    "mr": "Mala Marathi samajat naahi.",
+    "mal": "Maaka Marathi kalna naay."
+   },
+   "keywords": [
+    "understand",
+    "language"
+   ]
+  },
+  {
+   "id": "gr_english",
+   "cat": "greetings",
+   "text": {
+    "en": "Do you speak English?",
+    "mr": "तुम्ही इंग्रजी बोलता का?",
+    "mal": "तुमी इंग्रजी बोलतास काय?"
+   },
+   "say": {
+    "mr": "Tumhi Ingraji bolta ka?",
+    "mal": "Tumi Ingraji boltaas kay?"
+   },
+   "ask": true,
+   "keywords": [
+    "english",
+    "hindi",
+    "language"
+   ]
+  },
+  {
+   "id": "gr_hindi",
+   "cat": "greetings",
+   "text": {
+    "en": "Do you speak Hindi?",
+    "mr": "तुम्ही हिंदी बोलता का?",
+    "mal": "तुमी हिंदी बोलतास काय?"
+   },
+   "say": {
+    "mr": "Tumhi Hindi bolta ka?",
+    "mal": "Tumi Hindi boltaas kay?"
+   },
+   "ask": true,
+   "keywords": [
+    "hindi",
+    "language"
+   ]
+  },
+  {
+   "id": "gr_repeat",
+   "cat": "greetings",
+   "text": {
+    "en": "Please say that again.",
+    "mr": "पुन्हा सांगा.",
+    "mal": "परत सांगा."
+   },
+   "say": {
+    "mr": "Punha saanga.",
+    "mal": "Parat saanga."
+   },
+   "keywords": [
+    "repeat",
+    "again"
+   ]
+  },
+  {
+   "id": "gr_write",
+   "cat": "greetings",
+   "text": {
+    "en": "Please write it down.",
+    "mr": "लिहून द्या.",
+    "mal": "लिवन दिया."
+   },
+   "say": {
+    "mr": "Lihoon dya.",
+    "mal": "Livan diya."
+   },
+   "keywords": [
+    "write"
+   ]
+  },
+  {
+   "id": "gr_name",
+   "cat": "greetings",
+   "text": {
+    "en": "My name is …",
+    "mr": "माझं नाव … आहे.",
+    "mal": "माझा नाव … आसा."
+   },
+   "say": {
+    "mr": "Maazha naav … aahe.",
+    "mal": "Maazha naav … aasa."
+   },
+   "keywords": [
+    "name"
+   ]
+  },
+  {
+   "id": "gr_from",
+   "cat": "greetings",
+   "text": {
+    "en": "I am a tourist.",
+    "mr": "मी पर्यटक आहे.",
+    "mal": "मी पर्यटक आसंय."
+   },
+   "say": {
+    "mr": "Mee paryatak aahe.",
+    "mal": "Mee paryatak aasany."
+   },
+   "keywords": [
+    "tourist",
+    "visitor"
+   ]
+  },
+  {
+   "id": "gr_bye",
+   "cat": "greetings",
+   "text": {
+    "en": "Goodbye, see you again.",
+    "mr": "येतो, पुन्हा भेटू.",
+    "mal": "येतंय, परत भेटुया."
+   },
+   "say": {
+    "mr": "Yeto, punha bhetu.",
+    "mal": "Yetany, parat bhetuya."
+   },
+   "keywords": [
+    "bye"
+   ]
+  },
+  {
+   "id": "gr_beautiful",
+   "cat": "greetings",
+   "text": {
+    "en": "Kokan is beautiful.",
+    "mr": "कोकण खूप सुंदर आहे.",
+    "mal": "कोकण लय सुंदर आसा."
+   },
+   "say": {
+    "mr": "Kokan khoop sundar aahe.",
+    "mal": "Kokan lay sundar aasa."
+   },
+   "keywords": [
+    "beautiful",
+    "nice"
+   ]
+  },
+  {
+   "id": "gr_ok",
+   "cat": "greetings",
+   "text": {
+    "en": "Okay, fine.",
+    "mr": "ठीक आहे.",
+    "mal": "बरा, चलात."
+   },
+   "say": {
+    "mr": "Theek aahe.",
+    "mal": "Bara, chalaat."
+   },
+   "keywords": [
+    "ok",
+    "fine"
+   ]
+  },
+  {
+   "id": "help_help",
+   "cat": "help",
+   "text": {
+    "en": "Please help me.",
+    "mr": "मला मदत करा.",
+    "mal": "माका मदत करा."
+   },
+   "say": {
+    "mr": "Mala madat kara.",
+    "mal": "Maaka madat kara."
+   },
+   "keywords": [
+    "help",
+    "emergency"
+   ]
+  },
+  {
+   "id": "help_doctor",
+   "cat": "help",
+   "text": {
+    "en": "I need a doctor.",
+    "mr": "मला डॉक्टर हवा आहे.",
+    "mal": "माका डॉक्टर व्हयो."
+   },
+   "say": {
+    "mr": "Mala doctor hava aahe.",
+    "mal": "Maaka doctor vhayo."
+   },
+   "keywords": [
+    "doctor",
+    "sick",
+    "ill"
+   ]
+  },
+  {
+   "id": "help_hospital",
+   "cat": "help",
+   "text": {
+    "en": "Where is the nearest hospital?",
+    "mr": "जवळचं रुग्णालय कुठे आहे?",
+    "mal": "जवळचा दवाखानो खंय आसा?"
+   },
+   "say": {
+    "mr": "Javalcha rugnaalay kuthe aahe?",
+    "mal": "Javalcha davaakhaano khanya aasa?"
+   },
+   "keywords": [
+    "hospital",
+    "clinic"
+   ]
+  },
+  {
+   "id": "help_pharmacy",
+   "cat": "help",
+   "text": {
+    "en": "Where is a medical shop?",
+    "mr": "मेडिकल दुकान कुठे आहे?",
+    "mal": "मेडिकल दुकान खंय आसा?"
+   },
+   "say": {
+    "mr": "Medical dukaan kuthe aahe?",
+    "mal": "Medical dukaan khanya aasa?"
+   },
+   "keywords": [
+    "pharmacy",
+    "chemist",
+    "medicine"
+   ]
+  },
+  {
+   "id": "help_police",
+   "cat": "help",
+   "text": {
+    "en": "Please call the police.",
+    "mr": "पोलिसांना बोलवा.",
+    "mal": "पोलिसांक आपया."
+   },
+   "say": {
+    "mr": "Polisaanna bolva.",
+    "mal": "Polisaank aapaya."
+   },
+   "keywords": [
+    "police"
+   ]
+  },
+  {
+   "id": "help_lost",
+   "cat": "help",
+   "text": {
+    "en": "I am lost.",
+    "mr": "मी रस्ता चुकलो आहे.",
+    "mal": "माका रस्तो गावना नाय."
+   },
+   "say": {
+    "mr": "Mee rasta chuklo aahe.",
+    "mal": "Maaka rasto gaavna naay."
+   },
+   "keywords": [
+    "lost",
+    "way"
+   ]
+  },
+  {
+   "id": "help_phone_lost",
+   "cat": "help",
+   "text": {
+    "en": "I have lost my phone.",
+    "mr": "माझा फोन हरवला.",
+    "mal": "माझो फोन हरवलो."
+   },
+   "say": {
+    "mr": "Maazha phone haravla.",
+    "mal": "Maazho phone haravlo."
+   },
+   "keywords": [
+    "phone",
+    "lost"
+   ]
+  },
+  {
+   "id": "help_bag_lost",
+   "cat": "help",
+   "text": {
+    "en": "I have lost my bag.",
+    "mr": "माझी बॅग हरवली.",
+    "mal": "माझी बॅग हरवली."
+   },
+   "say": {
+    "mr": "Maazhi bag haravli.",
+    "mal": "Maazhi bag haravli."
+   },
+   "keywords": [
+    "bag",
+    "lost"
+   ]
+  },
+  {
+   "id": "help_call",
+   "cat": "help",
+   "text": {
+    "en": "Can I make a call from your phone?",
+    "mr": "तुमच्या फोनवरून एक फोन करू का?",
+    "mal": "तुमच्या फोनावयल्यान एक फोन करूं काय?"
+   },
+   "say": {
+    "mr": "Tumchya phone-varoon ek phone karu ka?",
+    "mal": "Tumchya phonaavaylyaan ek phone karoon kay?"
+   },
+   "ask": true,
+   "keywords": [
+    "phone",
+    "call"
+   ]
+  },
+  {
+   "id": "help_hurt",
+   "cat": "help",
+   "text": {
+    "en": "Someone is hurt.",
+    "mr": "कोणीतरी जखमी झालं आहे.",
+    "mal": "कोणतरी जखमी जाला."
+   },
+   "say": {
+    "mr": "Konitari jakhmi zhaala aahe.",
+    "mal": "Konatari jakhmi jaala."
+   },
+   "keywords": [
+    "injured",
+    "hurt",
+    "accident"
+   ]
+  },
+  {
+   "id": "help_ambulance",
+   "cat": "help",
+   "text": {
+    "en": "Call an ambulance (108).",
+    "mr": "रुग्णवाहिका बोलवा, 108.",
+    "mal": "अँब्युलन्स आपया, 108."
+   },
+   "say": {
+    "mr": "Rugnavaahika bolva, ek shoonya aath.",
+    "mal": "Ambulance aapaya, ek shoonya aath."
+   },
+   "keywords": [
+    "ambulance",
+    "108",
+    "emergency"
+   ]
+  },
+  {
+   "id": "help_unwell",
+   "cat": "help",
+   "text": {
+    "en": "I am not feeling well.",
+    "mr": "मला बरं वाटत नाही.",
+    "mal": "माका बरा वाटना नाय."
+   },
+   "say": {
+    "mr": "Mala bara vaatat naahi.",
+    "mal": "Maaka bara vaatna naay."
+   },
+   "keywords": [
+    "sick",
+    "ill",
+    "unwell"
+   ]
+  },
+  {
+   "id": "help_drowning",
+   "cat": "help",
+   "text": {
+    "en": "Help! Someone is drowning!",
+    "mr": "वाचवा! कोणीतरी बुडतंय!",
+    "mal": "वाचया! कोणतरी बुडता!"
+   },
+   "say": {
+    "mr": "Vaachva! Konitari budtay!",
+    "mal": "Vaachaya! Konatari budta!"
+   },
+   "keywords": [
+    "drowning",
+    "sea",
+    "lifeguard"
+   ]
+  },
+  {
+   "id": "help_snake",
+   "cat": "help",
+   "text": {
+    "en": "There is a snake here.",
+    "mr": "इथे साप आहे.",
+    "mal": "हंयसर साप आसा."
+   },
+   "say": {
+    "mr": "Ithe saap aahe.",
+    "mal": "Hanysar saap aasa."
+   },
+   "keywords": [
+    "snake"
+   ]
+  }
+ ]
+}

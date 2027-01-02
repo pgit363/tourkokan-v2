@@ -37,6 +37,7 @@ import {useRoutesOfflineGate} from '../../Components/Common/RoutesOfflineGate';
 import {useGuestGate, isGuestUser} from '../../Components/Common/GuestGateModal';
 import RouteCard, {getBusImage} from '../../Components/Common/RouteCard';
 import {createLogger} from '../../Services/Logger';
+import AskInMarathiButton from '../../Components/Common/AskInMarathiButton';
 import {scaleFontSizes} from '../../Services/responsive';
 import {busTypeColor, busTypeTextColor, localDateTime, routeSpan} from '../../Services/busTime';
 import {searchRoutes} from '../../Services/Timetable/offlineTimetable';
@@ -537,6 +538,13 @@ const AllRoutesSearch = ({navigation, route, ...props}) => {
   const hasBannerFooter = bannerObject?.ROUTE_LIST_FOOTER?.length > 0;
   const hasBannerMiddle = bannerObject?.ROUTE_LIST_MIDDLE?.length > 0;
 
+  // A link to this screen may carry only the English name; the trips list
+  // knows the Marathi one when a trip starts or ends at the destination.
+  const destinationMr =
+    destination?.mr_name ||
+    list.map(r => [r?.destination_place, r?.source_place]).flat()
+      .find(pl => pl?.id === destination?.id && pl?.mr_name)?.mr_name;
+
   const headerTitle =
     source?.name && destination?.name
       ? `${source.name} → ${destination.name}`
@@ -678,6 +686,10 @@ const AllRoutesSearch = ({navigation, route, ...props}) => {
           keyboardShouldPersistTaps="handled"
         />
       )}
+      <AskInMarathiButton
+        cat="bus"
+        place={destination?.name ? {en: destination.name, mr: destinationMr || null} : null}
+      />
       {offlineModal}
       {guestModal}
     </View>

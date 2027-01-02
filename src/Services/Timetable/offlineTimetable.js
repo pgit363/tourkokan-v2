@@ -38,8 +38,18 @@ const open = () => {
       .then(async db => {
         await db.executeSql('CREATE TABLE IF NOT EXISTS tt_meta (key TEXT PRIMARY KEY, value TEXT)');
         await db.executeSql(
-          'CREATE TABLE IF NOT EXISTS tt_sites (id INTEGER PRIMARY KEY, name TEXT, mr_name TEXT, locality TEXT)',
+          'CREATE TABLE IF NOT EXISTS tt_sites (id INTEGER PRIMARY KEY, name TEXT, mr_name TEXT, locality TEXT, lat REAL, lng REAL, approx INTEGER)',
         );
+        // A copy saved before stop positions were sent (TK-34): add the
+        // columns and forget the version, so the next check downloads again.
+        const [siteInfo] = await db.executeSql('PRAGMA table_info(tt_sites)');
+        const siteColumns = Array.from({length: siteInfo.rows.length}, (_, i) => siteInfo.rows.item(i).name);
+        if (!siteColumns.includes('lat')) {
+          await db.executeSql('ALTER TABLE tt_sites ADD COLUMN lat REAL');
+          await db.executeSql('ALTER TABLE tt_sites ADD COLUMN lng REAL');
+          await db.executeSql('ALTER TABLE tt_sites ADD COLUMN approx INTEGER');
+          await db.executeSql('DELETE FROM tt_meta');
+        }
         await db.executeSql(
           'CREATE TABLE IF NOT EXISTS tt_routes (id INTEGER PRIMARY KEY, name TEXT, source_id INTEGER, destination_id INTEGER, bus_type TEXT, start_time TEXT, end_time TEXT, bus_color TEXT)',
         );
@@ -118,7 +128,12 @@ const write = async (db, data) => {
     tx.executeSql('DELETE FROM tt_stops');
     tx.executeSql('DELETE FROM tt_routes');
     tx.executeSql('DELETE FROM tt_sites');
-    insert(tx, 'tt_sites', ['id', 'name', 'mr_name', 'locality'], rowsOf(data, 'sites'));
+    insert(
+      tx,
+      'tt_sites',
+      ['id', 'name', 'mr_name', 'locality', 'lat', 'lng', 'approx'],
+      rowsOf(data, 'sites').map(site => ({...site, approx: site.approx == null ? null : site.approx ? 1 : 0})),
+    );
     insert(
       tx,
       'tt_routes',
@@ -281,7 +296,8 @@ export const routeStops = async routeId => {
     const db = await open();
     const rows = await all(
       db,
-      `SELECT t.route_id, t.serial_no, t.site_id, t.arr_time, t.dept_time, t.distance, s.name, s.mr_name
+      `SELECT t.route_id, t.serial_no, t.site_id, t.arr_time, t.dept_time, t.distance, s.name, s.mr_name,
+              s.lat, s.lng, s.approx
          FROM tt_stops t LEFT JOIN tt_sites s ON s.id = t.site_id
         WHERE t.route_id = ? ORDER BY t.serial_no`,
       [routeId],

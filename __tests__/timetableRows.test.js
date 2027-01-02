@@ -148,8 +148,13 @@ describe('stopRow', () => {
       arr_time: '06:30:00',
       dept_time: null,
       distance: 12,
-      site: {id: 5, name: 'Kasal', mr_name: 'कसाल', categories: []},
+      site: {id: 5, name: 'Kasal', mr_name: 'कसाल', categories: [], position: null},
     });
+  });
+
+  it('carries the stop position kept on the phone', () => {
+    const row = stopRow({route_id: 9, serial_no: 2, site_id: 5, name: 'Kasal', lat: 16.08, lng: 73.66, approx: 1});
+    expect(row.site.position).toEqual({lat: 16.08, lng: 73.66, approx: true});
   });
 });
 

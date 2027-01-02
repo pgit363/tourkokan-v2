@@ -21,6 +21,11 @@ export const asLines = v =>
     ? v.split(/\r?\n/).filter(l => l.trim() !== '')
     : [];
 
+// A choice's name for the reader: its Marathi name from the schema's `mr_options` when
+// the app is in Marathi. The value stored and sent stays the schema's own (English) one.
+export const optionLabel = (def, value, lang) =>
+  (lang === 'mr' && def?.mr_options?.[value]) || String(value);
+
 const SchemaField = ({name, def = {}, value, onChange, error}) => {
   const {t, i18n} = useTranslation();
   const label =
@@ -76,7 +81,7 @@ const SchemaField = ({name, def = {}, value, onChange, error}) => {
               style={[s.opt, on && s.optOn]}
               onPress={() => onChange(opt)}
               activeOpacity={0.8}>
-              <Text style={[s.optTxt, on && s.optTxtOn]}>{opt}</Text>
+              <Text style={[s.optTxt, on && s.optTxtOn]}>{optionLabel(def, opt, i18n.language)}</Text>
             </TouchableOpacity>
           );
         })}
@@ -98,7 +103,7 @@ const SchemaField = ({name, def = {}, value, onChange, error}) => {
               activeOpacity={0.8}>
               <Text style={[s.optTxt, on && s.optTxtForest]}>
                 {on ? '✓ ' : ''}
-                {opt}
+                {optionLabel(def, opt, i18n.language)}
               </Text>
             </TouchableOpacity>
           );

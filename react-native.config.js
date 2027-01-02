@@ -3,6 +3,11 @@ const path = require('path');
 module.exports = {
   assets: ['./src/Assets/Fonts/'],
   dependencies: {
+    // Kokan Budy's translator is Android only for now. translate-text has no
+    // working iOS side (its iOS file is a template) and needs iOS 15.5 while
+    // the app targets 15.1, so neither library is linked on iOS.
+    '@react-native-ml-kit/translate-text': {platforms: {ios: null}},
+    '@react-native-voice/voice': {platforms: {ios: null}},
     // datetimepicker 9 declares its Android package as `extends
     // BaseReactPackage`, which @react-native-community/cli 15.0 does not
     // recognise (it looks for `implements ReactPackage` or `extends

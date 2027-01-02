@@ -43,6 +43,7 @@ import {
 import GlobalText from '../../Components/Customs/Text';
 // import SQLite from 'react-native-sqlite-storage';
 import Popup from '../../Components/Common/Popup';
+import AnimatedTagline from '../../Components/Common/AnimatedTagline';
 import Feather from 'react-native-vector-icons/Feather';
 import {CommonActions, useFocusEffect} from '@react-navigation/native';
 import {useTranslation} from 'react-i18next';
@@ -440,11 +441,8 @@ const Email = ({navigation, route, ...props}) => {
             style={ls.logo}
             resizeMode="contain"
           />
-          <View style={ls.taglineRow}>
-            <View style={ls.taglineRule} />
-            <GlobalText text={t('DRAWER.TAGLINE')} style={ls.tagline} />
-            <View style={ls.taglineRule} />
-          </View>
+          {/* The script tagline the sign-in screen had before the redesign. */}
+          <AnimatedTagline text={t('DRAWER.TAGLINE')} />
         </View>
 
         <View style={[ls.bottom, WIDE && ls.wide]}>
@@ -557,15 +555,6 @@ const ls = StyleSheet.create({
   scroll: {flexGrow: 1, justifyContent: 'space-between', paddingHorizontal: 24},
   brand: {alignItems: 'center', gap: 14},
   logo: {width: 118, height: 118},
-  taglineRow: {flexDirection: 'row', alignItems: 'center', gap: 10},
-  taglineRule: {width: 22, height: 1, backgroundColor: GOLD, opacity: 0.8},
-  tagline: {
-    fontSize: 11.5,
-    letterSpacing: 2.4,
-    color: '#FFF4DE',
-    textTransform: 'uppercase',
-    fontWeight: '600',
-  },
   bottom: {marginTop: 28},
   wide: {width: '100%', maxWidth: 440, alignSelf: 'center'},
   accent: {width: 28, height: 2, borderRadius: 1, backgroundColor: GOLD, marginBottom: 14},
@@ -605,11 +594,9 @@ const ls = StyleSheet.create({
   rowLabel: {flex: 1, fontSize: 14, color: '#FFFFFF', textAlign: 'left'},
   cell: {width: 72, alignItems: 'center', textAlign: 'center'},
   headText: {
-    fontSize: 10.5,
+    fontSize: 12.5,
     fontWeight: '700',
-    letterSpacing: 1.2,
     color: MIST,
-    textTransform: 'uppercase',
   },
   headSigned: {color: GOLD},
   partial: {fontSize: 12, color: GOLD},

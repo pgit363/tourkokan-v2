@@ -108,6 +108,10 @@ const STRING = {
     TERMS: 'Terms',
     ABOUT: 'About',
     HELP_CENTER: 'HelpCenter',
+    PHRASEBOOK: 'Phrasebook',
+    PHRASE_CHECK: 'PhraseCheck',
+    PHRASE_CARD: 'PhraseCard',
+    PHRASE_HISTORY: 'PhraseHistory',
 
     INBOX: 'Inbox',
     SITE_DETAIL: 'SiteDetailPage',
@@ -182,6 +186,8 @@ const STRING = {
     REFERRAL_CODE: 'referralCode',
     // Set once the Play install referrer has been read (first launch only).
     INSTALL_REFERRER_READ: 'installReferrerRead',
+    // A bus route from the install referrer, until Home opens it.
+    PENDING_ROUTE: 'pendingRoute',
     CURRENT_LATITUDE: 'currentLatitude',
     CURRENT_LONGITUDE: 'currentLongitude',
     TERMS_ACCEPTED: 'termsAccepted',

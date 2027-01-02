@@ -20,6 +20,10 @@ import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import LinearGradient from 'react-native-linear-gradient';
 import MapView, {Marker} from 'react-native-maps';
 import {mapProvider} from '../../Services/mapProvider';
+import KokanBudyPlaceCard from '../../Components/Sections/KokanBudyPlaceCard';
+import NextBuses from '../../Components/Sections/NextBuses';
+import {localDateTime} from '../../Services/busTime';
+import {BudyGlyph} from '../../Components/Sections/KokanBudyCard';
 import {connect} from 'react-redux';
 import {useTranslation} from 'react-i18next';
 import Ionicons from 'react-native-vector-icons/Ionicons';
@@ -79,6 +83,8 @@ const C = {
   textDark: '#1C1917', textMid: '#44403C', textLight: '#78716C',
 };
 const RADIUS = 18;
+/** The location map waits at most this long for the page's slide to end. */
+const MAP_AFTER_MS = 700;
 const money = n => (n == null ? '' : '₹' + Number(n).toLocaleString('en-IN'));
 
 // ─── Shimmer hook ─────────────────────────────────────────────────────────────
@@ -157,6 +163,22 @@ const SiteDetailPage = ({navigation, route}) => {
   const [isGuestPopup, setIsGuestPopup] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const {modal: connectivityModal, ensureOnline} = useConnectivityGate();
+  // The location map is built once the page has finished sliding in: Google
+  // Maps starting up mid-slide made the slide stutter, for a map that is
+  // below the fold anyway. The timer is for an opening with no slide.
+  const [mapDue, setMapDue] = useState(false);
+  useEffect(() => {
+    const unsub = navigation.addListener('transitionEnd', e => {
+      if (!e?.data?.closing) {
+        setMapDue(true);
+      }
+    });
+    const timer = setTimeout(() => setMapDue(true), MAP_AFTER_MS);
+    return () => {
+      unsub();
+      clearTimeout(timer);
+    };
+  }, [navigation]);
 
   // ── Back handler ─────────────────────────────────────────────────────────────
   useFocusEffect(
@@ -234,9 +256,13 @@ const SiteDetailPage = ({navigation, route}) => {
       if (!id) return;
       setIsLoading(true);
       const fetchedAt = Date.now();
-      const res = await comnPost('v2/getSite', {id});
+      // The phone's own clock: the answer then carries the next buses leaving
+      // this place, as the home screen's board does for a town.
+      const datetime = localDateTime();
+      const res = await comnPost('v2/getSite', {id, datetime});
       if (res?.data?.data) {
         const fresh = res.data.data;
+        fresh.routes_at = datetime;
         setCity(fresh);
         // Server truth re-seeds the shared store (a local toggle made while this
         // request was in flight still wins — see seedFavourites).
@@ -247,6 +273,20 @@ const SiteDetailPage = ({navigation, route}) => {
     } catch (e) { log.warn("[caught]", e); } finally {
       setIsLoading(false);
     }
+  };
+
+  // Listed buses have left and the board is short: ask for the next ones.
+  // Only the buses change; the rest of the page stays as it is.
+  const refreshBuses = async () => {
+    try {
+      const id = route.params?.city?.id;
+      const net = await NetInfo.fetch();
+      if (!id || !net.isConnected) { return; }
+      const datetime = localDateTime();
+      const res = await comnPost('v2/getSite', {id, datetime});
+      const routes = res?.data?.data?.routes;
+      if (Array.isArray(routes)) { setCity(c => ({...c, routes, routes_at: datetime})); }
+    } catch (e) { log.warn('[buses]', e); }
   };
 
   // ── Pull-to-refresh ──────────────────────────────────────────────────────────
@@ -331,6 +371,23 @@ const SiteDetailPage = ({navigation, route}) => {
   };
 
   // ── Directions ───────────────────────────────────────────────────────────────
+  // Kokan Budy, with this place filled into its questions.
+  const budyPlace = city?.name ? {en: city.name, mr: city.mr_name || null} : null;
+  const onAskBudy = () =>
+    navigation.navigate(STRING.SCREEN.PHRASEBOOK, {cat: 'directions', place: budyPlace});
+  // Always English: the button is for the visitor who can't read Marathi.
+  const budyLabel = t('PHRASEBOOK.ASK_IN_MARATHI', {lng: 'en'});
+  const budyIconBtn = (
+    <TouchableOpacity
+      style={[st.bottomBtnIcon, st.budyIconBtn]}
+      onPress={onAskBudy}
+      activeOpacity={0.85}
+      accessibilityRole="button"
+      accessibilityLabel={budyLabel}>
+      <BudyGlyph size={24} />
+    </TouchableOpacity>
+  );
+
   const onDirections = () => {
     const lat = parseFloat(city.latitude);
     const lng = parseFloat(city.longitude);
@@ -575,6 +632,29 @@ const SiteDetailPage = ({navigation, route}) => {
       </View>
     );
   };
+
+  // The home screen's "Next buses from" board, for this place. A place with no
+  // bus stop of its own (a fort, a beach) has no buses, and no board.
+  const renderBuses = () => {
+    const routes = Array.isArray(city?.routes) ? city.routes : [];
+    if (!city?.id || !routes.some(r => r?.departure)) { return null; }
+    return (
+      <NextBuses
+        navigation={navigation}
+        routes={routes}
+        fetchedAt={city.routes_at}
+        townName={city.name || ''}
+        selectedCityId={Number(city.id)}
+        onStale={refreshBuses}
+        ensureOnline={ensureOnline}
+        style={[st.busesWrap, {paddingHorizontal: m.gutter}]}
+      />
+    );
+  };
+
+  const renderBudy = () => (
+    <KokanBudyPlaceCard navigation={navigation} place={budyPlace} gutter={m.gutter} />
+  );
 
   const renderSpeciality = () => {
     const txt = city?.speciality || city?.rules;
@@ -840,13 +920,18 @@ const SiteDetailPage = ({navigation, route}) => {
         />
         {hasCoords && (
           <View style={[st.mapOuterCard, {marginHorizontal: gutter, height: m.ms(150)}]}>
-            <MapView
-              style={StyleSheet.absoluteFill}
-              provider={mapProvider}
-              initialRegion={{latitude: lat, longitude: lng, latitudeDelta: 0.05, longitudeDelta: 0.05}}
-              scrollEnabled={false} zoomEnabled={false} rotateEnabled={false} pitchEnabled={false}>
-              <Marker coordinate={{latitude: lat, longitude: lng}} title={city.name} />
-            </MapView>
+            {/* Lite mode (Android): a still picture of the map, which is all a
+                map that cannot be moved needs, for a fraction of a live one. */}
+            {mapDue && (
+              <MapView
+                style={StyleSheet.absoluteFill}
+                provider={mapProvider}
+                liteMode
+                initialRegion={{latitude: lat, longitude: lng, latitudeDelta: 0.05, longitudeDelta: 0.05}}
+                scrollEnabled={false} zoomEnabled={false} rotateEnabled={false} pitchEnabled={false}>
+                <Marker coordinate={{latitude: lat, longitude: lng}} title={city.name} />
+              </MapView>
+            )}
             <TouchableOpacity style={st.mapAddr} onPress={onDirections} activeOpacity={0.85}>
               <Text style={st.mapAddrTxt} numberOfLines={1}>
                 {[city.name, getParentName()].filter(Boolean).join(', ')}
@@ -968,6 +1053,8 @@ const SiteDetailPage = ({navigation, route}) => {
     facts: renderFacts,
     quick: renderQuick,
     about: renderAbout,
+    budy: renderBudy,
+    buses: renderBuses,
     special: renderSpeciality,
     offerings: renderOfferings,
     adMid: () => renderAd('CITY_MIDDLE', t('SITE_DETAIL.SPONSORED')),
@@ -1048,9 +1135,7 @@ const SiteDetailPage = ({navigation, route}) => {
       <View style={[st.bottomBar, {paddingBottom: Math.max(insets.bottom, 12), paddingHorizontal: gutter}]}>
         {policy.bottomBar === 'whatsapp' && hasContact ? (
           <>
-            <TouchableOpacity style={[st.bottomBtnIcon, {borderColor: tint(theme.accent, 0.4)}]} onPress={onShare} activeOpacity={0.85}>
-              <Ionicons name="share-social-outline" size={19} color={theme.accent} />
-            </TouchableOpacity>
+            {budyIconBtn}
             {!!phoneNum && (
               <TouchableOpacity style={[st.bottomBtnIcon, {borderColor: tint(theme.accent, 0.4)}]} onPress={onCall} activeOpacity={0.85}>
                 <Ionicons name="call" size={18} color={theme.accent} />
@@ -1063,6 +1148,7 @@ const SiteDetailPage = ({navigation, route}) => {
           </>
         ) : policy.bottomBar === 'civic' ? (
           <>
+            {budyIconBtn}
             {!!phoneNum && (
               <TouchableOpacity style={[st.bottomBtnSecondary, {borderColor: tint(theme.accent, 0.4)}]} onPress={onCall} activeOpacity={0.85}>
                 <Ionicons name="call" size={18} color={theme.accent} />
@@ -1076,11 +1162,19 @@ const SiteDetailPage = ({navigation, route}) => {
           </>
         ) : (
           <>
-            <TouchableOpacity style={[st.bottomBtnSecondary, {borderColor: tint(theme.accent, 0.4)}]} onPress={onShare} activeOpacity={0.85}>
-              <Ionicons name="share-social-outline" size={18} color={theme.accent} />
-              <Text style={[st.bottomBtnSecondaryText, {color: theme.accent}]}>{t('SITE_DETAIL.SHARE')}</Text>
+            {/* Share is already in the photo's top corner, so this slot asks Kokan Budy. */}
+            <TouchableOpacity
+              style={[st.bottomBtnSecondary, st.budyBtn]}
+              onPress={onAskBudy}
+              activeOpacity={0.85}
+              accessibilityRole="button"
+              accessibilityLabel={budyLabel}>
+              <BudyGlyph size={22} />
+              <Text style={st.budyBtnText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
+                {budyLabel}
+              </Text>
             </TouchableOpacity>
-            <TouchableOpacity style={[st.bottomBtnPrimary, {backgroundColor: theme.accent}]} onPress={onDirections} activeOpacity={0.85}>
+            <TouchableOpacity style={[st.bottomBtnPrimary, st.bottomBtnHalf, {backgroundColor: theme.accent}]} onPress={onDirections} activeOpacity={0.85}>
               <Ionicons name="navigate" size={18} color={C.white} />
               <Text style={st.bottomBtnPrimaryText}>{t('SITE_DETAIL.GET_DIRECTIONS')}</Text>
             </TouchableOpacity>
@@ -1348,6 +1442,11 @@ const st = StyleSheet.create({
     borderWidth: 1.5, borderColor: 'rgba(27,107,123,0.25)',
   },
   bottomBtnSecondaryText: {fontSize: 14, fontWeight: '700', color: C.oceanMid},
+  bottomBtnHalf: {flex: 1},
+  busesWrap: {marginTop: 14},
+  budyBtn: {backgroundColor: '#FDF1D6', borderColor: '#F4B73F', paddingHorizontal: 8},
+  budyBtnText: {fontSize: 14, fontWeight: '700', color: '#14232B', flexShrink: 1},
+  budyIconBtn: {backgroundColor: '#FDF1D6', borderColor: '#F4B73F', borderWidth: 1.5},
 });
 
 // ─── Guest Modal styles ───────────────────────────────────────────────────────

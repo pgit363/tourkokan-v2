@@ -17,6 +17,10 @@
  *
  * "Change" picks the town the same way the header does. A row opens that
  * route's stops; "Full timetable" opens the bus search.
+ *
+ * A place's page shows the same board for that place (getSite's `routes`):
+ * there is no town to switch to, so it passes no `onPickTown` and "Change"
+ * is left out.
  */
 import React, {useEffect, useRef, useState} from 'react';
 import {
@@ -205,6 +209,7 @@ const NextBuses = ({
   onPickTown,
   onStale,
   ensureOnline,
+  style,
 }) => {
   const {t, i18n} = useTranslation();
   // The app draws under the navigation bar; the sheet's last row clears it.
@@ -215,6 +220,7 @@ const NextBuses = ({
   const now = useMinuteClock(focused);
   const [picking, setPicking] = useState(false);
   const allOfSindhudurg = !selectedCityId;
+  const canChange = !!onPickTown && (towns || []).length > 0;
 
   const departures = (routes || []).filter(r => r?.departure);
   const live = departures
@@ -260,7 +266,7 @@ const NextBuses = ({
     );
 
   return (
-    <View style={s.wrap}>
+    <View style={[s.wrap, style]}>
       <LinearGradient
         colors={[B.boardTop, B.boardBottom]}
         start={{x: 0, y: 0}}
@@ -292,18 +298,20 @@ const NextBuses = ({
                 minimumFontScale={0.7}>
                 {t('HOME.FROM_PLACE', {town: townName})}
               </Text>
-              <TouchableOpacity
-                style={s.change}
-                onPress={() => setPicking(true)}
-                accessibilityRole="button"
-                accessibilityLabel={t('HOME.CHANGE_TOWN')}
-                hitSlop={{top: 8, bottom: 8, left: 8, right: 8}}>
-                {/* The pin goes on a narrow phone, to leave the town its room. */}
-                {!compact && (
-                  <Ionicons name="location-outline" size={14} color={B.white} />
-                )}
-                <Text style={s.changeText}>{t('HOME.CHANGE')}</Text>
-              </TouchableOpacity>
+              {canChange && (
+                <TouchableOpacity
+                  style={s.change}
+                  onPress={() => setPicking(true)}
+                  accessibilityRole="button"
+                  accessibilityLabel={t('HOME.CHANGE_TOWN')}
+                  hitSlop={{top: 8, bottom: 8, left: 8, right: 8}}>
+                  {/* The pin goes on a narrow phone, to leave the town its room. */}
+                  {!compact && (
+                    <Ionicons name="location-outline" size={14} color={B.white} />
+                  )}
+                  <Text style={s.changeText}>{t('HOME.CHANGE')}</Text>
+                </TouchableOpacity>
+              )}
             </View>
           </View>
         </View>
@@ -345,7 +353,7 @@ const NextBuses = ({
       </LinearGradient>
 
       <Modal
-        visible={picking}
+        visible={canChange && picking}
         transparent
         animationType="fade"
         onRequestClose={() => setPicking(false)}>
@@ -353,7 +361,7 @@ const NextBuses = ({
           <Pressable style={[s.sheet, {paddingBottom: 16 + insets.bottom}]}>
             <Text style={s.sheetTitle}>{t('HOME.PICK_TOWN')}</Text>
             <ScrollView>
-              {towns.map(city => {
+              {(towns || []).map(city => {
                 const on = Number(city.id || 0) === Number(selectedCityId || 0);
                 return (
                   <TouchableOpacity
@@ -388,13 +396,16 @@ NextBuses.propTypes = {
   /** The town picked in the header, or Sindhudurg. */
   townName: PropTypes.string.isRequired,
   /** The header's towns: Sindhudurg (id 0) and every taluka. */
-  towns: PropTypes.array.isRequired,
+  towns: PropTypes.array,
   selectedCityId: PropTypes.number,
-  /** Picks a town as the header does; the landing page reloads for it. */
-  onPickTown: PropTypes.func.isRequired,
+  /** Picks a town as the header does; the landing page reloads for it.
+   *  Left out on a place's page, which has no "Change". */
+  onPickTown: PropTypes.func,
   /** Asks Home for the landing page again: listed buses have left. */
   onStale: PropTypes.func,
   ensureOnline: PropTypes.func.isRequired,
+  /** Replaces the home screen's outer spacing (a place's page uses its own). */
+  style: PropTypes.oneOfType([PropTypes.object, PropTypes.array]),
 };
 
 const s = StyleSheet.create({

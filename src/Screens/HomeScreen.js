@@ -79,9 +79,12 @@ import {useResponsive} from '../Services/responsive';
 import {UpdateContext} from '../Context/UpdateContext';
 import SharePlaceCTA from '../Components/Sections/SharePlaceCTA';
 import GetAround from '../Components/Sections/GetAround';
+import KokanBudyCard from '../Components/Sections/KokanBudyCard';
+import StopAlertHomeCard from '../Components/StopAlert/StopAlertHomeCard';
 import NextBuses from '../Components/Sections/NextBuses';
 import ArrowScroller from '../Components/Common/ArrowScroller';
 import TrendingPlaces from '../Components/Sections/TrendingPlaces';
+import UpcomingEvents from '../Components/Sections/UpcomingEvents';
 // TripCTA retired from Home — the AI trip planner now lives in the center tab (CustomTabBar).
 import STRING from '../Services/Constants/STRINGS';
 import DIMENSIONS from '../Services/Constants/DIMENSIONS';
@@ -303,6 +306,12 @@ const HomeScreen = ({navigation, route, ...props}) => {
   const [mode, setMode] = useState(true);
   const {modal: connectivityModal, ensureOnline} = useConnectivityGate();
   const {isTablet, width: rWidth, contentWidth} = useResponsive();
+  // The splash ad is a 1080x1920 (9:16) creative. It is fitted to the window
+  // as it is now, not the screen at launch, so it still fits in split screen
+  // or after a rotation, with room around it.
+  const {width: winW, height: winH} = useWindowDimensions();
+  const splashW = Math.round(Math.min(winW - 48, (winH * 0.82 * 9) / 16));
+  const splashSize = {width: splashW, height: Math.round((splashW * 16) / 9)};
   // Hero: keep phone ratio on phones; cap height on tablets so it isn't a
   // ~600dp stretched/cropped band.
   const heroHeight = isTablet
@@ -815,12 +824,18 @@ const HomeScreen = ({navigation, route, ...props}) => {
   const getSiteDetails = site => navigateTo(navigation, t('SCREEN.SITE_DETAIL'), {city: site});
 
   // A shared link to a place opens its page from here: Home is the first
-  // screen that exists once the traveller is signed in (deepLinks.js). The
-  // page loads the place by its id.
+  // screen that exists once the traveller is past the intro and signed in
+  // (deepLinks.js). The page loads the place by its id. A bus route from the
+  // website opens the buses between its two towns, as a search would.
   useEffect(
     () =>
-      homeIsUp(id =>
-        navigateTo(navigation, t('SCREEN.SITE_DETAIL'), {city: {id}}),
+      homeIsUp(
+        id => navigateTo(navigation, t('SCREEN.SITE_DETAIL'), {city: {id}}),
+        ({source, destination}) =>
+          navigateTo(navigation, t('SCREEN.ALL_ROUTES_SEARCH'), {
+            source,
+            destination,
+          }),
       ),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [],
@@ -888,8 +903,14 @@ const HomeScreen = ({navigation, route, ...props}) => {
         </TouchableOpacity>
       </View>
 
+      {/* ── ON THE BUS ── the live stop alert, while one runs (TK-34) */}
+      <StopAlertHomeCard navigation={navigation} />
+
       {/* ── GET AROUND ── */}
       <GetAround navigation={navigation} ensureOnline={ensureOnline} />
+
+      {/* ── KOKAN BUDY ── for visitors who don't speak Marathi */}
+      <KokanBudyCard navigation={navigation} />
 
       {/* ── TALUKAS ── */}
       <View style={s.talukaSection}>
@@ -946,30 +967,21 @@ const HomeScreen = ({navigation, route, ...props}) => {
         navigation={navigation}
       />
 
-      {/* ── EVENTS ── */}
-      <View style={s.afterSection}>
-        <TouchableOpacity
-          style={[
-            s.eventsBanner,
-            {minHeight: isTablet ? 124 : 88},
-            isTablet && {padding: 28},
-          ]}
-          onPress={() => ensureOnline(() => navigation.navigate(STRING.SCREEN.EVENTS_LIST))}
-          activeOpacity={0.85}>
-          <Ionicons name="calendar" size={isTablet ? 44 : 32} color="#FFFFFF" />
-          <View style={{flex: 1}}>
-            <Text style={[s.eventsBannerTitle, {fontSize: isTablet ? 21 : 17}]}>{t('HOME.EVENTS_TITLE')}</Text>
-            <Text style={[s.eventsBannerSub, isTablet && {fontSize: 14}]}>{t('HOME.EVENTS_SUBTITLE')}</Text>
-          </View>
-          <Ionicons name="arrow-forward-circle" size={isTablet ? 32 : 26} color="rgba(255,255,255,0.8)" />
-        </TouchableOpacity>
-      </View>
+      {/* ── EVENTS ── the next few, as date cards; hidden while there are none.
+          It goes by the app's mode, not `offline`: that flag turns on after a
+          fresh load too, when dataSync hands back nothing to cache. */}
+      <UpcomingEvents
+        navigation={navigation}
+        reloadKey={routesAt}
+        offline={!mode}
+        ensureOnline={ensureOnline}
+      />
 
       {/* ── SHARE A PLACE ── */}
       <SharePlaceCTA navigation={navigation} />
     </>
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  ), [bannerObject, cities, sortedCities, routes, routesAt, topComponentCities, trending, offline, navigation, isTablet, rWidth, heroHeight, cardWidth, cardImgH, ensureOnline, selectedCityId, currentCity, t]);
+  ), [bannerObject, cities, sortedCities, routes, routesAt, topComponentCities, trending, offline, mode, navigation, isTablet, rWidth, heroHeight, cardWidth, cardImgH, ensureOnline, selectedCityId, currentCity, t]);
 
   // Clears the floating tab bar, which CustomTabBar lifts by the bottom
   // inset: without it, on 3-button navigation the last 48dp of the page
@@ -1117,10 +1129,7 @@ const HomeScreen = ({navigation, route, ...props}) => {
         isVisible={showSplash}
         onBackdropPress={() => setShowSplash(false)}
         overlayStyle={{padding: 0, backgroundColor: 'transparent', elevation: 0}}>
-        <View style={s.splashWrap}>
-          <TouchableOpacity onPress={() => setShowSplash(false)} style={s.splashClose}>
-            <Ionicons name="close-circle" size={30} color={C.white} />
-          </TouchableOpacity>
+        <View style={[s.splashWrap, splashSize]}>
           {splashBanner[0] && (
             <TouchableOpacity
               activeOpacity={1}
@@ -1156,6 +1165,16 @@ const HomeScreen = ({navigation, route, ...props}) => {
               />
             </TouchableOpacity>
           )}
+          {/* After the creative, so it is on top for taps as well as drawing:
+              on Android a tap on it went through to the ad's link. */}
+          <TouchableOpacity
+            onPress={() => setShowSplash(false)}
+            style={s.splashClose}
+            hitSlop={8}
+            accessibilityRole="button"
+            accessibilityLabel={t('BUTTON.CLOSE')}>
+            <Ionicons name="close" size={22} color={C.white} />
+          </TouchableOpacity>
         </View>
       </Overlay>
     </View>
@@ -1237,11 +1256,9 @@ const s = StyleSheet.create({
     backgroundColor: C.white,
     borderRadius: 18,
     paddingHorizontal: 16,
-    shadowColor: C.oceanDeep,
-    shadowOffset: {width: 0, height: 10},
-    shadowOpacity: 0.18,
-    shadowRadius: 13,
-    elevation: 6,
+    // No shadow: a thin edge keeps the white box clear of the cream page.
+    borderWidth: 1,
+    borderColor: '#E9E2D3',
   },
   sponsoredTag: {
     position: 'absolute',
@@ -1295,14 +1312,6 @@ const s = StyleSheet.create({
   },
   seeAllBtn: {flexDirection: 'row', alignItems: 'center', gap: 2},
   seeAllText: {fontSize: 13, color: C.oceanMid, fontWeight: '600'},
-  eventsBanner: {
-    flexDirection: 'row', alignItems: 'center', gap: 14,
-    marginHorizontal: 20, borderRadius: 18,
-    backgroundColor: C.oceanMid,
-    paddingHorizontal: 18, paddingVertical: 18,
-  },
-  eventsBannerTitle: {fontSize: 15, fontWeight: '700', color: '#FFFFFF', marginBottom: 2},
-  eventsBannerSub: {fontSize: 12, color: 'rgba(255,255,255,0.8)'},
 
   // ── Talukas ──
   talukasList: {paddingHorizontal: 20},
@@ -1454,17 +1463,24 @@ const s = StyleSheet.create({
   modeNoteText: {flex: 1, fontSize: 11, color: C.textLight, lineHeight: 16},
 
   // ── Splash ──
+  // Its size comes from splashSize, fitted to the window.
   splashWrap: {
-    width: DIMENSIONS.screenWidth * 0.85,
-    height: DIMENSIONS.screenHeight * 0.7,
     alignItems: 'center',
     justifyContent: 'center',
   },
+  // Inside the creative's corner, so it can never be pushed off-screen, on a
+  // dark disc that reads on any artwork.
   splashClose: {
     position: 'absolute',
-    top: -15,
-    right: -15,
+    top: 10,
+    right: 10,
     zIndex: 10,
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: 'rgba(13,61,74,0.72)',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   splashImg: {width: '100%', height: '100%', borderRadius: 10, resizeMode: 'cover'},
 });

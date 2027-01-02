@@ -1,9 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  Adaptive-icon foreground. The launcher logo nearly fills its square, so we
-  inset it ~22% to keep it inside the 72dp adaptive safe zone (otherwise the
-  circular/squircle mask on the tablet / iQOO crops the palm trees & text).
+  Adaptive-icon foreground. The logo is inset 18% so the whole of it, palm
+  tops included, stays inside the 66dp safe zone that every launcher mask
+  (circle, squircle, rounded square) keeps. ic_launcher_fg is the logo drawn
+  at its own proportions (382x415) on a square: never stretch it to fill the
+  square, or the round badge comes out squashed.
 -->
 <inset xmlns:android="http://schemas.android.com/apk/res/android"
     android:drawable="@mipmap/ic_launcher_fg"
-    android:inset="22%" />
+    android:inset="18%" />

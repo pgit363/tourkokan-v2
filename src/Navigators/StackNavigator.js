@@ -50,6 +50,10 @@ import CreateEvent from '../Screens/CreateEvent';
 import UpdateEvent from '../Screens/UpdateEvent';
 import MyEvents from '../Screens/MyEvents';
 import HelpCenterScreen from '../Screens/HelpCenterScreen';
+import KokanBudyScreen from '../Screens/Phrasebook/KokanBudyScreen';
+import PhraseCheckScreen from '../Screens/Phrasebook/PhraseCheckScreen';
+import PhraseCardScreen from '../Screens/Phrasebook/PhraseCardScreen';
+import PhraseHistoryScreen from '../Screens/Phrasebook/PhraseHistoryScreen';
 import BrowseScreen from '../Screens/Marketplace/BrowseScreen';
 import ProductDetailScreen from '../Screens/Marketplace/ProductDetailScreen';
 import VendorListScreen from '../Screens/Marketplace/VendorListScreen';
@@ -291,6 +295,10 @@ const StackNavigator = ({initialRoute}) => {
           <Stack.Screen name={t('SCREEN.UPDATE_EVENT')} component={UpdateEvent} />
           <Stack.Screen name={t('SCREEN.MY_EVENTS')} component={MyEvents} />
           <Stack.Screen name={t('SCREEN.HELP_CENTER')} component={HelpCenterScreen} />
+          <Stack.Screen name={t('SCREEN.PHRASEBOOK')} component={KokanBudyScreen} />
+          <Stack.Screen name={t('SCREEN.PHRASE_CHECK')} component={PhraseCheckScreen} />
+          <Stack.Screen name={t('SCREEN.PHRASE_CARD')} component={PhraseCardScreen} />
+          <Stack.Screen name={t('SCREEN.PHRASE_HISTORY')} component={PhraseHistoryScreen} />
 
           {/* ── Marketplace ── */}
           <Stack.Screen name={t('SCREEN.MARKETPLACE')} component={BrowseScreen} />

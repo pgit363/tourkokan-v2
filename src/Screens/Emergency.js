@@ -31,12 +31,15 @@ const getStaticOther = t => [
     name: t('EMERGENCY_SCREEN.MORE_NUMBERS'),
     meta: t('EMERGENCY_SCREEN.NATIONAL_HELPLINES'),
     icon: 'ℹ️',
+    // National numbers (india.gov.in helpline directory), plus 1077, the
+    // district disaster control room every district answers.
     lines: [
+      { label: t('EMERGENCY_SCREEN.ALL_EMERGENCIES'), number: '112' },
       { label: t('EMERGENCY_SCREEN.WOMEN_HELPLINE'), number: '1091' },
       { label: t('EMERGENCY_SCREEN.CHILD_HELPLINE'), number: '1098' },
-      { label: t('EMERGENCY_SCREEN.SENIOR_CITIZENS'), number: '1291' },
+      { label: t('EMERGENCY_SCREEN.SENIOR_CITIZENS'), number: '14567' },
       { label: t('EMERGENCY_SCREEN.TOURIST_HELPLINE'), number: '1363' },
-      { label: t('EMERGENCY_SCREEN.DISASTER_MGMT'), number: '108' },
+      { label: t('EMERGENCY_SCREEN.DISASTER_MGMT'), number: '1077' },
     ],
   },
 ];
@@ -57,11 +60,19 @@ const ICON_MAP = {
 
 const PER_PAGE = 10;
 
-const mapSiteToContact = (item, icon) => ({
+// The tab every list ends with: national helplines, shown even when the
+// server has no local contacts.
+const HELPLINES = 'Other';
+
+// Both sources (listcategories' first page, v2/sites' later pages) carry the
+// phone on the site; older servers only had it on the last address.
+const mapSiteToContact = (item, icon, typeName) => ({
   id: item.id,
   name: item.name,
-  meta: `${item.site?.name || i18n.t('CITY.SINDHUDURG')} · ${item.categories?.[0]?.name || ''}`,
-  number: item.address?.length > 0 ? item.address[item.address.length - 1].phone : '',
+  meta: [item.site?.name || i18n.t('CITY.SINDHUDURG'), typeName || item.categories?.[0]?.name]
+    .filter(Boolean)
+    .join(' · '),
+  number: item.phone || (item.address?.length > 0 ? item.address[item.address.length - 1].phone : '') || '',
   icon,
   latitude: item.latitude,
   longitude: item.longitude,
@@ -72,7 +83,7 @@ const Emergency = ({ navigation }) => {
   const insets = useSafeAreaInsets();
   const [tabs, setTabs] = useState([]);
   const [activeTab, setActiveTab] = useState('');
-  const [contacts, setContacts] = useState({ Other: getStaticOther(t) });
+  const [contacts, setContacts] = useState({ [HELPLINES]: getStaticOther(t) });
   const [paging, setPaging] = useState({});
   const [initialLoading, setInitialLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -84,6 +95,8 @@ const Emergency = ({ navigation }) => {
   const pagedTabsRef = useRef(new Set());
   const {modal: connectivityModal, ensureOnline} = useConnectivityGate();
 
+  // 112 reaches police, fire and ambulance from any phone, so it leads.
+  const allInOne = { name: t('EMERGENCY_SCREEN.ALL_EMERGENCIES'), number: '112', icon: '🆘' };
   const quickActions = [
     { name: t('EMERGENCY_SCREEN.AMBULANCE'), number: '108', icon: '🚑' },
     { name: t('EMERGENCY_SCREEN.POLICE'), number: '100', icon: '👮' },
@@ -105,7 +118,7 @@ const Emergency = ({ navigation }) => {
 
     const populateTabs = subCategories => {
       if (!subCategories.length) return;
-      const newContacts = { Other: getStaticOther(t) };
+      const newContacts = { [HELPLINES]: getStaticOther(t) };
       const newPaging = {};
       const newTabCodes = {};
       const newTabs = [];
@@ -119,19 +132,13 @@ const Emergency = ({ navigation }) => {
         // so loading the next page never re-appends records 11-15.
         const pageOne = allSites.slice(0, PER_PAGE);
         const total = typeof sc.sites_count === 'number' ? sc.sites_count : allSites.length;
-        newContacts[sc.name] = pageOne.map(site => ({
-          id: site.id,
-          name: site.name,
-          meta: `Sindhudurg · ${sc.name}`,
-          number: '',
-          icon,
-        }));
+        newContacts[sc.name] = pageOne.map(site => mapSiteToContact(site, icon, sc.name));
         newPaging[sc.name] = { page: 1, hasMore: total > pageOne.length };
         newTabCodes[sc.name] = sc.code;
         newTabs.push(sc.name);
       });
 
-      newTabs.push('Other');
+      newTabs.push(HELPLINES);
       tabCodesRef.current = newTabCodes;
       setTabs(newTabs);
       // The background sync re-runs this after the user may have paginated —
@@ -203,6 +210,10 @@ const Emergency = ({ navigation }) => {
       }
     } catch (_) {
     } finally {
+      // No local contacts (none on the server, or offline with nothing saved):
+      // the national helplines still show.
+      setTabs(prev => (prev.length ? prev : [HELPLINES]));
+      setActiveTab(prev => prev || HELPLINES);
       setInitialLoading(false);
     }
   }, [navigation]);
@@ -260,7 +271,7 @@ const Emergency = ({ navigation }) => {
   }), [ensureOnline, fetchInitial]);
 
   const onEndReached = useCallback(() => {
-    if (activeTab === 'Other' || !activeTab) return;
+    if (activeTab === HELPLINES || !activeTab) return;
     const pagingInfo = paging[activeTab];
     if (!pagingInfo?.hasMore || loadingMoreRef.current || initialLoading) return;
     fetchTabPage(activeTab, (pagingInfo.page || 1) + 1);
@@ -358,13 +369,13 @@ const Emergency = ({ navigation }) => {
               <TouchableOpacity
                 style={styles.btnCall}
                 onPress={() => makeCall(item.number)}>
-                <Text style={styles.btnCallText}>📞 Call Now</Text>
+                <Text style={styles.btnCallText}>📞 {t('EMERGENCY_SCREEN.CALL_NOW')}</Text>
               </TouchableOpacity>
             )}
             <TouchableOpacity
               style={styles.btnDirections}
               onPress={() => openDirections(item.name, item.latitude, item.longitude)}>
-              <Text style={styles.btnDirectionsText}>📍 Directions</Text>
+              <Text style={styles.btnDirectionsText}>📍 {t('EMERGENCY_SCREEN.DIRECTIONS')}</Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -384,7 +395,7 @@ const Emergency = ({ navigation }) => {
       }}
       onPress={() => setActiveTab(tabName)}>
       <Text style={[styles.tabText, activeTab === tabName && styles.activeTabText]}>
-        {tabName}
+        {tabName === HELPLINES ? t('EMERGENCY_SCREEN.HELPLINES') : tabName}
       </Text>
     </TouchableOpacity>
   );
@@ -397,6 +408,14 @@ const Emergency = ({ navigation }) => {
         </TouchableOpacity>
         <Text style={styles.headerTitle}>{t('EMERGENCY_SCREEN.TITLE')}</Text>
         <Text style={styles.headerSubtitle}>{t('EMERGENCY_SCREEN.SUBTITLE')}</Text>
+        <TouchableOpacity
+          style={styles.quickWide}
+          accessibilityRole="button"
+          onPress={() => makeCall(allInOne.number)}>
+          <Text style={styles.quickWideIcon}>{allInOne.icon}</Text>
+          <Text style={styles.quickWideLabel}>{allInOne.name}</Text>
+          <Text style={styles.quickWideNumber}>{allInOne.number}</Text>
+        </TouchableOpacity>
         <View style={styles.quickActions}>
           {quickActions.map(item => (
             <TouchableOpacity
