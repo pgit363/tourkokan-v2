@@ -722,6 +722,7 @@ const RoutesList = ({navigation, route}) => {
         route={routeItem}
         stops={stops}
         destIndex={alertFor ?? -1}
+        boardIndex={alertFor != null && board >= 0 && board < alertFor ? board : null}
         onClose={() => setAlertFor(null)}
       />
       <RouteMenu

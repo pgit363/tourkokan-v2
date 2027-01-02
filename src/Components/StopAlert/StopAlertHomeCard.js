@@ -1,8 +1,9 @@
 /**
  * Stop alert (TK-34): the live ride card at the top of the home screen while
- * an alert runs, like a delivery tracker. "On the bus to Halwal Giran", the
- * minutes left, a progress bar, the next stop, and Stop. Tapping it opens the
- * route page. Nothing shows when no alert runs.
+ * an alert runs, like a delivery tracker. "On the bus to Halwal Giran" (or,
+ * for an alert set ahead, when the bus leaves), the minutes left, a progress
+ * bar, the next stop, and Stop. Tapping it opens the route page. Nothing
+ * shows when no alert runs.
  */
 import React from 'react';
 import {Image, StyleSheet, Text, TouchableOpacity, View} from 'react-native';
@@ -10,7 +11,7 @@ import Ionicons from 'react-native-vector-icons/Ionicons';
 import {useTranslation} from 'react-i18next';
 import useStopAlert from '../../Services/stopAlert/useStopAlert';
 import {stopStopAlert} from '../../Services/stopAlert/service';
-import {liveView, upcomingLine} from '../../Services/stopAlert/live';
+import {clockText, isLaterDay, liveView, upcomingLine} from '../../Services/stopAlert/live';
 import {navigateTo} from '../../Services/CommonMethods';
 import {scaleFontSizes} from '../../Services/responsive';
 
@@ -55,8 +56,13 @@ const StopAlertHomeCard = ({navigation}) => {
           <Image source={BUS} style={s.bus} resizeMode="contain" accessibilityIgnoresInvertColors />
         </View>
         <View style={s.heading}>
-          <Text style={s.eyebrow} numberOfLines={1}>
-            {t('STOP_ALERT.HOME_ON_BUS', {stop: live.stop})}
+          {/* Two lines: "…leaves tomorrow at 6:00 AM" is cut before its time on a phone. */}
+          <Text style={s.eyebrow} numberOfLines={2}>
+            {live.riding
+              ? t('STOP_ALERT.HOME_ON_BUS', {stop: live.stop})
+              : t(isLaterDay(live.leavesAt) ? 'STOP_ALERT.HOME_BUS_AT_TOMORROW' : 'STOP_ALERT.HOME_BUS_AT', {
+                  time: clockText(live.leavesAt, t),
+                })}
           </Text>
           <Text style={s.title} numberOfLines={1}>
             {live.title}
@@ -73,7 +79,7 @@ const StopAlertHomeCard = ({navigation}) => {
         </View>
       )}
 
-      <Text style={s.line} numberOfLines={1}>
+      <Text style={s.line} numberOfLines={2}>
         {live.line}
       </Text>
       {!!next && !next.getOff && (

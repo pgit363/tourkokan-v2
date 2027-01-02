@@ -14,6 +14,8 @@ const UPCOMING = 3;
 
 const kmText = km => km.toFixed(km < 10 ? 1 : 0);
 
+const twelveHour = (h, mm, t) => `${((h + 11) % 12) + 1}:${mm} ${t(h < 12 ? 'TRIP.TIME_AM' : 'TRIP.TIME_PM')}`;
+
 // "11:48 AM" from the stop's "11:48:00"; null with no time.
 const timeOf = (stop, t) => {
   const m = /^(\d{1,2}):(\d{2})/.exec(String(stopArrival(stop) ?? '').trim());
@@ -21,8 +23,18 @@ const timeOf = (stop, t) => {
   if (!(h >= 0 && h <= 23)) {
     return null;
   }
-  return `${((h + 11) % 12) + 1}:${m[2]} ${t(h < 12 ? 'TRIP.TIME_AM' : 'TRIP.TIME_PM')}`;
+  return twelveHour(h, m[2], t);
 };
+
+/** "6:05 AM" for a time in ms, by the phone's clock. */
+export const clockText = (ms, t) => {
+  const d = new Date(ms);
+  return twelveHour(d.getHours(), String(d.getMinutes()).padStart(2, '0'), t);
+};
+
+/** Whether `ms` falls on a later day than `now` (tomorrow, for the alert's times). */
+export const isLaterDay = (ms, now = Date.now()) =>
+  ms != null && ms > now && new Date(ms).toDateString() !== new Date(now).toDateString();
 
 /**
  * How far along the ride is, 0–100, from the km left now against the km left
@@ -43,8 +55,11 @@ export const ridePercent = (startKmLeft, kmLeft) => {
  *   line      "Next: Shirval · 2 stops left · 4.5 km", the timetable line, or waiting for GPS
  *   percent   0–100, or null when unknown (timetable mode, no reading yet)
  *   upcoming  [{name, time, getOff}] from the next stop to the destination
+ *   riding    the bus has left, by the timetable (true when it can't say):
+ *             an alert set the night before isn't "on the bus" yet
+ *   leavesAt  when the bus leaves (ms), or null
  */
-export const liveView = (alert, t, lang) => {
+export const liveView = (alert, t, lang, now = Date.now()) => {
   if (!alert) {
     return null;
   }
@@ -86,12 +101,15 @@ export const liveView = (alert, t, lang) => {
     };
   }
 
+  const leavesAt = alert.departsAt ?? null;
   return {
     stop,
     title,
     line,
     percent: p ? ridePercent(alert.startKmLeft, p.kmLeft) : null,
     upcoming,
+    riding: leavesAt == null || now >= leavesAt,
+    leavesAt,
   };
 };
 
