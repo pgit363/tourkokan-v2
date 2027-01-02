@@ -9,7 +9,7 @@
  *   {serial_no, site_id, distance (road km from the route's start),
  *    arr_time, dept_time, site: {name, mr_name, position: {lat, lng, approx} | null}}
  */
-import {stopArrival, toMinutes} from '../busTime';
+import {routeSpan, stopArrival, stopTime, toMinutes} from '../busTime';
 
 /** Alert states, in the order a ride moves through them. */
 export const STATE = {
@@ -37,8 +37,33 @@ const PASS_NEAR_KM = 0.4;
 const PASS_BEYOND_KM = 0.6;
 /** Further from the stop than the nearest so far by this: going the wrong way. */
 const WRONG_WAY_KM = 3;
-/** The alert ends itself after this long, whatever happens. */
+/** A GPS alert runs at least this long, and this long is all an alert saved by an older build gets. */
 export const MAX_RIDE_MS = 4 * 60 * 60 * 1000;
+/** A GPS alert keeps going this long after the timetable's arrival, for a late bus. */
+export const LATE_MS = 3 * 60 * 60 * 1000;
+/** An alert going by the timetable ends this long after the bus is due. */
+export const TIME_GRACE_MS = 15 * 60 * 1000;
+/** The longest a GPS alert on a route with no timetable runs. */
+const LONGEST_UNTIMED_MS = 30 * 60 * 60 * 1000;
+/** A bus's average speed on a route with no timetable, km/h, for how long the ride may take. */
+const UNTIMED_KMH = 25;
+/** The fastest a bus goes, km/h: how long GPS can wait while the stop is far off. */
+const BUS_TOP_KMH = 90;
+/** The longest wait between GPS readings, however far off the stop is. */
+const LONGEST_CHECK_MS = 5 * 60 * 1000;
+/** The timetable's warnings: minutes before the bus is due. */
+const EARLY_RING_MIN = 12;
+const FINAL_RING_MIN = 4;
+/** Between two timed stops no bus takes longer; a longer gap is an error in the timetable. */
+const MAX_GAP_MIN = 6 * 60;
+/** No ride takes longer; a longer one is an error in the timetable. */
+const MAX_RIDE_MIN = 21 * 60;
+/** A warning due within this is rung now: notifee can't set a time that has passed. */
+const SOON_MS = 5 * 1000;
+
+const MINUTE_MS = 60 * 1000;
+const HOUR_MS = 60 * MINUTE_MS;
+const DAY_MIN = 24 * 60;
 
 const rad = d => (d * Math.PI) / 180;
 
@@ -162,21 +187,42 @@ export const minutesLeft = (stops, destIndex, progress, speedKmh) => {
   return Math.max(1, Math.round((progress.kmLeft / kmh) * 60));
 };
 
-/** How long to wait before the next GPS reading: closer means more often. */
-export const nextCheckMs = km => (km == null || km > 3 ? 25000 : km > 1 ? 10000 : 5000);
+/**
+ * How long to wait before the next GPS reading: closer means more often.
+ * Far off (at home before the bus, the start of a long ride) it waits as
+ * long as even a fast bus needs to come within a km of the early alert's
+ * distance (`early`, km), up to 5 minutes, which spares the battery.
+ */
+export const nextCheckMs = (km, early = EARLY_MAX_KM) => {
+  if (km == null) {
+    return 25000;
+  }
+  if (km <= 1) {
+    return 5000;
+  }
+  if (km <= 3) {
+    return 10000;
+  }
+  const spare = ((km - early - 1) / BUS_TOP_KMH) * HOUR_MS;
+  return Math.round(Math.min(LONGEST_CHECK_MS, Math.max(25000, spare)));
+};
 
-/** The starting memory of an alert for the stop at destIndex. */
-export const startRide = (stops, destIndex, now) => ({
+/** The starting memory of an alert for the stop at destIndex; it ends itself at `expiresAt` (ms). */
+export const startRide = (stops, destIndex, now, expiresAt = now + MAX_RIDE_MS) => ({
   destIndex,
   siteId: stops[destIndex]?.site_id,
   serialNo: stops[destIndex]?.serial_no,
   state: STATE.WATCHING,
   startedAt: now,
+  expiresAt,
   nearestKm: null,
   cameNear: false,
   wrongWaySent: false,
   last: null,
 });
+
+/** When an alert (or its ride) ends itself: its own time, or 4 hours on for one saved by an older build. */
+export const expiryOf = r => r?.expiresAt ?? (r?.startedAt ?? 0) + MAX_RIDE_MS;
 
 /**
  * One GPS reading, {lat, lng, accuracy (m), speed (m/s), time}, against the
@@ -186,7 +232,7 @@ export const startRide = (stops, destIndex, now) => ({
  */
 export const step = (stops, ride, reading) => {
   const events = [];
-  if (reading.time - ride.startedAt > MAX_RIDE_MS) {
+  if (reading.time > expiryOf(ride)) {
     return {ride: {...ride, state: STATE.MISSED}, events: ['expired']};
   }
   if (reading.accuracy != null && reading.accuracy > MAX_ACCURACY_M) {
@@ -238,30 +284,241 @@ export const step = (stops, ride, reading) => {
   return {ride: next, events};
 };
 
+// `mins` past midnight on the day of `day`, in ms. setHours carries over
+// midnight both ways, so 12 minutes before 00:05 is 11:53 PM the day before.
+const onDay = (mins, day) => {
+  const d = new Date(day);
+  d.setHours(0, mins, 0, 0);
+  return d.getTime();
+};
+
+/** The first time of day `mins` (minutes past midnight) at or after `from` (ms). */
+export const nextAt = (mins, from) => {
+  const at = onDay(mins, from);
+  return at >= from ? at : onDay(mins + DAY_MIN, from);
+};
+
 /**
- * When to alert with no GPS (a stop with no position, or GPS off): minutes
- * before the timetable's arrival at the stop, as Date times on the day of
- * `now`. Arrivals already gone are dropped. Null with no arrival time.
+ * Minutes the bus takes from stop `from` to stop `to` (past midnight on a
+ * night bus), by the times at the two ends only, so a wrong time at a stop
+ * between doesn't matter. A stop with no time of its own goes by the timed
+ * stop before it, the first stop by `startAt`. Null when the timetable can't
+ * say: no time at either end, or a ride no bus takes (an error in the
+ * timetable).
  */
-export const timetableAlerts = (stops, destIndex, now = new Date()) => {
-  const arrive = toMinutes(stopArrival(stops[destIndex]));
-  if (arrive == null) {
+export const rideMinutes = (stops, from, to, startAt = null) => {
+  const arrive = toMinutes(stopArrival(stops[to]));
+  let leave = null;
+  for (let i = from; i >= 0 && leave == null; i -= 1) {
+    leave = toMinutes(stopTime(stops[i]));
+  }
+  leave = leave ?? toMinutes(startAt);
+  if (arrive == null || leave == null) {
     return null;
   }
-  const at = mins => {
-    const d = new Date(now);
-    d.setHours(Math.floor(mins / 60), mins % 60, 0, 0);
-    // A bus that arrives after midnight on a ride that started before it.
-    if (d.getTime() < now.getTime() - 12 * 60 * 60 * 1000) {
-      d.setDate(d.getDate() + 1);
+  const minutes = (arrive - leave + DAY_MIN) % DAY_MIN;
+  return minutes <= MAX_RIDE_MIN ? minutes : null;
+};
+
+/**
+ * When the timetable's two warnings ring for a bus due at the stop at
+ * `arrivesAt` (ms): early 12 minutes before; final 4 minutes before, or once
+ * the bus has left the stop before when that is later (a minute before at
+ * the latest), so "should be the next stop" is true by the timetable. Neither
+ * before the bus leaves (`departsAt`): on a short ride the early one is left out.
+ */
+export const ringTimes = (stops, destIndex, arrivesAt, departsAt = null) => {
+  const arrive = toMinutes(stopArrival(stops[destIndex]));
+  let final = arrivesAt - FINAL_RING_MIN * MINUTE_MS;
+  for (let i = destIndex - 1; i >= 0; i -= 1) {
+    const before = toMinutes(stopTime(stops[i]));
+    if (before != null) {
+      const gap = (arrive - before + DAY_MIN) % DAY_MIN;
+      if (arrive != null && gap <= MAX_GAP_MIN) {
+        final = Math.max(final, Math.min(arrivesAt - gap * MINUTE_MS, arrivesAt - MINUTE_MS));
+      }
+      break;
     }
-    return d;
-  };
+  }
+  let early = arrivesAt - EARLY_RING_MIN * MINUTE_MS;
+  if (departsAt != null) {
+    final = Math.max(final, departsAt);
+    early = early > departsAt ? early : null;
+  }
+  return {early, final, arrival: arrivesAt};
+};
+
+/**
+ * What the timetable says about an alert set at `now` (ms), for the stop at
+ * destIndex, boarding at boardIndex when known:
+ *   timed      the route has times of day. false: its stops are timed from
+ *              midnight, which is a length of road, not a time.
+ *   arrivesAt  when the bus is due at the stop: the first such time since
+ *              3 hours ago, so the 6:05 AM bus is this morning's until
+ *              9:05 AM (late, or gone) and tomorrow's after that.
+ *   departsAt  when it leaves the traveller's stop, else the route's first.
+ *   rings      the timetable's warnings, {early, final, arrival}.
+ * Times are ms, null where the timetable has none.
+ */
+export const alertTiming = (stops, destIndex, {route = null, boardIndex = null, now}) => {
+  const {startAt} = routeSpan(route, stops);
+  const arrive = toMinutes(stopArrival(stops[destIndex]));
+  if (!startAt || arrive == null) {
+    return {timed: !!startAt, arrivesAt: null, departsAt: null, rings: null};
+  }
+  const board = Number.isInteger(boardIndex) && boardIndex >= 0 && boardIndex < destIndex ? boardIndex : 0;
+  const arrivesAt = nextAt(arrive, now - LATE_MS);
+  const minutes = rideMinutes(stops, board, destIndex, startAt);
+  const departsAt = minutes == null ? null : arrivesAt - minutes * MINUTE_MS;
+  return {timed: true, arrivesAt, departsAt, rings: ringTimes(stops, destIndex, arrivesAt, departsAt)};
+};
+
+/**
+ * Why an alert going by the timetable can't start, or null when it can:
+ * 'no_time' (nothing to go by: no times, or a route timed from midnight) or
+ * 'time_gone' (the bus was due already).
+ */
+export const timeRefusal = (timing, now) => {
+  if (!timing?.rings) {
+    return 'no_time';
+  }
+  return timing.arrivesAt <= now ? 'time_gone' : null;
+};
+
+/** Road km between two stops; null when their distances aren't known. */
+export const roadKmBetween = (stops, from, to) => {
+  const a = roadKm(stops[from]);
+  const b = roadKm(stops[to]);
+  return a == null || b == null ? null : Math.max(0, b - a);
+};
+
+/**
+ * When an alert set at `now` (ms) ends itself. By the timetable: once the
+ * bus is due and gone. By GPS: 3 hours after the bus is due, for a late one,
+ * and never under 4 hours; on a route with no timetable, long enough for its
+ * km at a bus's pace (up to 30 hours).
+ */
+export const rideExpiry = ({now, gps, arrivesAt = null, roadKm: km = null}) => {
+  if (!gps && arrivesAt != null) {
+    return arrivesAt + TIME_GRACE_MS;
+  }
+  if (arrivesAt != null) {
+    return Math.max(now + MAX_RIDE_MS, arrivesAt + LATE_MS);
+  }
+  const ride = km > 0 ? (km / UNTIMED_KMH + 2) * HOUR_MS : 0;
+  return now + Math.min(LONGEST_UNTIMED_MS, Math.max(MAX_RIDE_MS, ride));
+};
+
+/** The timetable's warnings, in the order they ring. */
+export const RINGS = ['early', 'final'];
+
+/**
+ * The timetable's warnings at `now` (ms), those not rung yet (`sent`):
+ *   due    whose time has come, in order: the last is the one to show
+ *   later  [{kind, at}] still to come, to set ahead
+ *   over   the bus is due and gone: the alert ends
+ * `settle` (ms): how long after its time a warning set ahead counts as due,
+ * so one Android is ringing just now isn't rung twice. 0 for warnings not
+ * set ahead yet, which are due a moment early (notifee refuses past times).
+ */
+export const ringPlan = (rings, sent = {}, now, settle = 0) => {
+  const plan = {due: [], later: [], over: !rings || now >= rings.arrival + TIME_GRACE_MS};
+  if (plan.over) {
+    return plan;
+  }
+  const dueBy = settle > 0 ? now - settle : now + SOON_MS;
+  for (const kind of RINGS) {
+    const at = rings[kind];
+    if (at != null && !sent?.[kind]) {
+      if (at <= dueBy) {
+        plan.due.push(kind);
+      } else if (at > now + SOON_MS) {
+        plan.later.push({kind, at});
+      }
+    }
+  }
+  return plan;
+};
+
+/** When a timetable alert next rings (ms), the warnings `sent` aside; null when one is due now. */
+export const nextRingAt = (rings, now, sent = {}) => {
+  const plan = ringPlan(rings, sent, now);
+  return plan.due.length || !plan.later.length ? null : plan.later[0].at;
+};
+
+/** The timetable's warnings already given, from a GPS ride's state: GPS rang them. */
+export const sentFromState = (state, sent = {}) => ({
+  ...sent,
+  early: !!sent.early || state === STATE.EARLY_SENT || state === STATE.FINAL_SENT,
+  final: !!sent.final || state === STATE.FINAL_SENT,
+});
+
+/** A GPS ride's state after the timetable rang its warnings: never back, so none rings twice. */
+export const stateFromSent = (state, sent = {}) => {
+  if (state !== STATE.WATCHING && state !== STATE.EARLY_SENT) {
+    return state;
+  }
+  if (sent.final) {
+    return STATE.FINAL_SENT;
+  }
+  return sent.early ? STATE.EARLY_SENT : state;
+};
+
+/**
+ * An alert saved earlier, in the shape this build runs (version 2), or null
+ * when it is unreadable. One saved by 3.1.0 gets the timetable's times, the
+ * GPS flag (its stop has a position) and its expiry; its warnings were never
+ * set ahead. `service` is never taken from storage: service.js starts the
+ * location service again only through its own checks.
+ */
+export const upgradeSaved = saved => {
+  if (!saved || !Array.isArray(saved.stops) || !saved.stops[saved.destIndex] || !saved.ride) {
+    return null;
+  }
+  if (saved.v === 2) {
+    return {...saved, service: false};
+  }
+  const {stops, destIndex} = saved;
+  const gps = canTrack(stops[destIndex]);
+  const timing = alertTiming(stops, destIndex, {route: saved.route, now: saved.startedAt});
+  const arrivesAt = saved.schedule?.arrival ?? timing.arrivesAt;
+  const departsAt = arrivesAt === timing.arrivesAt ? timing.departsAt : null;
+  const expiresAt = rideExpiry({
+    now: saved.startedAt,
+    gps,
+    arrivesAt,
+    roadKm: roadKmBetween(stops, 0, destIndex),
+  });
   return {
-    early: at(arrive - 12),
-    final: at(arrive - 4),
-    arrival: at(arrive),
+    ...saved,
+    v: 2,
+    gps,
+    service: false,
+    timed: timing.timed,
+    boardIndex: null,
+    arrivesAt,
+    departsAt,
+    schedule: saved.mode === 'time' && arrivesAt != null ? ringTimes(stops, destIndex, arrivesAt, departsAt) : null,
+    timeSent: saved.timeSent || {},
+    armed: false,
+    expiresAt,
+    ride: {...saved.ride, expiresAt},
   };
+};
+
+/**
+ * What an alert saved earlier does at start-up: 'drop' it (over, or gone),
+ * or carry on following 'gps' or by the 'time'table.
+ */
+export const resumeAs = (saved, now) => {
+  const state = saved?.ride?.state;
+  if (!saved || state === STATE.ARRIVED || state === STATE.MISSED || now > expiryOf(saved)) {
+    return 'drop';
+  }
+  if (saved.gps) {
+    return 'gps';
+  }
+  return ringPlan(saved.schedule, saved.timeSent, now).over ? 'drop' : 'time';
 };
 
 /** The traveller's own name for a stop. */

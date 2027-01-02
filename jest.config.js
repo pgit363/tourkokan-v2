@@ -1,3 +1,7 @@
+// The stop alert's timetable tests read times of day on the phone's clock:
+// pinned to India's (no summer time), so they pass on any machine.
+process.env.TZ = 'Asia/Kolkata';
+
 module.exports = {
   preset: 'react-native',
   // The preset's list, plus the Redux packages: under the react-native
